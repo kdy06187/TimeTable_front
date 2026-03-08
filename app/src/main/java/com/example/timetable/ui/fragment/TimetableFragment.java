@@ -1,5 +1,7 @@
 package com.example.timetable.ui.fragment;
 
+
+
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.Menu;
@@ -7,6 +9,8 @@ import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
+import android.widget.RelativeLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -19,6 +23,9 @@ import com.example.timetable.R;
 import com.example.timetable.dto.CourseCreateRequest;
 import com.example.timetable.dto.CourseResponse;
 import com.example.timetable.dto.CourseTimeDto;
+import com.example.timetable.entity.Course;
+import com.example.timetable.entity.CourseTime;
+import com.example.timetable.mapper.CourseMapper;
 import com.example.timetable.network.CourseApiService;
 import com.example.timetable.network.RetrofitClient;
 import com.example.timetable.repository.CourseRepository;
@@ -29,7 +36,10 @@ import java.util.List;
 
 public class TimetableFragment extends Fragment {
     private CourseRepository repository;
+    private CourseMapper mapper = new CourseMapper();
     private final String CURRENT_SEMESTER = "2026-1"; // 현재 학기 고정
+
+    private RelativeLayout blockLayer; // 시간표 블록을 담을 레이아웃
 
     // 1. 화면 그리기 (onCreateView)
     @Nullable
@@ -45,6 +55,7 @@ public class TimetableFragment extends Fragment {
         CourseApiService apiService = RetrofitClient.getCourseApiService();
         repository = new CourseRepository(apiService);
 
+        blockLayer = view.findViewById(R.id.layer_blocks); // 시간표 블록을 담을 레이아웃 참조
         // 1️⃣ 툴바 설정 (이게 있어야 상단 메뉴가 보입니다)
         Toolbar toolbar = view.findViewById(R.id.toolbar);
         toolbar.inflateMenu(R.menu.timetable_menu); // 메뉴 XML 연결
@@ -69,8 +80,34 @@ public class TimetableFragment extends Fragment {
     // =========================================================================
     // 일정 추가
     // =========================================================================
-    private void addSchedule(CourseResponse course, int dayIndex, int startTime, int endTime){
+    private void addSchedule(Course course,RelativeLayout blockLayer){
+        CourseTime time = course.getTimes().get(0); // 첫 번째 시간 정보만 사용 (예시)
 
+        View block = getLayoutInflater().inflate(R.layout.item_course_block, blockLayer, false);
+
+        TextView tvTitle = block.findViewById(R.id.tv_block_title);
+        TextView tvRoom = block.findViewById(R.id.tv_block_room);
+        tvTitle.setText(course.getTitle());
+        tvRoom.setText(course.getRoom());
+
+        int timeColumnWidth = dpToPx(50);
+        int screenWidth = getResources().getDisplayMetrics().widthPixels;
+        int dayWidth = (screenWidth - timeColumnWidth) / 5; // 5일 기준
+        int timeHeight = dpToPx(50); // 1시간 블록 높이 (예시)
+
+        int marginLeft = timeColumnWidth + (time.getDayOfWeek() * dayWidth);
+        int marginTop = (time.getStartTime() - 1) * timeHeight;
+        int blockHeight = time.getEndTime() * timeHeight;
+
+        RelativeLayout.LayoutParams params = new RelativeLayout.LayoutParams(dayWidth, blockHeight);
+        params.leftMargin = marginLeft;
+        params.topMargin = marginTop;
+        params.rightMargin = dpToPx(1);  // 우측 여백 살짝
+        params.bottomMargin = dpToPx(1); // 하단 여백 살짝
+
+        block.setLayoutParams(params);
+
+        blockLayer.addView(block);
     }
 
     // =========================================================================
@@ -87,7 +124,7 @@ public class TimetableFragment extends Fragment {
         EditText etDay = dialogView.findViewById(R.id.et_day);
         EditText etStartTime = dialogView.findViewById(R.id.et_start_time);
         EditText etEndTime = dialogView.findViewById(R.id.et_end_time);
-        List<CourseTimeDto> times = new ArrayList<>();
+        List<CourseTime> times = new ArrayList<>();
 
         new AlertDialog.Builder(getActivity())
                 .setTitle("새 과목 추가")
@@ -97,34 +134,34 @@ public class TimetableFragment extends Fragment {
                     String title = etTitle.getText().toString().trim();
                     String professor = etProfessor.getText().toString().trim();
                     String creditStr = etCredit.getText().toString().trim();
-
                     int dayIndex = Integer.parseInt(etDay.getText().toString().trim());
                     int startTime = Integer.parseInt(etStartTime.getText().toString().trim());
                     int endTime = Integer.parseInt(etEndTime.getText().toString().trim());
                     String room = etRoom.getText().toString().trim();
-                    System.out.println("dayIndex: " + dayIndex + ", startTime: " + startTime + ", endTime: " + endTime);
 
-                    times.add(new CourseTimeDto(dayIndex, startTime, endTime));
+                    times.add(new CourseTime(dayIndex, startTime, endTime));
 
                     if (title.isEmpty() || creditStr.isEmpty()) {
                         Toast.makeText(getActivity(), "과목명과 학점은 필수입니다.", Toast.LENGTH_SHORT).show();
                         return;
                     }
-
-                    // 전송할 데이터 객체(DTO) 생성
-                    CourseCreateRequest request = new CourseCreateRequest(
+                    Course newCourse = new Course(null,
                             CURRENT_SEMESTER,
                             title,
                             professor,
-                            "room101", // 강의실 정보는 일단 고정값 (추후 수정 가능)
+                            room,
                             Integer.parseInt(creditStr),
-                            true,// 전공 여부 (일단 true 고정)
+                            true,
                             false,
-                            times
-                    );
+                            null,
+                            times);
+
+                    CourseCreateRequest request = mapper.EntityToCreateRequestDto(newCourse);
 
                     // 서버로 전송!
                     requestCreateCourse(request);
+
+                    addSchedule(newCourse, blockLayer);
                 })
                 .setNegativeButton("취소", null)
                 .show();
@@ -143,5 +180,13 @@ public class TimetableFragment extends Fragment {
                 Toast.makeText(getActivity(), "추가 실패: " + message, Toast.LENGTH_SHORT).show();
             }
         });
+    }
+
+    // 🪄 DP 단위를 실제 픽셀(PX)로 변환해 주는 마법의 함수
+    private int dpToPx(int dp) {
+        // 현재 스마트폰 화면의 밀도(Density) 값을 가져옵니다.
+        float density = getResources().getDisplayMetrics().density;
+        // dp 값에 밀도를 곱해서 실제 픽셀 값을 반환합니다. 반올림(Math.round) 처리.
+        return Math.round(dp * density);
     }
 }

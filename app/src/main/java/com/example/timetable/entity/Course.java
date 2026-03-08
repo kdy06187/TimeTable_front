@@ -1,5 +1,6 @@
 package com.example.timetable.entity;
 
+import com.example.timetable.dto.CourseResponseDto;
 import com.example.timetable.dto.CourseTimeDto;
 import com.example.timetable.dto.Grade;
 
