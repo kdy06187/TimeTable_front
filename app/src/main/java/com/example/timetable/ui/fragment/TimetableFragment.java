@@ -93,7 +93,7 @@ public class TimetableFragment extends Fragment {
         int timeColumnWidth = dpToPx(50);
         int screenWidth = getResources().getDisplayMetrics().widthPixels;
         int dayWidth = (screenWidth - timeColumnWidth) / 5; // 5일 기준
-        int timeHeight = dpToPx(50); // 1시간 블록 높이 (예시)
+        int timeHeight = dpToPx(80); // 1시간 블록 높이 (예시)
 
         int marginLeft = timeColumnWidth + (time.getDayOfWeek() * dayWidth);
         int marginTop = (time.getStartTime() - 1) * timeHeight;
