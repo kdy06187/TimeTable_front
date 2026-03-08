@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <item
+        android:id="@+id/action_change_semester"
+        android:icon="@android:drawable/ic_menu_my_calendar"
+        android:title="학기 변경"
+        app:showAsAction="ifRoom" />
+
+    <item
+        android:id="@+id/action_add_course"
+        android:icon="@android:drawable/ic_input_add"
+        android:title="과목 추가"
+        app:showAsAction="always" />
+</menu>

@@ -1,0 +1,30 @@
+package com.example.timetable.network;
+
+import com.example.timetable.dto.CourseCreateRequest;
+import com.example.timetable.dto.CourseGradeUpdateRequest;
+import com.example.timetable.dto.CourseResponse;
+import com.example.timetable.dto.CourseResponseDto;
+import com.example.timetable.dto.SemesterGradeSummaryResponse;
+
+import java.util.List;
+
+import retrofit2.Call;
+import retrofit2.http.Body;
+import retrofit2.http.DELETE;
+import retrofit2.http.GET;
+import retrofit2.http.PATCH;
+import retrofit2.http.POST;
+import retrofit2.http.Path;
+
+public interface CourseApiService {
+    @POST("/api/courses")
+    Call<Void> createCourse(@Body CourseCreateRequest request);
+    @GET("/api/courses/{semester}")
+    Call<List<CourseResponseDto>> getCourses(@Path("semester") String semester);
+    @PATCH("/api/courses/{id}/grade")
+    Call<Void> updateCourseGrade(@Path("id") Long courseId, @Body CourseGradeUpdateRequest request);
+    @GET("/api/grades/{semester}/summary")
+    Call<SemesterGradeSummaryResponse> getGradeSummary(@Path("semester") String semester);
+    @DELETE("api/courses/{id}")
+    Call<Void> deleteCourse(@Path("id") Long id);
+}
