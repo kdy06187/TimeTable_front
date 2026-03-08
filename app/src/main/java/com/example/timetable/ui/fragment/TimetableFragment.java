@@ -86,9 +86,9 @@ public class TimetableFragment extends Fragment {
         View block = getLayoutInflater().inflate(R.layout.item_course_block, blockLayer, false);
 
         TextView tvTitle = block.findViewById(R.id.tv_block_title);
-        TextView tvRoom = block.findViewById(R.id.tv_block_room);
+        TextView tvprofessor = block.findViewById(R.id.tv_block_professor);
         tvTitle.setText(course.getTitle());
-        tvRoom.setText(course.getRoom());
+        tvprofessor.setText(course.getProfessor());
 
         int timeColumnWidth = dpToPx(50);
         int screenWidth = getResources().getDisplayMetrics().widthPixels;

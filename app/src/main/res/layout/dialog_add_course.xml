@@ -70,16 +70,26 @@
         android:orientation="horizontal"
         android:layout_marginTop="12dp">
 
-        <EditText android:id="@+id/et_day"
-            android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
-            android:hint="요일(0:월~4:금)" android:inputType="number"/>
+        <EditText
+            android:id="@+id/et_day"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:hint="요일"
+            android:inputType="number" />
 
-        <EditText android:id="@+id/et_start_time"
-            android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
-            android:hint="시작(예: 09:30)"/>
+        <EditText
+            android:id="@+id/et_start_time"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:hint="교시" />
 
-        <EditText android:id="@+id/et_end_time"
-            android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
-            android:hint="종료(예: 10:45)"/>
+        <EditText
+            android:id="@+id/et_end_time"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:hint="시간" />
     </LinearLayout>
 </LinearLayout>

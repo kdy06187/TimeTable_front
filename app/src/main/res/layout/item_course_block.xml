@@ -22,14 +22,14 @@
         android:textColor="#1565C0"
         android:maxLines="2"
         android:ellipsize="end"/>
-
     <TextView
-        android:id="@+id/tv_block_room"
+        android:id="@+id/tv_block_professor"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="301호"
+        android:text="김교수"
         android:textSize="10sp"
         android:textColor="#555555"/>
+
 
 </LinearLayout>
 
