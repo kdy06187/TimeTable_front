@@ -34,6 +34,7 @@ import com.example.timetable.network.CourseApiService;
 import com.example.timetable.network.RetrofitClient;
 import com.example.timetable.repository.CourseRepository;
 import com.example.timetable.ui.TimetableActivity;
+import com.example.timetable.ui.dialog.CourseBottomSheet;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -136,9 +137,33 @@ public class TimetableFragment extends Fragment {
             params.bottomMargin = dpToPx(1); // 하단 여백 살짝
 
             block.setLayoutParams(params);
-
+            block.setOnClickListener(v -> {
+                showCourseBottomSheet(course);
+            });
             blockLayer.addView(block);
         }
+    }
+    private void showCourseBottomSheet(Course course) {
+        CourseBottomSheet bottomSheet = new CourseBottomSheet();
+
+        // 데이터와 클릭 시 할 일(리스너)을 바텀 시트에 넘겨줍니다.
+        bottomSheet.setCourseData(course, new CourseBottomSheet.CourseActionListener() {
+            @Override
+            public void onEditClick(Course course) {
+                // 수정 다이얼로그 띄우기 (또는 수정 액티비티로 이동)
+                Toast.makeText(requireContext(), course.getTitle() + " 수정", Toast.LENGTH_SHORT).show();
+            }
+
+
+            @Override
+            public void onDeleteClick(Course course) {
+                // 서버로 삭제 요청 보내기 (DELETE API)
+
+            }
+        });
+
+        // 프래그먼트 매니저를 통해 화면에 띄웁니다!
+        bottomSheet.show(getChildFragmentManager(), "CourseBottomSheet");
     }
 
     // =========================================================================
