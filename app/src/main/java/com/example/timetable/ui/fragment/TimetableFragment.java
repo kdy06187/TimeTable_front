@@ -159,7 +159,6 @@ public class TimetableFragment extends Fragment {
             public void onDeleteClick(Course course) {
                 // 서버로 삭제 요청 보내기 (DELETE API)
 
-
             }
         });
 
