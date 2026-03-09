@@ -65,31 +65,19 @@
     </com.google.android.material.textfield.TextInputLayout>
 
     <LinearLayout
+        android:id="@+id/layout_schedule_container"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
+        android:orientation="vertical"
         android:layout_marginTop="12dp">
-
-        <EditText
-            android:id="@+id/et_day"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:hint="요일"
-            android:inputType="number" />
-
-        <EditText
-            android:id="@+id/et_start_time"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:hint="교시" />
-
-        <EditText
-            android:id="@+id/et_end_time"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:hint="시간" />
     </LinearLayout>
+
+    <Button
+        android:id="@+id/btn_add_time"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="+ 시간 추가"
+        android:layout_marginTop="8dp"
+        style="?android:attr/borderlessButtonStyle"
+        android:textColor="#3F51B5"/>
 </LinearLayout>
