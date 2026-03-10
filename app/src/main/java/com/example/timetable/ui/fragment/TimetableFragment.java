@@ -35,11 +35,14 @@ import com.example.timetable.network.RetrofitClient;
 import com.example.timetable.repository.CourseRepository;
 import com.example.timetable.ui.TimetableActivity;
 import com.example.timetable.ui.dialog.CourseBottomSheet;
+import com.example.timetable.ui.dialog.CourseEditBottomSheet;
 
 import java.util.ArrayList;
 import java.util.List;
 
 public class TimetableFragment extends Fragment {
+    private List<Course> courseList = new ArrayList<>();
+    private long tempIdCounter = 1L;
     private CourseRepository repository;
     private CourseMapper mapper = new CourseMapper();
     private final String CURRENT_SEMESTER = "2026-1"; // 현재 학기 고정
@@ -143,6 +146,14 @@ public class TimetableFragment extends Fragment {
             blockLayer.addView(block);
         }
     }
+    private void refreshTimetableUI() {
+        // 💣 1. 기존에 그려진 블록들 몽땅 폭파! (이게 없어서 중복된 겁니다)
+        blockLayer.removeAllViews();
+        // 🎨 2. 업데이트된 리스트(localCourseList)를 보고 처음부터 다시 예쁘게 그리기
+        for (Course c : courseList) {
+            addSchedule(c,blockLayer);
+        }
+    }
     private void showCourseBottomSheet(Course course) {
         CourseBottomSheet bottomSheet = new CourseBottomSheet();
 
@@ -150,8 +161,23 @@ public class TimetableFragment extends Fragment {
         bottomSheet.setCourseData(course, new CourseBottomSheet.CourseActionListener() {
             @Override
             public void onEditClick(Course course) {
-                // 수정 다이얼로그 띄우기 (또는 수정 액티비티로 이동)
-                Toast.makeText(requireContext(), course.getTitle() + " 수정", Toast.LENGTH_SHORT).show();
+                CourseEditBottomSheet editBottomSheet = new CourseEditBottomSheet();
+                editBottomSheet.setSetupData(course,(newcourse,courseId)->{
+                    // 서버로 수정 요청 보내기 (PATCH API)
+                    // courseId: 수정할 과목의 ID, request: 수정할 데이터가 담긴 DTO
+                    CourseCreateRequest request = mapper.EntityToCreateRequestDto(newcourse);
+                        // 수정인 경우, 기존 과목 리스트에서 해당 ID 찾아서 업데이트
+                    for(int i = 0; i < courseList.size(); i++){
+                        if(courseList.get(i).getId().equals(courseId)){
+                            courseList.set(i, newcourse); // 리스트 업데이트
+                            break;
+                        }
+                    }
+
+                    requestUpdateCourse(courseId, request);
+                    refreshTimetableUI();
+                });
+                editBottomSheet.show(getChildFragmentManager(), "CourseEditBottomSheet");
             }
 
 
@@ -170,77 +196,17 @@ public class TimetableFragment extends Fragment {
     // ➕ 과목 추가 (POST) 영역
     // =========================================================================
     private void showAddCourseDialog() {
-        // 커스텀 레이아웃(dialog_add_course.xml) 불러오기
-        View dialogView = LayoutInflater.from(getActivity()).inflate(R.layout.dialog_add_course, null);
-        EditText etTitle = dialogView.findViewById(R.id.et_course_title);
-        EditText etProfessor = dialogView.findViewById(R.id.et_professor);
-        EditText etCredit = dialogView.findViewById(R.id.et_credit);
-        EditText etRoom = dialogView.findViewById(R.id.et_room);
+        CourseEditBottomSheet bottomSheet = new CourseEditBottomSheet();
+        bottomSheet.setSetupData(null,(course,courseId)->{
+                CourseCreateRequest request = mapper.EntityToCreateRequestDto(course);
 
-        LinearLayout scheduleContainer = dialogView.findViewById(R.id.layout_schedule_container);
-        Button btnAddTime = dialogView.findViewById(R.id.btn_add_time);
-        addScheduleInputRow(scheduleContainer);
-        btnAddTime.setOnClickListener(v -> addScheduleInputRow(scheduleContainer));
-        List<CourseTime> times = new ArrayList<>();
+                    courseList.add(course); // 임시 ID는 서버에서 받아올 때까지, 일단 리스트에 추가해봅시다!
 
-        new AlertDialog.Builder(getActivity())
-                .setTitle("새 과목 추가")
-                .setView(dialogView)
-                .setPositiveButton("저장", (dialog, which) -> {
-                    // 입력값 가져오기
-                    String title = etTitle.getText().toString().trim();
-                    String professor = etProfessor.getText().toString().trim();
-                    String creditStr = etCredit.getText().toString().trim();
-                    String room = etRoom.getText().toString().trim();
+                requestCreateCourse(request);
 
-                    for (int i = 0; i < scheduleContainer.getChildCount(); i++) {
-                        View rowView = scheduleContainer.getChildAt(i);
-
-                        Spinner spDay = rowView.findViewById(R.id.spinner_day);
-                        Spinner spStart = rowView.findViewById(R.id.spinner_start_period);
-                        Spinner spEnd = rowView.findViewById(R.id.spinner_end_period);
-
-                        // 🌟 스피너에서 선택된 인덱스 가져오기
-                        int dayOfWeek = spDay.getSelectedItemPosition(); // 0(월) ~ 4(금)
-                        int startPeriod = spStart.getSelectedItemPosition() + 1; // 1 ~ 10
-                        int endPeriod = spEnd.getSelectedItemPosition() + 1;     // 1 ~ 10
-
-                        // 방어 로직: 3교시 시작인데 1교시 종료로 선택한 경우 컷!
-                        if (endPeriod < startPeriod) {
-                            Toast.makeText(requireContext(), "종료 교시가 시작 교시보다 빠를 수 없습니다.", Toast.LENGTH_SHORT).show();
-                            return; // 저장 중단
-                        }
-
-                        // 📐 핵심: 연강 수 계산 (예: 1교시~1교시면 1, 2교시~3교시면 2)
-                        int periodCount = endPeriod - startPeriod + 1;
-
-                        times.add(new CourseTime(dayOfWeek, startPeriod, periodCount));
-                    }
-
-                    if (title.isEmpty() || creditStr.isEmpty()) {
-                        Toast.makeText(getActivity(), "과목명과 학점은 필수입니다.", Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    Course newCourse = new Course(null,
-                            CURRENT_SEMESTER,
-                            title,
-                            professor,
-                            room,
-                            Integer.parseInt(creditStr),
-                            true,
-                            false,
-                            null,
-                            times);
-
-                    CourseCreateRequest request = mapper.EntityToCreateRequestDto(newCourse);
-
-                    // 서버로 전송!
-                    requestCreateCourse(request);
-
-                    addSchedule(newCourse, blockLayer);
-                })
-                .setNegativeButton("취소", null)
-                .show();
+                refreshTimetableUI();
+            });
+        bottomSheet.show(getChildFragmentManager(), "CourseEditBottomSheet");
     }
 
     // 실제 서버 요청 함수 (추가)
@@ -254,6 +220,20 @@ public class TimetableFragment extends Fragment {
             @Override
             public void onFailure(String message) {
                 Toast.makeText(getActivity(), "추가 실패: " + message, Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+    // 실제 서버 요청 함수 (수정)
+    private void requestUpdateCourse(Long courseId, CourseCreateRequest request) {
+        repository.updateCourse(courseId, request, new CourseRepository.ActionCallback() {
+            @Override
+            public void onSuccess() {
+                Toast.makeText(getActivity(), "과목 수정 완료!", Toast.LENGTH_SHORT).show();
+            }
+
+            @Override
+            public void onFailure(String message) {
+                Toast.makeText(getActivity(), "수정 실패: " + message, Toast.LENGTH_SHORT).show();
             }
         });
     }

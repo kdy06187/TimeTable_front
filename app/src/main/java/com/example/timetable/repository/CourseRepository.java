@@ -38,6 +38,22 @@ public class CourseRepository {
             }
         });
     }
+    public void updateCourse(Long courseId, CourseCreateRequest request, final ActionCallback callback){
+        apiService.updateCourse(courseId,request).enqueue(new Callback<Void>(){
+            @Override
+            public void onResponse(Call <Void> call,Response<Void> response){
+                if(response.isSuccessful()){
+                    callback.onSuccess();
+                } else {
+                    callback.onFailure("Failed to update course: " + response.code());
+                }
+            }
+            @Override
+            public void onFailure(Call<Void> call,Throwable t){
+                callback.onFailure("Network error: " + t.getMessage());
+            }
+        });
+    }
 
 
     // 1️⃣ [GET] 과목 리스트 가져오기

@@ -4,11 +4,12 @@
     android:layout_height="wrap_content"
     android:orientation="vertical"
     android:padding="24dp"
-    android:background="#FFFFFF">
+    android:background="@drawable/bg_bottom_sheet">
 
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:id="@+id/tv_dialog_header"
         android:text="새 과목 추가"
         android:textSize="20sp"
         android:textStyle="bold"
@@ -40,18 +41,18 @@
             android:inputType="text"/>
     </com.google.android.material.textfield.TextInputLayout>
 
-    <com.google.android.material.textfield.TextInputLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:hint="학점 (숫자만 입력)">
+<!--    <com.google.android.material.textfield.TextInputLayout-->
+<!--        android:layout_width="match_parent"-->
+<!--        android:layout_height="wrap_content"-->
+<!--        android:layout_marginTop="12dp"-->
+<!--        android:hint="학점 (숫자만 입력)">-->
 
-        <com.google.android.material.textfield.TextInputEditText
-            android:id="@+id/et_credit"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:inputType="number"/>
-    </com.google.android.material.textfield.TextInputLayout>
+<!--        <com.google.android.material.textfield.TextInputEditText-->
+<!--            android:id="@+id/et_credit"-->
+<!--            android:layout_width="match_parent"-->
+<!--            android:layout_height="wrap_content"-->
+<!--            android:inputType="number"/>-->
+<!--    </com.google.android.material.textfield.TextInputLayout>-->
     <com.google.android.material.textfield.TextInputLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -77,6 +78,14 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="+ 시간 추가"
+        android:layout_marginTop="8dp"
+        style="?android:attr/borderlessButtonStyle"
+        android:textColor="#3F51B5"/>
+    <Button
+        android:id="@+id/btn_save_course"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="완료"
         android:layout_marginTop="8dp"
         style="?android:attr/borderlessButtonStyle"
         android:textColor="#3F51B5"/>
