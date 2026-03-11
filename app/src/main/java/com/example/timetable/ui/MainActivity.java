@@ -1,37 +1,15 @@
 package com.example.timetable.ui;
 
 import android.os.Bundle;
-import android.view.LayoutInflater;
-import android.view.View;
-import android.widget.EditText;
-import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
-import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
-import androidx.recyclerview.widget.ItemTouchHelper;
-import androidx.recyclerview.widget.LinearLayoutManager;
-import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.timetable.R;
-import com.example.timetable.dto.CourseCreateRequest;
-import com.example.timetable.dto.CourseResponse;
-import com.example.timetable.dto.SemesterGradeSummaryResponse;
-import com.example.timetable.network.CourseApiService;
-import com.example.timetable.repository.CourseRepository;
-import com.example.timetable.network.RetrofitClient;
 import com.example.timetable.ui.fragment.CalendarFragment;
 import com.example.timetable.ui.fragment.TimetableFragment;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
-import com.google.android.material.floatingactionbutton.FloatingActionButton;
-
-import java.util.ArrayList;
-import java.util.List;
 
 public class MainActivity extends AppCompatActivity {
 

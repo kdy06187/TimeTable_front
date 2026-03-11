@@ -4,13 +4,9 @@ package com.example.timetable.ui.fragment;
 
 import android.os.Bundle;
 import android.view.LayoutInflater;
-import android.view.Menu;
-import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
-import android.widget.Button;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
 import android.widget.Spinner;
@@ -19,22 +15,17 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AlertDialog;
-import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
 import androidx.fragment.app.Fragment;
 import com.example.timetable.R;
 import com.example.timetable.dto.CourseCreateRequest;
-import com.example.timetable.dto.CourseResponse;
 import com.example.timetable.dto.CourseResponseDto;
-import com.example.timetable.dto.CourseTimeDto;
 import com.example.timetable.entity.Course;
 import com.example.timetable.entity.CourseTime;
 import com.example.timetable.mapper.CourseMapper;
 import com.example.timetable.network.CourseApiService;
 import com.example.timetable.network.RetrofitClient;
 import com.example.timetable.repository.CourseRepository;
-import com.example.timetable.ui.TimetableActivity;
 import com.example.timetable.ui.dialog.CourseBottomSheet;
 import com.example.timetable.ui.dialog.CourseEditBottomSheet;
 
@@ -85,6 +76,8 @@ public class TimetableFragment extends Fragment {
             return false;
         });
 
+        // 📌 화면이 처음 열릴 때 서버에서 과목 데이터 불러오기
+        requestGetCourses(CURRENT_SEMESTER);
     }
     // 🛠️ 쟁반(Container)에 붕어빵(입력 칸)을 하나 추가하는 함수
     private void addScheduleInputRow(LinearLayout container) {
@@ -171,6 +164,7 @@ public class TimetableFragment extends Fragment {
             @Override
             public void onDeleteClick(Course course) {
                 // 서버로 삭제 요청 보내기 (DELETE API)
+                requestDeleteCourse(course.getId());
             }
         });
 
@@ -231,6 +225,41 @@ public class TimetableFragment extends Fragment {
         });
     }
 
+    //========================================================================
+    // 과목 로드 (GET) 영역
+    // =========================================================================
+    private void requestGetCourses(String semester){
+        repository.fetchCourses(semester, new CourseRepository.DataCallback<List<Course>>() {
+            @Override
+            public void onSuccess(List<Course> courses) {
+                courseList = courses; // 서버에서 받아온 과목 리스트로 로컬 리스트 업데이트
+                refreshTimetableUI(); // UI 새로고침
+            }
+
+            @Override
+            public void onFailure(String message) {
+                Toast.makeText(getActivity(), "과목 불러오기 실패: " + message, Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+    // =========================================================================
+    // 🗑️ 과목 삭제 (DELETE) 영역
+    // =========================================================================
+    private void requestDeleteCourse(Long courseId){
+        repository.deleteCourse(courseId, new CourseRepository.ActionCallback(){
+            @Override
+            public void onSuccess(){
+                Toast.makeText(getContext(), "과목 삭제 완료!", Toast.LENGTH_SHORT).show();
+                // 로컬 리스트에서도 해당 과목 제거
+                courseList.removeIf(c -> c.getId().equals(courseId));
+                refreshTimetableUI(); // UI 새로고침
+            }
+            @Override
+            public void onFailure(String message) {
+                Toast.makeText(getContext(), "과목 삭제 실패: " + message, Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
     // 🪄 DP 단위를 실제 픽셀(PX)로 변환해 주는 마법의 함수
     private int dpToPx(int dp) {
         // 현재 스마트폰 화면의 밀도(Density) 값을 가져옵니다.

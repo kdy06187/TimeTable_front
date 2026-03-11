@@ -1,10 +1,7 @@
 package com.example.timetable.repository;
 
-import androidx.recyclerview.widget.AsyncListUtil;
-
 import com.example.timetable.dto.CourseCreateRequest;
 import com.example.timetable.dto.CourseGradeUpdateRequest;
-import com.example.timetable.dto.CourseResponse;
 import com.example.timetable.dto.CourseResponseDto;
 import com.example.timetable.dto.SemesterGradeSummaryResponse;
 import com.example.timetable.entity.Course;

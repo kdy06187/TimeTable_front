@@ -122,19 +122,8 @@ public class CourseEditBottomSheet extends BottomSheetDialogFragment {
                     professor,
                     room,
                     false,
-                    false,
                     times);
-//            if(course == null)
-//            else course.setCourseData(1L,
-//                    CURRENT_SEMESTER,
-//                    title,
-//                    professor,
-//                    room,
-//                    0,
-//                    true,
-//                    false,
-//                    null,
-//                    times);
+
             Long updateId = course != null ? course.getId() : null;
             if (saveListener != null) saveListener.onSave(request, updateId);
             dismiss();

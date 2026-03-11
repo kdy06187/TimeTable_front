@@ -1,22 +1,13 @@
 package com.example.timetable.ui;
 
 import android.os.Bundle;
-import android.view.LayoutInflater;
-import android.view.Menu;
-import android.view.MenuItem;
-import android.view.View;
-import android.widget.EditText;
-import android.widget.Toast;
 
 
 import com.example.timetable.R;
-import com.example.timetable.dto.CourseCreateRequest;
-import com.example.timetable.dto.CourseResponse;
 import com.example.timetable.network.RetrofitClient;
 import com.example.timetable.repository.CourseRepository;
 import com.example.timetable.network.CourseApiService;
-import androidx.annotation.NonNull;
-import androidx.appcompat.app.AlertDialog;
+
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
 

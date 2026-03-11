@@ -4,7 +4,6 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.EditText;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -17,16 +16,12 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.timetable.R;
-import com.example.timetable.dto.CourseCreateRequest;
-import com.example.timetable.dto.CourseResponse;
-import com.example.timetable.dto.CourseResponseDto;
 import com.example.timetable.dto.SemesterGradeSummaryResponse;
 import com.example.timetable.entity.Course;
 import com.example.timetable.network.CourseApiService;
 import com.example.timetable.network.RetrofitClient;
 import com.example.timetable.repository.CourseRepository;
 import com.example.timetable.ui.CourseAdapter;
-import com.example.timetable.ui.MainActivity;
 
 import java.util.ArrayList;
 import java.util.List;

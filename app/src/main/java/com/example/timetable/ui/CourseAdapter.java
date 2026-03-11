@@ -7,8 +7,6 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 import com.example.timetable.R;
-import com.example.timetable.dto.CourseResponse;
-import com.example.timetable.dto.CourseResponseDto;
 import com.example.timetable.entity.Course;
 
 import java.util.List;

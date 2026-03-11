@@ -2,7 +2,6 @@ package com.example.timetable.network;
 
 import com.example.timetable.dto.CourseCreateRequest;
 import com.example.timetable.dto.CourseGradeUpdateRequest;
-import com.example.timetable.dto.CourseResponse;
 import com.example.timetable.dto.CourseResponseDto;
 import com.example.timetable.dto.SemesterGradeSummaryResponse;
 

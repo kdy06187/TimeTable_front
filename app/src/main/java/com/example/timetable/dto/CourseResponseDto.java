@@ -8,7 +8,7 @@ public class CourseResponseDto {
     private String title;
     private String professor;
     private String room;
-    private int credit;
+    private Integer credit;
     private boolean isMajor;
     private boolean isOnline;
     private Grade grade;
@@ -54,11 +54,11 @@ public class CourseResponseDto {
         this.room = room;
     }
 
-    public int getCredit() {
+    public Integer getCredit() {
         return credit;
     }
 
-    public void setCredit(int credit) {
+    public void setCredit(Integer credit) {
         this.credit = credit;
     }
 
