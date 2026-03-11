@@ -18,9 +18,9 @@ import retrofit2.http.Path;
 
 public interface CourseApiService {
     @POST("/api/courses")
-    Call<Void> createCourse(@Body CourseCreateRequest request);
+    Call<CourseResponseDto> createCourse(@Body CourseCreateRequest request);
     @PATCH("/api/courses/{id}")
-    Call<Void> updateCourse(@Path("id") Long courseId, @Body CourseCreateRequest request);
+    Call<CourseResponseDto> updateCourse(@Path("id") Long courseId, @Body CourseCreateRequest request);
     @GET("/api/courses/{semester}")
     Call<List<CourseResponseDto>> getCourses(@Path("semester") String semester);
     @PATCH("/api/courses/{id}/grade")

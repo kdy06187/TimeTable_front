@@ -26,6 +26,7 @@ import androidx.fragment.app.Fragment;
 import com.example.timetable.R;
 import com.example.timetable.dto.CourseCreateRequest;
 import com.example.timetable.dto.CourseResponse;
+import com.example.timetable.dto.CourseResponseDto;
 import com.example.timetable.dto.CourseTimeDto;
 import com.example.timetable.entity.Course;
 import com.example.timetable.entity.CourseTime;
@@ -162,29 +163,14 @@ public class TimetableFragment extends Fragment {
             @Override
             public void onEditClick(Course course) {
                 CourseEditBottomSheet editBottomSheet = new CourseEditBottomSheet();
-                editBottomSheet.setSetupData(course,(newcourse,courseId)->{
-                    // 서버로 수정 요청 보내기 (PATCH API)
-                    // courseId: 수정할 과목의 ID, request: 수정할 데이터가 담긴 DTO
-                    CourseCreateRequest request = mapper.EntityToCreateRequestDto(newcourse);
-                        // 수정인 경우, 기존 과목 리스트에서 해당 ID 찾아서 업데이트
-                    for(int i = 0; i < courseList.size(); i++){
-                        if(courseList.get(i).getId().equals(courseId)){
-                            courseList.set(i, newcourse); // 리스트 업데이트
-                            break;
-                        }
-                    }
-
+                editBottomSheet.setSetupData(course,(request,courseId)->{
                     requestUpdateCourse(courseId, request);
-                    refreshTimetableUI();
                 });
                 editBottomSheet.show(getChildFragmentManager(), "CourseEditBottomSheet");
             }
-
-
             @Override
             public void onDeleteClick(Course course) {
                 // 서버로 삭제 요청 보내기 (DELETE API)
-
             }
         });
 
@@ -197,24 +183,21 @@ public class TimetableFragment extends Fragment {
     // =========================================================================
     private void showAddCourseDialog() {
         CourseEditBottomSheet bottomSheet = new CourseEditBottomSheet();
-        bottomSheet.setSetupData(null,(course,courseId)->{
-                CourseCreateRequest request = mapper.EntityToCreateRequestDto(course);
-
-                    courseList.add(course); // 임시 ID는 서버에서 받아올 때까지, 일단 리스트에 추가해봅시다!
-
+        bottomSheet.setSetupData(null,(request,courseId)->{
                 requestCreateCourse(request);
-
-                refreshTimetableUI();
             });
         bottomSheet.show(getChildFragmentManager(), "CourseEditBottomSheet");
     }
 
     // 실제 서버 요청 함수 (추가)
     private void requestCreateCourse(CourseCreateRequest request) {
-        repository.createCourse(request, new CourseRepository.ActionCallback() {
+        repository.createCourse(request, new CourseRepository.DataCallback<CourseResponseDto>() {
             @Override
-            public void onSuccess() {
+            public void onSuccess(CourseResponseDto dto) {
                 Toast.makeText(getActivity(), "과목 추가 완료!", Toast.LENGTH_SHORT).show();
+                Course newCourse = mapper.toEntity(dto);
+                courseList.add(newCourse); // 로컬 리스트에도 새 과목 추가
+                refreshTimetableUI(); // UI 새로고침
             }
 
             @Override
@@ -225,9 +208,19 @@ public class TimetableFragment extends Fragment {
     }
     // 실제 서버 요청 함수 (수정)
     private void requestUpdateCourse(Long courseId, CourseCreateRequest request) {
-        repository.updateCourse(courseId, request, new CourseRepository.ActionCallback() {
+        repository.updateCourse(courseId, request, new CourseRepository.DataCallback<CourseResponseDto>() {
             @Override
-            public void onSuccess() {
+            public void onSuccess(CourseResponseDto dto) {
+                Course updatedCourse = mapper.toEntity(dto);
+                // 로컬 리스트에서 해당 과목 찾아서 업데이트
+                for (int i = 0; i < courseList.size(); i++) {
+                    if (courseList.get(i).getId().equals(courseId)) {
+                        courseList.set(i, updatedCourse);
+                        break;
+                    }
+                }
+                refreshTimetableUI(); // UI 새로고침
+
                 Toast.makeText(getActivity(), "과목 수정 완료!", Toast.LENGTH_SHORT).show();
             }
 

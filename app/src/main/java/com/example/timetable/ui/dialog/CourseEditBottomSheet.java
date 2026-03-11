@@ -19,6 +19,7 @@ import androidx.annotation.Nullable;
 
 import com.example.timetable.R;
 import com.example.timetable.dto.CourseCreateRequest;
+import com.example.timetable.dto.CourseTimeDto;
 import com.example.timetable.entity.Course;
 import com.example.timetable.entity.CourseTime;
 import com.example.timetable.mapper.CourseMapper;
@@ -34,7 +35,7 @@ public class CourseEditBottomSheet extends BottomSheetDialogFragment {
     private OnSaveListener saveListener;
     private LinearLayout scheduleContainer;
     public interface OnSaveListener {
-        void onSave(Course updatedCourse,Long courseId);
+        void onSave(CourseCreateRequest request,Long courseId);
     }
     public void setSetupData(Course course, OnSaveListener saveListener) {
         this.course = course;
@@ -50,6 +51,7 @@ public class CourseEditBottomSheet extends BottomSheetDialogFragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState){
         super.onViewCreated(view, savedInstanceState);
+        //===================================뷰 초기화==========================================
         TextView tvHeader = view.findViewById(R.id.tv_dialog_header);
         EditText etTitle = view.findViewById(R.id.et_course_title);
         EditText etProfessor = view.findViewById(R.id.et_professor);
@@ -57,7 +59,7 @@ public class CourseEditBottomSheet extends BottomSheetDialogFragment {
         scheduleContainer = view.findViewById(R.id.layout_schedule_container);
         Button btnAddTime = view.findViewById(R.id.btn_add_time);
         Button btnSave = view.findViewById(R.id.btn_save_course);
-
+        //=====================수정모드에 따라 텍스트 수정=============================================
         if(course != null) {
             if (tvHeader != null) tvHeader.setText("수업 수정");
             btnSave.setText("수정 완료");
@@ -76,14 +78,19 @@ public class CourseEditBottomSheet extends BottomSheetDialogFragment {
                 if(tvHeader != null) tvHeader.setText("새 수업 추가");
                 addScheduleInputRow(null);
         }
+        //==================================각 버튼 리스너 설정=========================================
         btnAddTime.setOnClickListener(v-> addScheduleInputRow(null));
 
         btnSave.setOnClickListener(v ->{
+            // 입력값 가져오기
             String title = etTitle.getText().toString().trim();
             String professor = etProfessor.getText().toString().trim();
             String room = etRoom.getText().toString().trim();
-
-            List<CourseTime> times = new ArrayList<>();
+            // 일정 정보는 여러 개일 수 있으므로 -> List로 묶어서 DTO에 담기
+            List<CourseTimeDto> times = new ArrayList<>();
+            // scheduleContainer 안에 있는 모든 행을 순회하면서 ->
+            // 각 행의 스피너에서 선택된 값을 읽어서 ->
+            // CourseTimeDto 객체로 만들어서 리스트에 추가
             for(int i = 0; i<scheduleContainer.getChildCount();i++){
                 View rowView = scheduleContainer.getChildAt(i);
                 Spinner spDay = rowView.findViewById(R.id.spinner_day);
@@ -101,34 +108,35 @@ public class CourseEditBottomSheet extends BottomSheetDialogFragment {
                 }
 
                 int count = end - start + 1;
-                times.add(new CourseTime(day, start, count));
+                times.add(new CourseTimeDto(day, start, count));
             }
+            // 필수 입력값 체크
             if (title.isEmpty()) {
                 Toast.makeText(getActivity(), "과목명은 필수입니다.", Toast.LENGTH_SHORT).show();
                 return;
             }
-            if(course == null) course = new Course(1L,
+            //dto 만들어서 리스너에 전달
+            CourseCreateRequest request = new CourseCreateRequest(
                     CURRENT_SEMESTER,
                     title,
                     professor,
                     room,
-                    0,
-                    true,
                     false,
-                    null,
-                    times);
-            else course.setCourseData(1L,
-                    CURRENT_SEMESTER,
-                    title,
-                    professor,
-                    room,
-                    0,
-                    true,
                     false,
-                    null,
                     times);
+//            if(course == null)
+//            else course.setCourseData(1L,
+//                    CURRENT_SEMESTER,
+//                    title,
+//                    professor,
+//                    room,
+//                    0,
+//                    true,
+//                    false,
+//                    null,
+//                    times);
             Long updateId = course != null ? course.getId() : null;
-            if (saveListener != null) saveListener.onSave(course, updateId);
+            if (saveListener != null) saveListener.onSave(request, updateId);
             dismiss();
         });
 

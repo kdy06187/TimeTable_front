@@ -21,35 +21,35 @@ public class CourseRepository {
     public CourseRepository(CourseApiService apiService) {
         this.apiService = apiService;
     }
-    public void createCourse(CourseCreateRequest request, final ActionCallback callback) {
-        apiService.createCourse(request).enqueue(new Callback<Void>() {
+    public void createCourse(CourseCreateRequest request, final DataCallback<CourseResponseDto> callback) {
+        apiService.createCourse(request).enqueue(new Callback<CourseResponseDto>() {
             @Override
-            public void onResponse(Call<Void> call, Response<Void> response) {
+            public void onResponse(Call<CourseResponseDto> call, Response<CourseResponseDto> response) {
                 if (response.isSuccessful()) {
-                    callback.onSuccess();
+                    callback.onSuccess(response.body());
                 } else {
                     callback.onFailure("Failed to create course: " + response.code());
                 }
             }
 
             @Override
-            public void onFailure(Call<Void> call, Throwable t) {
+            public void onFailure(Call<CourseResponseDto> call, Throwable t) {
                 callback.onFailure("Network error: " + t.getMessage());
             }
         });
     }
-    public void updateCourse(Long courseId, CourseCreateRequest request, final ActionCallback callback){
-        apiService.updateCourse(courseId,request).enqueue(new Callback<Void>(){
+    public void updateCourse(Long courseId, CourseCreateRequest request, final DataCallback<CourseResponseDto> callback){
+        apiService.updateCourse(courseId,request).enqueue(new Callback<CourseResponseDto>(){
             @Override
-            public void onResponse(Call <Void> call,Response<Void> response){
+            public void onResponse(Call <CourseResponseDto> call,Response<CourseResponseDto> response){
                 if(response.isSuccessful()){
-                    callback.onSuccess();
+                    callback.onSuccess(response.body());
                 } else {
                     callback.onFailure("Failed to update course: " + response.code());
                 }
             }
             @Override
-            public void onFailure(Call<Void> call,Throwable t){
+            public void onFailure(Call<CourseResponseDto> call,Throwable t){
                 callback.onFailure("Network error: " + t.getMessage());
             }
         });
