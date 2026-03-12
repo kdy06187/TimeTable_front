@@ -75,8 +75,8 @@ public class CourseEditBottomSheet extends BottomSheetDialogFragment {
             }
         }
         else{
-                if(tvHeader != null) tvHeader.setText("새 수업 추가");
-                addScheduleInputRow(null);
+            if(tvHeader != null) tvHeader.setText("새 수업 추가");
+            addScheduleInputRow(null);
         }
         //==================================각 버튼 리스너 설정=========================================
         btnAddTime.setOnClickListener(v-> addScheduleInputRow(null));
@@ -152,6 +152,11 @@ public class CourseEditBottomSheet extends BottomSheetDialogFragment {
         spStart.setAdapter(periodAdapter);
         spEnd.setAdapter(periodAdapter);
 
+        if(time != null){
+            spDay.setSelection(time.getDayOfWeek());
+            spStart.setSelection(time.getStartTime() - 1);
+            spEnd.setSelection(time.getStartTime() + time.getEndTime() - 2);
+        }
         // 삭제 버튼
         btnRemove.setOnClickListener(v -> scheduleContainer.removeView(rowView));
 

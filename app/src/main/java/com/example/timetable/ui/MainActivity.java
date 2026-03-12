@@ -8,6 +8,7 @@ import androidx.fragment.app.Fragment;
 
 import com.example.timetable.R;
 import com.example.timetable.ui.fragment.CalendarFragment;
+import com.example.timetable.ui.fragment.GpaFragment;
 import com.example.timetable.ui.fragment.TimetableFragment;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 
@@ -34,6 +35,10 @@ public class MainActivity extends AppCompatActivity {
 
             if (id == R.id.nav_timetable) {
                 selectedFragment = new TimetableFragment();
+            }
+            else if(id == R.id.nav_gpa) {
+                // 성적 계산 프래그먼트 (구현 예정)
+                selectedFragment = new GpaFragment(); // 임시로 캘린더 프래그먼트 사용
             }
             else if (id == R.id.nav_calendar) {
                 selectedFragment = new CalendarFragment(); // 빈 캘린더 프래그먼트
