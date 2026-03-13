@@ -128,8 +128,6 @@ public class CourseEditBottomSheet extends BottomSheetDialogFragment {
             if (saveListener != null) saveListener.onSave(request, updateId);
             dismiss();
         });
-
-
         }
 
     private void addScheduleInputRow(@Nullable CourseTime time) {
