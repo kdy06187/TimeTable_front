@@ -5,8 +5,11 @@
     android:orientation="horizontal"
     android:padding="16dp"
     android:gravity="center_vertical"
-    android:background="?attr/selectableItemBackground"> <TextView
-    android:id="@+id/tv_course_title"
+    android:baselineAligned="false"
+    android:background="?attr/selectableItemBackground">
+
+    <EditText
+    android:id="@+id/et_course_title"
     android:layout_width="0dp"
     android:layout_height="wrap_content"
     android:layout_weight="1"
@@ -18,12 +21,12 @@
     <Spinner
         android:id="@+id/spinner_credit"
         android:layout_width="70dp"
-        android:layout_height="48dp"
+        android:layout_height="wrap_content"
         android:background="?attr/selectableItemBackground"/>
     <Spinner
         android:id="@+id/spinner_grade"
         android:layout_width="70dp"
-        android:layout_height="48dp"
+        android:layout_height="wrap_content"
         android:background="?attr/selectableItemBackground"/>
     <CheckBox
 

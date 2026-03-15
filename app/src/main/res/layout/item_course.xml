@@ -15,7 +15,7 @@
         android:padding="16dp"
         android:background="?attr/selectableItemBackground">
         <TextView
-        android:id="@+id/tv_course_title"
+        android:id="@+id/et_course_title"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         tools:text="객체지향프로그래밍"
@@ -35,7 +35,7 @@
             android:textSize="12sp"
             android:textColor="#888888"
             android:layout_marginTop="4dp"
-            app:layout_constraintTop_toBottomOf="@id/tv_course_title"
+            app:layout_constraintTop_toBottomOf="@id/et_course_title"
             app:layout_constraintStart_toStartOf="parent"/>
 
         <TextView

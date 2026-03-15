@@ -22,6 +22,9 @@ public class Course {
     private Grade grade;
 
     private List<CourseTime> times;
+    public Course(){
+
+    }
 
     public Course(Long id, String semester, String title, String professor, String room,Integer credit,
                   boolean isMajor, boolean isOnline, Grade grade, List<CourseTime> times) {
@@ -57,6 +60,18 @@ public class Course {
         return room;
     }
 
+    public void setGrade(Grade grade) {
+        this.grade = grade;
+    }
+
+    public void setMajor(boolean major) {
+        isMajor = major;
+    }
+
+    public void setCredit(Integer credit) {
+        this.credit = credit;
+    }
+
     public Integer getCredit() {
         return credit;
     }
@@ -75,5 +90,9 @@ public class Course {
 
     public List<CourseTime> getTimes() {
         return times;
+    }
+
+    public void setTitle(String title) {
+        this.title = title;
     }
 }

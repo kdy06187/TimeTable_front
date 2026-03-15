@@ -65,7 +65,7 @@ public class CourseAdapter extends RecyclerView.Adapter<CourseAdapter.ViewHolder
 
         public ViewHolder(@NonNull View itemView) {
             super(itemView);
-            tvTitle = itemView.findViewById(R.id.tv_course_title);
+            tvTitle = itemView.findViewById(R.id.et_course_title);
             tvGrade = itemView.findViewById(R.id.tv_grade);
         }
     }
