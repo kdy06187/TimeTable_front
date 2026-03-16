@@ -60,6 +60,10 @@ public class Course {
         return room;
     }
 
+    public void setSemester(String semester) {
+        this.semester = semester;
+    }
+
     public void setGrade(Grade grade) {
         this.grade = grade;
     }

@@ -26,6 +26,7 @@ public class GpaFragment extends Fragment {
     private TabLayout tabLayout;
     private GpaCourseAdapter courseAdapter;
     private TextView tv_current_semester_title;
+    List<Course> dummyList = new ArrayList<>();
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
@@ -60,6 +61,13 @@ public class GpaFragment extends Fragment {
             public void onTabSelected(TabLayout.Tab tab) {
                 // 유저가 방금 누른 탭의 글자("2학년 1학기" 등)를 가져옵니다.
                 String selectedSemester = tab.getText().toString();
+                List<Course> filteredCourses = new ArrayList<>();
+                for (Course course : dummyList) {
+                    if (course.getSemester().equals(selectedSemester)) {
+                        filteredCourses.add(course);
+                    }
+                }
+                courseAdapter.setCourseList(filteredCourses);
                 tv_current_semester_title.setText(selectedSemester);
 
             }
@@ -77,23 +85,26 @@ public class GpaFragment extends Fragment {
     }
     // 서버 연동 전, 화면이 예쁘게 나오는지 확인하기 위한 가짜 데이터 함수
     private void loadDummyData() {
-        List<Course> dummyList = new ArrayList<>();
+        dummyList = new ArrayList<>();
 
         // 주의: Course 객체 생성자는 수석님 프로젝트에 맞게 수정해주세요!
         // (과목명, 교수, 강의실, 학점... 등등)
         Course c1 = new Course();
+        c1.setSemester("1학년 1학기");
         c1.setTitle("자료구조");
         c1.setCredit(2);
         c1.setGrade(Grade.A_PLUS); // Enum 타입으로 성적 설정
         c1.setMajor(true);
 
         Course c2 = new Course();
+        c2.setSemester("1학년 2학기");
         c2.setTitle("운영체제");
         c2.setCredit(2);
         c2.setGrade(Grade.A_PLUS); // Enum 타입으로 성적 설정
         c2.setMajor(true);
 
         Course c3 = new Course();
+        c3.setSemester("2학년 1학기");
         c3.setTitle("리눅스 프로그래밍");
         c3.setCredit(2);
         c3.setGrade(Grade.A_PLUS); // Enum 타입으로 성적 설정
@@ -104,6 +115,6 @@ public class GpaFragment extends Fragment {
         dummyList.add(c3);
 
         // 어댑터에 데이터를 넘겨서 화면을 업데이트!
-        courseAdapter.setCourseList(dummyList);
+
     }
 }
