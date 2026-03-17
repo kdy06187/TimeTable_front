@@ -71,6 +71,23 @@ public class CourseRepository {
             }
         });
     }
+    public void fetchAllCourses(final DataCallback<List<Course>> callback){
+        apiService.getAllCourses().enqueue(new Callback<List<CourseResponseDto>>(){
+            @Override
+            public void onResponse(Call<List<CourseResponseDto>> call,Response<List<CourseResponseDto>> response){
+                if(response.isSuccessful() && response.body() != null){
+                    List<Course> entityList = CourseMapper.toEntityList(response.body());
+                    callback.onSuccess(entityList);
+                } else {
+                    callback.onFailure("Failed to fetch data: " + response.message());
+                }
+            }
+            @Override
+            public void onFailure(Call<List<CourseResponseDto>> call,Throwable t) {
+                callback.onFailure("Network error: " + t.getMessage());
+            }
+        });
+    }
     public void fetchSemesterSummary(String semester, final DataCallback<SemesterGradeSummaryResponse> callback){
             apiService.getGradeSummary(semester).enqueue(new Callback<SemesterGradeSummaryResponse>(){
                 @Override

@@ -10,6 +10,7 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
+import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -17,6 +18,7 @@ import com.example.timetable.R;
 import com.example.timetable.dto.Grade;
 import com.example.timetable.entity.Course;
 import com.example.timetable.ui.GpaCourseAdapter;
+import com.example.timetable.viewmodel.CourseViewModel;
 import com.google.android.material.tabs.TabLayout;
 
 import java.util.ArrayList;
@@ -26,6 +28,8 @@ public class GpaFragment extends Fragment {
     private TabLayout tabLayout;
     private GpaCourseAdapter courseAdapter;
     private TextView tv_current_semester_title;
+
+    private CourseViewModel sharedViewModel;
     List<Course> dummyList = new ArrayList<>();
     @Nullable
     @Override
@@ -47,6 +51,18 @@ public class GpaFragment extends Fragment {
         rvCourses.setAdapter(courseAdapter);
         loadDummyData();
 
+        sharedViewModel = new ViewModelProvider(requireActivity()).get(CourseViewModel.class);
+        sharedViewModel.getAllCourses().observe(getViewLifecycleOwner(), courses -> {
+
+            List<Course> filteredCourses = new ArrayList<>();
+            for (Course course : dummyList) {
+                if (course.getSemester().equals("1학년 1학기")) { // 현재 학기에 해당하는 과목만 필터링
+                    filteredCourses.add(course);
+                }
+            }
+            courseAdapter.setCourseList(filteredCourses);
+        });
+
         String[] semesters = {
                 "1학년 1학기", "1학년 2학기",
                 "2학년 1학기", "2학년 2학기",
@@ -59,19 +75,19 @@ public class GpaFragment extends Fragment {
         tabLayout.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener(){
             @Override
             public void onTabSelected(TabLayout.Tab tab) {
-                // 유저가 방금 누른 탭의 글자("2학년 1학기" 등)를 가져옵니다.
+                // 1. 유저가 방금 누른 탭의 글자("2학년 1학기" 등)를 가져옵니다.
                 String selectedSemester = tab.getText().toString();
+                // 2. 데이터 리스트에서 해당 학기에 해당하는 과목들만 골라서 새로운 리스트 생성
                 List<Course> filteredCourses = new ArrayList<>();
                 for (Course course : dummyList) {
                     if (course.getSemester().equals(selectedSemester)) {
                         filteredCourses.add(course);
                     }
                 }
+                // 3. 어댑터에 새로운 리스트를 넘겨서 리사이클러뷰가 업데이트 되도록 합니다.
                 courseAdapter.setCourseList(filteredCourses);
                 tv_current_semester_title.setText(selectedSemester);
-
             }
-
             @Override
             public void onTabUnselected(TabLayout.Tab tab) {
                 // 다른 탭을 선택해서 이 탭이 선택 해제되었을 때 (보통 비워둠)

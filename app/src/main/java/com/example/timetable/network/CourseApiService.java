@@ -22,6 +22,9 @@ public interface CourseApiService {
     Call<CourseResponseDto> updateCourse(@Path("id") Long courseId, @Body CourseCreateRequest request);
     @GET("/api/courses/{semester}")
     Call<List<CourseResponseDto>> getCourses(@Path("semester") String semester);
+    @GET("/api/courses")
+    Call<List<CourseResponseDto>> getAllCourses();
+
     @PATCH("/api/courses/{id}/grade")
     Call<Void> updateCourseGrade(@Path("id") Long courseId, @Body CourseGradeUpdateRequest request);
     @GET("/api/grades/{semester}/summary")
