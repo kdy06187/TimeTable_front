@@ -30,7 +30,7 @@ import java.util.List;
 
 public class CourseEditBottomSheet extends BottomSheetDialogFragment {
     private CourseMapper mapper = new CourseMapper();
-    private final String CURRENT_SEMESTER = "2026-1"; // 현재 학기 고정
+    private final String CURRENT_SEMESTER = "1학년 1학기"; // 현재 학기 고정
     private Course course;
     private OnSaveListener saveListener;
     private LinearLayout scheduleContainer;

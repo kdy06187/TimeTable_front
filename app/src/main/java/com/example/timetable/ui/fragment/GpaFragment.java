@@ -49,13 +49,13 @@ public class GpaFragment extends Fragment {
         rvCourses.setLayoutManager(new LinearLayoutManager(requireContext()));
         courseAdapter = new GpaCourseAdapter();
         rvCourses.setAdapter(courseAdapter);
-        loadDummyData();
+//        loadDummyData();
 
         sharedViewModel = new ViewModelProvider(requireActivity()).get(CourseViewModel.class);
         sharedViewModel.getAllCourses().observe(getViewLifecycleOwner(), courses -> {
 
             List<Course> filteredCourses = new ArrayList<>();
-            for (Course course : dummyList) {
+            for (Course course : courses) {
                 if (course.getSemester().equals("1학년 1학기")) { // 현재 학기에 해당하는 과목만 필터링
                     filteredCourses.add(course);
                 }

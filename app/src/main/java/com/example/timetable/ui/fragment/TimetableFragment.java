@@ -37,7 +37,7 @@ public class TimetableFragment extends Fragment {
     private long tempIdCounter = 1L;
     private CourseRepository repository;
     private CourseMapper mapper = new CourseMapper();
-    private final String CURRENT_SEMESTER = "2026-1"; // 현재 학기 고정
+    private final String CURRENT_SEMESTER = "1학년 1학기"; // 현재 학기 고정
 
     private RelativeLayout blockLayer; // 시간표 블록을 담을 레이아웃
 

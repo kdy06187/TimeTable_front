@@ -10,6 +10,7 @@ import com.example.timetable.R;
 import com.example.timetable.ui.fragment.CalendarFragment;
 import com.example.timetable.ui.fragment.GpaFragment;
 import com.example.timetable.ui.fragment.TimetableFragment;
+import com.example.timetable.viewmodel.CourseViewModel;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 
 public class MainActivity extends AppCompatActivity {
@@ -22,6 +23,7 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.main);
         BottomNavigationView bottomNav = findViewById(R.id.bottom_navigation);
 
+        CourseViewModel viewModel = new CourseViewModel();
         // 1. 앱 켜지면 처음에 시간표 보여주기
         if (savedInstanceState == null) {
             getSupportFragmentManager().beginTransaction()
