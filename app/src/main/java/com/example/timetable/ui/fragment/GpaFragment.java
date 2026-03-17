@@ -31,6 +31,7 @@ public class GpaFragment extends Fragment {
 
     private CourseViewModel sharedViewModel;
     List<Course> dummyList = new ArrayList<>();
+    List<Course> allCourses = new ArrayList<>();  // 서버에서 받아온 전체 과목 리스트 (모든 학기 포함)
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
@@ -53,14 +54,8 @@ public class GpaFragment extends Fragment {
 
         sharedViewModel = new ViewModelProvider(requireActivity()).get(CourseViewModel.class);
         sharedViewModel.getAllCourses().observe(getViewLifecycleOwner(), courses -> {
-
-            List<Course> filteredCourses = new ArrayList<>();
-            for (Course course : courses) {
-                if (course.getSemester().equals("1학년 1학기")) { // 현재 학기에 해당하는 과목만 필터링
-                    filteredCourses.add(course);
-                }
-            }
-            courseAdapter.setCourseList(filteredCourses);
+            allCourses = courses; // 서버에서 받아온 전체 과목 리스트 저장
+            filterCoursesBySemester(courses, "1학년 1학기"); // 초기에는 첫 번째 학기 과목들만 보여줌
         });
 
         String[] semesters = {
@@ -78,14 +73,7 @@ public class GpaFragment extends Fragment {
                 // 1. 유저가 방금 누른 탭의 글자("2학년 1학기" 등)를 가져옵니다.
                 String selectedSemester = tab.getText().toString();
                 // 2. 데이터 리스트에서 해당 학기에 해당하는 과목들만 골라서 새로운 리스트 생성
-                List<Course> filteredCourses = new ArrayList<>();
-                for (Course course : dummyList) {
-                    if (course.getSemester().equals(selectedSemester)) {
-                        filteredCourses.add(course);
-                    }
-                }
-                // 3. 어댑터에 새로운 리스트를 넘겨서 리사이클러뷰가 업데이트 되도록 합니다.
-                courseAdapter.setCourseList(filteredCourses);
+                filterCoursesBySemester(allCourses, selectedSemester);
                 tv_current_semester_title.setText(selectedSemester);
             }
             @Override
@@ -98,6 +86,15 @@ public class GpaFragment extends Fragment {
                 // 이미 선택된 탭을 또 눌렀을 때 (보통 비워둠)
             }
         });
+    }
+    private void filterCoursesBySemester(List<Course> courseList, String semester) {
+        List<Course> filteredCourses = new ArrayList<>();
+        for (Course course : courseList) {
+            if (course.getSemester().equals(semester)) {
+                filteredCourses.add(course);
+            }
+        }
+        courseAdapter.setCourseList(filteredCourses);
     }
     // 서버 연동 전, 화면이 예쁘게 나오는지 확인하기 위한 가짜 데이터 함수
     private void loadDummyData() {
