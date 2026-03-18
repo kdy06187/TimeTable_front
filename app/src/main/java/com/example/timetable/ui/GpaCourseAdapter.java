@@ -3,6 +3,7 @@ package com.example.timetable.ui;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.CheckBox;
 import android.widget.EditText;
@@ -12,6 +13,7 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.timetable.R;
+import com.example.timetable.dto.Grade;
 import com.example.timetable.entity.Course;
 
 import java.util.ArrayList;
@@ -20,6 +22,13 @@ import java.util.List;
 public class GpaCourseAdapter extends RecyclerView.Adapter<GpaCourseAdapter.CourseViewHolder> {
     private List<Course> courseList = new ArrayList<>();
 
+    public interface OnCourseChangeListener{
+        void onCourseUpdated(Course course);
+    }
+    private OnCourseChangeListener listener;
+    public void setOnCourseChangeListener(OnCourseChangeListener listener){
+        this.listener = listener;
+    }
     public void setCourseList(List<Course> list) {
         this.courseList = list;
         notifyDataSetChanged();
@@ -41,6 +50,55 @@ public class GpaCourseAdapter extends RecyclerView.Adapter<GpaCourseAdapter.Cour
 //        holder.cbMajor.setChecked(course.isMajor());
 
         Course course = courseList.get(position);
+
+        // 성적 스피너 변경 감지
+        holder.spGrade.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+            @Override
+            public  void onItemSelected(AdapterView<?> parent, View view,int pos,long id){
+                // 유저가 누른 위치의 성적
+                Grade selectedGrade = Grade.values()[pos];
+
+                //기존 성적과 다를 때 업데이트
+                if(course.getGrade() != selectedGrade){
+                    course.setGrade(selectedGrade);
+                    if(listener != null){
+                        listener.onCourseUpdated(course);
+                    }
+                }
+            }
+            @Override
+            public void onNothingSelected(AdapterView<?> parent){
+                // 아무것도 선택 안 됐을 때 (보통은 발생 안 함)
+            }
+        });
+
+        // 2. 학점(Credit) 스피너 변경 감지
+        holder.spCredit.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int pos, long id) {
+                // 배열이 {"0","1","2","3"} 이라면 pos 자체가 학점 값이 됩니다.
+                int selectedCredit = pos;
+
+                if (course.getCredit() != selectedCredit) {
+                    course.setCredit(selectedCredit); // 객체 업데이트
+                    if (listener != null) {
+                        listener.onCourseUpdated(course);
+                    }
+                }
+            }
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {}
+        });
+
+        // 3. 전공 체크박스(Major) 변경 감지
+        holder.cbMajor.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (course.isMajor() != isChecked) {
+                course.setMajor(isChecked); // 객체 업데이트
+                if (listener != null) {
+                    listener.onCourseUpdated(course);
+                }
+            }
+        });
 
         // 1. 과목명 세팅 (null 이면 빈칸)
         if (course.getTitle() != null) {
