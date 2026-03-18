@@ -1,6 +1,7 @@
 package com.example.timetable.ui.fragment;
 
 import android.os.Bundle;
+import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -42,6 +43,20 @@ public class GpaFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState){
         super.onViewCreated(view,savedInstanceState);
 
+        courseAdapter = new GpaCourseAdapter();
+
+        courseAdapter.setOnCourseChangeListener(new GpaCourseAdapter.OnCourseChangeListener(){
+            @Override
+            public void onCourseUpdated(Course updatedCourse){
+                // 화면 상단 업데이트
+
+                // ViewModel을 통해 서버에 PATCH 요청 보내서 데이터 업데이트
+
+                Log.d("GPA_TEST", updatedCourse.getTitle() + " 과목이 수정됨! 서버 전송 준비 완료");
+            }
+        });
+
+
         tabLayout = view.findViewById(R.id.tab_layout_semesters);
         tv_current_semester_title = view.findViewById(R.id.tv_current_semester_title);
         String[] semesters = {"1학년 1학기", "1학년 2학기", "2학년 1학기", "2학년 2학기",
@@ -51,7 +66,6 @@ public class GpaFragment extends Fragment {
         //리사이클러뷰
         RecyclerView rvCourses = view.findViewById(R.id.rv_courses);
         rvCourses.setLayoutManager(new LinearLayoutManager(requireContext()));
-        courseAdapter = new GpaCourseAdapter();
         rvCourses.setAdapter(courseAdapter);
 //        loadDummyData();
 
