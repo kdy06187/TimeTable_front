@@ -44,6 +44,9 @@ public class GpaFragment extends Fragment {
 
         tabLayout = view.findViewById(R.id.tab_layout_semesters);
         tv_current_semester_title = view.findViewById(R.id.tv_current_semester_title);
+        String[] semesters = {"1학년 1학기", "1학년 2학기", "2학년 1학기", "2학년 2학기",
+                "3학년 1학기", "3학년 2학기", "4학년 1학기", "4학년 2학기"
+        };
 
         //리사이클러뷰
         RecyclerView rvCourses = view.findViewById(R.id.rv_courses);
@@ -55,14 +58,11 @@ public class GpaFragment extends Fragment {
         sharedViewModel = new ViewModelProvider(requireActivity()).get(CourseViewModel.class);
         sharedViewModel.getAllCourses().observe(getViewLifecycleOwner(), courses -> {
             allCourses = courses; // 서버에서 받아온 전체 과목 리스트 저장
-            filterCoursesBySemester(courses, "1학년 1학기"); // 초기에는 첫 번째 학기 과목들만 보여줌
+            filterCoursesBySemester(courses, semesters[0]); // 초기에는 첫 번째 학기 과목들만 보여줌
+            tv_current_semester_title.setText(semesters[0]);
         });
 
-        String[] semesters = {
-                "1학년 1학기", "1학년 2학기",
-                "2학년 1학기", "2학년 2학기",
-                "3학년 1학기", "3학년 2학기"
-        };
+
         // 3. 🌟 반복문을 돌면서 탭을 하나씩 동적으로 생성해서 끼워 넣기
         for (String semester : semesters) {
             tabLayout.addTab(tabLayout.newTab().setText(semester));
