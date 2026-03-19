@@ -18,7 +18,7 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.widget.Toolbar;
 import androidx.fragment.app.Fragment;
 import com.example.timetable.R;
-import com.example.timetable.dto.CourseCreateRequest;
+import com.example.timetable.dto.CourseCreateRequestDto;
 import com.example.timetable.dto.CourseResponseDto;
 import com.example.timetable.entity.Course;
 import com.example.timetable.entity.CourseTime;
@@ -184,7 +184,7 @@ public class TimetableFragment extends Fragment {
     }
 
     // 실제 서버 요청 함수 (추가)
-    private void requestCreateCourse(CourseCreateRequest request) {
+    private void requestCreateCourse(CourseCreateRequestDto request) {
         repository.createCourse(request, new CourseRepository.DataCallback<CourseResponseDto>() {
             @Override
             public void onSuccess(CourseResponseDto dto) {
@@ -201,7 +201,7 @@ public class TimetableFragment extends Fragment {
         });
     }
     // 실제 서버 요청 함수 (수정)
-    private void requestUpdateCourse(Long courseId, CourseCreateRequest request) {
+    private void requestUpdateCourse(Long courseId, CourseCreateRequestDto request) {
         repository.updateCourse(courseId, request, new CourseRepository.DataCallback<CourseResponseDto>() {
             @Override
             public void onSuccess(CourseResponseDto dto) {

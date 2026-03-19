@@ -1,6 +1,7 @@
 package com.example.timetable.mapper;
 
-import com.example.timetable.dto.CourseCreateRequest;
+import com.example.timetable.dto.CourseCreateRequestDto;
+import com.example.timetable.dto.CourseGradeUpdateRequestDto;
 import com.example.timetable.dto.CourseResponseDto;
 import com.example.timetable.dto.CourseTimeDto;
 import com.example.timetable.entity.Course;
@@ -36,10 +37,10 @@ public class CourseMapper {
         }
         return course;
     }
-    public static CourseCreateRequest EntityToCreateRequestDto(Course course){
+    public static CourseCreateRequestDto EntityToCreateRequestDto(Course course){
         List<CourseTimeDto> times = toCourseTimeDtoList(course.getTimes());
 
-        return new CourseCreateRequest(
+        return new CourseCreateRequestDto(
                 course.getSemester(),
                 course.getTitle(),
                 course.getProfessor(),
@@ -49,6 +50,13 @@ public class CourseMapper {
         );
     }
 
+    public static CourseGradeUpdateRequestDto EntityToGradeUpdateRequestDto(Course course){
+        return new CourseGradeUpdateRequestDto(
+                course.getGrade().getLetter(),
+                course.getCredit(),
+                course.isMajor()
+        );
+    }
     private static List<CourseTimeDto> toCourseTimeDtoList(List<CourseTime> times){
         List<CourseTimeDto> timeDtos = new ArrayList<>();
         if(times != null){
@@ -62,6 +70,7 @@ public class CourseMapper {
         }
         return timeDtos;
     }
+
     private static List<CourseTime> toCourseTimeList(List<CourseTimeDto> timeDtos){
         List<CourseTime> times = new ArrayList<>();
         if(timeDtos != null){
@@ -75,4 +84,5 @@ public class CourseMapper {
         }
         return times;
     }
+    // Course -> CourseGradeUpdateRequestDto 변환
 }

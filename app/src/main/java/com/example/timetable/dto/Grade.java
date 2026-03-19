@@ -22,6 +22,14 @@ public enum Grade {
         this.letter = letter;
         this.score = score;
     }
+    public static Grade fromLetter(String letter){
+        for(Grade grade : Grade.values()){
+            if(grade.getLetter().equals(letter)){
+                return grade;
+            }
+        }
+        throw new IllegalArgumentException("잘못된 성적 데이터입니다."+letter);
+    }
     public String getLetter() {
         return letter;
     }

@@ -16,8 +16,11 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.timetable.R;
+import com.example.timetable.dto.CourseGradeUpdateRequestDto;
+import com.example.timetable.dto.Grade;
 import com.example.timetable.dto.SemesterGradeSummaryResponse;
 import com.example.timetable.entity.Course;
+import com.example.timetable.mapper.CourseMapper;
 import com.example.timetable.network.CourseApiService;
 import com.example.timetable.network.RetrofitClient;
 import com.example.timetable.repository.CourseRepository;
@@ -32,6 +35,7 @@ public class GradeCalculatorDialog extends DialogFragment{
 
     private CourseAdapter courseAdapter;
     private CourseRepository repository;
+    private CourseMapper mapper = new CourseMapper();
     private final String CURRENT_SEMESTER = "2026-1"; // 현재 학기 고정
     public interface OnDismissListener {
         void onDismiss();
@@ -176,16 +180,19 @@ public class GradeCalculatorDialog extends DialogFragment{
                 .setTitle("[" + course.getTitle() + "] 성적 입력")
                 .setItems(grades, (dialog, which) -> {
                     String selectedGrade = grades[which]; // 유저가 선택한 값 (예: "A+")
+                    Grade grade = Grade.fromLetter(selectedGrade);
+                    course.setGrade(grade); // 로컬 데이터 업데이트 (선택 사항이지만, UI 반영 위해)
 
                     // 서버로 전송!
-                    requestUpdateGrade(course.getId(), selectedGrade);
+                    requestUpdateGrade(course.getId(), course);
                 })
                 .show();
     }
 
     // 실제 서버 요청 함수 (수정)
-    private void requestUpdateGrade(Long courseId, String grade) {
-        repository.updateCourseGrade(courseId, grade, new CourseRepository.ActionCallback() {
+    private void requestUpdateGrade(Long courseId, Course course) {
+        CourseGradeUpdateRequestDto dto = mapper.EntityToGradeUpdateRequestDto(course);
+        repository.updateCourseGrade(courseId, dto, new CourseRepository.ActionCallback() {
             @Override
             public void onSuccess() {
                 Toast.makeText(getContext(), "성적 저장 완료!", Toast.LENGTH_SHORT).show();

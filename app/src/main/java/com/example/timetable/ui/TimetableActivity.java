@@ -129,7 +129,7 @@ public class TimetableActivity extends AppCompatActivity {
 //                    }
 //
 //                    // 전송할 데이터 객체(DTO) 생성
-//                    CourseCreateRequest request = new CourseCreateRequest(
+//                    CourseCreateRequestDto request = new CourseCreateRequestDto(
 //                            CURRENT_SEMESTER,
 //                            title,
 //                            professor,
@@ -146,7 +146,7 @@ public class TimetableActivity extends AppCompatActivity {
 //    }
 //
 //    // 실제 서버 요청 함수 (추가)
-//    private void requestCreateCourse(CourseCreateRequest request) {
+//    private void requestCreateCourse(CourseCreateRequestDto request) {
 //        repository.createCourse(request, new CourseRepository.ActionCallback() {
 //            @Override
 //            public void onSuccess() {

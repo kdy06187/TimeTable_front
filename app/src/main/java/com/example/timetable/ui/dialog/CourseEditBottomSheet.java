@@ -1,7 +1,5 @@
 package com.example.timetable.ui.dialog;
 
-import static androidx.core.content.ContentProviderCompat.requireContext;
-
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -18,7 +16,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.example.timetable.R;
-import com.example.timetable.dto.CourseCreateRequest;
+import com.example.timetable.dto.CourseCreateRequestDto;
 import com.example.timetable.dto.CourseTimeDto;
 import com.example.timetable.entity.Course;
 import com.example.timetable.entity.CourseTime;
@@ -35,7 +33,7 @@ public class CourseEditBottomSheet extends BottomSheetDialogFragment {
     private OnSaveListener saveListener;
     private LinearLayout scheduleContainer;
     public interface OnSaveListener {
-        void onSave(CourseCreateRequest request,Long courseId);
+        void onSave(CourseCreateRequestDto request, Long courseId);
     }
     public void setSetupData(Course course, OnSaveListener saveListener) {
         this.course = course;
@@ -116,7 +114,7 @@ public class CourseEditBottomSheet extends BottomSheetDialogFragment {
                 return;
             }
             //dto 만들어서 리스너에 전달
-            CourseCreateRequest request = new CourseCreateRequest(
+            CourseCreateRequestDto request = new CourseCreateRequestDto(
                     CURRENT_SEMESTER,
                     title,
                     professor,

@@ -1,7 +1,7 @@
 package com.example.timetable.repository;
 
-import com.example.timetable.dto.CourseCreateRequest;
-import com.example.timetable.dto.CourseGradeUpdateRequest;
+import com.example.timetable.dto.CourseCreateRequestDto;
+import com.example.timetable.dto.CourseGradeUpdateRequestDto;
 import com.example.timetable.dto.CourseResponseDto;
 import com.example.timetable.dto.SemesterGradeSummaryResponse;
 import com.example.timetable.entity.Course;
@@ -18,7 +18,7 @@ public class CourseRepository {
     public CourseRepository(CourseApiService apiService) {
         this.apiService = apiService;
     }
-    public void createCourse(CourseCreateRequest request, final DataCallback<CourseResponseDto> callback) {
+    public void createCourse(CourseCreateRequestDto request, final DataCallback<CourseResponseDto> callback) {
         apiService.createCourse(request).enqueue(new Callback<CourseResponseDto>() {
             @Override
             public void onResponse(Call<CourseResponseDto> call, Response<CourseResponseDto> response) {
@@ -35,7 +35,7 @@ public class CourseRepository {
             }
         });
     }
-    public void updateCourse(Long courseId, CourseCreateRequest request, final DataCallback<CourseResponseDto> callback){
+    public void updateCourse(Long courseId, CourseCreateRequestDto request, final DataCallback<CourseResponseDto> callback){
         apiService.updateCourse(courseId,request).enqueue(new Callback<CourseResponseDto>(){
             @Override
             public void onResponse(Call <CourseResponseDto> call,Response<CourseResponseDto> response){
@@ -106,9 +106,8 @@ public class CourseRepository {
             });
 
     }
-    public void updateCourseGrade(Long courseId,String grade, final ActionCallback callback){
-        CourseGradeUpdateRequest request = new CourseGradeUpdateRequest(grade);
-        apiService.updateCourseGrade(courseId,request).enqueue(new Callback<Void>(){
+    public void updateCourseGrade(Long courseId,CourseGradeUpdateRequestDto dto, final ActionCallback callback){
+        apiService.updateCourseGrade(courseId,dto).enqueue(new Callback<Void>(){
             @Override
             public void onResponse(Call<Void> call,Response<Void> response){
                 if(response.isSuccessful()){
