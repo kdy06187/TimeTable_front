@@ -26,6 +26,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class GpaFragment extends Fragment {
+    private TextView tv_total_gpa, tv_major_gpa, tv_acquired_credits;
+    private TextView tv_summary_gpa, tv_summary_major, tv_summary_credits;
     private TabLayout tabLayout;
     private GpaCourseAdapter courseAdapter;
     private TextView tv_current_semester_title;
@@ -43,7 +45,33 @@ public class GpaFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState){
         super.onViewCreated(view,savedInstanceState);
 
+        // 1. 뷰 초기화
+        tv_total_gpa = view.findViewById(R.id.tv_total_gpa);
+        tv_major_gpa = view.findViewById(R.id.tv_major_gpa);
+        tv_acquired_credits = view.findViewById(R.id.tv_acquired_credits);
+
+        tv_summary_gpa = view.findViewById(R.id.tv_summary_gpa);
+        tv_summary_major = view.findViewById(R.id.tv_summary_major);
+        tv_summary_credits = view.findViewById(R.id.tv_summary_credits);
+
         courseAdapter = new GpaCourseAdapter();
+        sharedViewModel = new ViewModelProvider(requireActivity()).get(CourseViewModel.class);
+
+        sharedViewModel.getAllCourses().observe(getViewLifecycleOwner(), courses -> {
+            if(courses == null) {
+                Toast.makeText(requireContext(), "과목 데이터를 불러오는 데 실패했습니다.", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            int selectedTabPosition = tabLayout.getSelectedTabPosition();
+            String currentSemester = "";
+            if (selectedTabPosition >= 0 && tabLayout.getTabAt(selectedTabPosition) != null) {
+                currentSemester = tabLayout.getTabAt(selectedTabPosition).getText().toString();
+            }
+            allCourses = courses; // 서버에서 받아온 전체 과목 리스트 업데이트
+            tv_current_semester_title.setText(currentSemester);
+            filterCoursesBySemester(courses, currentSemester); // 현재 선택된 학기에 맞게 과목 필터링
+            updateGpaSummary(allCourses, currentSemester); // GPA 요약 정보 업데이트
+        });
 
         courseAdapter.setOnCourseChangeListener(new GpaCourseAdapter.OnCourseChangeListener(){
             @Override
@@ -51,6 +79,8 @@ public class GpaFragment extends Fragment {
                 // 화면 상단 업데이트
 
                 // ViewModel을 통해 서버에 PATCH 요청 보내서 데이터 업데이트
+                sharedViewModel.updateCourseOnServer(updatedCourse);
+
 
                 Log.d("GPA_TEST", updatedCourse.getTitle() + " 과목이 수정됨! 서버 전송 준비 완료");
             }
@@ -69,13 +99,6 @@ public class GpaFragment extends Fragment {
         rvCourses.setAdapter(courseAdapter);
 //        loadDummyData();
 
-        sharedViewModel = new ViewModelProvider(requireActivity()).get(CourseViewModel.class);
-        sharedViewModel.getAllCourses().observe(getViewLifecycleOwner(), courses -> {
-            allCourses = courses; // 서버에서 받아온 전체 과목 리스트 저장
-            filterCoursesBySemester(courses, semesters[0]); // 초기에는 첫 번째 학기 과목들만 보여줌
-            tv_current_semester_title.setText(semesters[0]);
-        });
-
 
         // 3. 🌟 반복문을 돌면서 탭을 하나씩 동적으로 생성해서 끼워 넣기
         for (String semester : semesters) {
@@ -86,6 +109,11 @@ public class GpaFragment extends Fragment {
             public void onTabSelected(TabLayout.Tab tab) {
                 // 1. 유저가 방금 누른 탭의 글자("2학년 1학기" 등)를 가져옵니다.
                 String selectedSemester = tab.getText().toString();
+                List<Course> currentCourses = sharedViewModel.getAllCourses().getValue();
+                if (currentCourses != null) {
+                    // 🚀 엔진 가동! (탭 바꿀 때마다 해당 학기 평점 즉시 계산)
+                    updateGpaSummary(currentCourses, selectedSemester);
+                }
                 // 2. 데이터 리스트에서 해당 학기에 해당하는 과목들만 골라서 새로운 리스트 생성
                 filterCoursesBySemester(allCourses, selectedSemester);
                 tv_current_semester_title.setText(selectedSemester);
@@ -110,6 +138,74 @@ public class GpaFragment extends Fragment {
         }
         courseAdapter.setCourseList(filteredCourses);
     }
+    private void updateGpaSummary(List<Course> allCourses, String semester){
+        double totalPoints = 0.0;  // 전체 (학점 × 성적) 합계
+        int totalCreditsForGpa = 0; // 전체 평점 계산용 학점 (P/NP 제외)
+        int totalAcquiredCredits = 0; // 전체 취득 학점 (F, NP 제외한 순수 획득 학점)
+
+        double majorPoints = 0.0;
+        int majorCreditsForGpa = 0;
+
+        double semPoints = 0.0;
+        int semCreditsForGpa = 0;
+        int semAcquiredCredits = 0;
+
+        double semMajorPoints = 0.0;
+        int semMajorCreditsForGpa = 0;
+
+        for (Course c : allCourses) {
+            Grade grade = c.getGrade();
+            // 성적이 없거나 NP인 경우는 평점 계산에서 완전히 제외
+            if(grade == null || grade == Grade.NON_PASS) continue;
+
+            int credit = c.getCredit();
+            double point = c.getGrade().getScore();
+
+            if(grade != Grade.F){
+                totalAcquiredCredits += credit;
+                if (semester.equals(c.getSemester())) semAcquiredCredits += credit;
+            }
+
+            // 2. 평점 계산하기 (P, NP는 평점 평균에서 아예 제외)
+            if (grade.isCountedInGpa()) {
+                // 전체 평점 누적
+                totalPoints += (point * credit);
+                totalCreditsForGpa += credit;
+
+                // 전공 평점 누적
+                if (c.isMajor()) {
+                    majorPoints += (point * credit);
+                    majorCreditsForGpa += credit;
+                }
+
+                // 현재 학기 평점 누적
+                if (semester.equals(c.getSemester())) {
+                    semPoints += (point * credit);
+                    semCreditsForGpa += credit;
+
+                    if (c.isMajor()) {
+                        semMajorPoints += (point * credit);
+                        semMajorCreditsForGpa += credit;
+                    }
+                }
+            }
+        }
+        // 최종 평균 계산 (NaN, Infinity 에러 방지를 위한 0 나누기 방어)
+        double totalGpa = totalCreditsForGpa == 0 ? 0.0 : totalPoints / totalCreditsForGpa;
+        double majorGpa = majorCreditsForGpa == 0 ? 0.0 : majorPoints / majorCreditsForGpa;
+        double semGpa = semCreditsForGpa == 0 ? 0.0 : semPoints / semCreditsForGpa;
+        double semMajorGpa = semMajorCreditsForGpa == 0 ? 0.0 : semMajorPoints / semMajorCreditsForGpa;
+
+        // 화면 텍스트뷰에 꽂아주기
+        tv_total_gpa.setText(String.format("%.2f", totalGpa));
+        tv_major_gpa.setText(String.format("%.2f", majorGpa));
+        tv_acquired_credits.setText(String.valueOf(totalAcquiredCredits));
+
+        tv_summary_gpa.setText(String.format("%.2f", semGpa));
+        tv_summary_major.setText(String.format("%.2f", semMajorGpa));
+        tv_summary_credits.setText(String.valueOf(semAcquiredCredits));
+    }
+
     // 서버 연동 전, 화면이 예쁘게 나오는지 확인하기 위한 가짜 데이터 함수
     private void loadDummyData() {
         dummyList = new ArrayList<>();
