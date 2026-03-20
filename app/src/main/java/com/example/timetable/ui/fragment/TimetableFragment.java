@@ -17,6 +17,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.widget.Toolbar;
 import androidx.fragment.app.Fragment;
+import androidx.lifecycle.ViewModelProvider;
+
 import com.example.timetable.R;
 import com.example.timetable.dto.CourseCreateRequestDto;
 import com.example.timetable.dto.CourseResponseDto;
@@ -28,6 +30,7 @@ import com.example.timetable.network.RetrofitClient;
 import com.example.timetable.repository.CourseRepository;
 import com.example.timetable.ui.dialog.CourseBottomSheet;
 import com.example.timetable.ui.dialog.CourseEditBottomSheet;
+import com.example.timetable.viewmodel.CourseViewModel;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -37,6 +40,7 @@ public class TimetableFragment extends Fragment {
     private long tempIdCounter = 1L;
     private CourseRepository repository;
     private CourseMapper mapper = new CourseMapper();
+    private CourseViewModel sharedViewModel;
     private final String CURRENT_SEMESTER = "1학년 1학기"; // 현재 학기 고정
 
     private RelativeLayout blockLayer; // 시간표 블록을 담을 레이아웃
@@ -55,57 +59,46 @@ public class TimetableFragment extends Fragment {
         CourseApiService apiService = RetrofitClient.getCourseApiService();
         repository = new CourseRepository(apiService);
 
-        blockLayer = view.findViewById(R.id.layer_blocks); // 시간표 블록을 담을 레이아웃 참조
+        // ViewModel 초기화 (공유된 뷰모델)
+        sharedViewModel = new ViewModelProvider(requireActivity()).get(CourseViewModel.class);
+        // ViewModel의 과목 리스트 관찰 -> 서버에서 데이터가 업데이트되면 UI도 자동으로 새로고침
+        sharedViewModel.getAllCourses().observe(getViewLifecycleOwner(),courses ->{
+            if(courses == null || courses.isEmpty()) return;
+            courseList = courses; // 서버에서 받아온 과목 리스트로 로컬 리스트 업데이트
+            refreshTimetableUI(); // UI 새로고침
+        });
+        // 시간표 블록을 담을 레이아웃 참조
+        blockLayer = view.findViewById(R.id.layer_blocks);
         // 1️⃣ 툴바 설정 (이게 있어야 상단 메뉴가 보입니다)
         Toolbar toolbar = view.findViewById(R.id.toolbar);
         toolbar.inflateMenu(R.menu.timetable_menu); // 메뉴 XML 연결
+        // 메뉴 아이콘 클릭 이벤트 처리
         toolbar.setOnMenuItemClickListener(item -> {
+            // 클릭된 메뉴 아이템의 ID로 어떤 버튼이 클릭됐는지 구분
             int id = item.getItemId();
-
+            // (+) 버튼 클릭 시 -> 과목 추가 다이얼로그 띄우기
             if (id == R.id.action_add_course) {
-                // (+) 버튼 클릭 시 -> 과목 추가 다이얼로그 띄우기
-                showAddCourseDialog();
+                // 1. 바텀 시트 객체 생성
+                CourseEditBottomSheet bottomSheet = new CourseEditBottomSheet();
+                // 2. 수정 완료 콜백 설정 (새 과목이니까 courseId는 null)
+                bottomSheet.setSetupData(null,(request,courseId)->{
+                    sharedViewModel.requestCreateCourse(request);
+                });
+                bottomSheet.show(getChildFragmentManager(), "CourseEditBottomSheet");
                 return true;
             }
+            // (학기) 버튼 클릭 시 -> 학기 선택 다이얼로그 (구현 예정)
             else if (id == R.id.action_change_semester) {
-                // (학기) 버튼 클릭 시 -> 학기 선택 다이얼로그 (구현 예정)
                 Toast.makeText(getActivity(), "학기 변경 기능 준비 중", Toast.LENGTH_SHORT).show();
                 return true;
             }
-
             return false;
         });
 
         // 📌 화면이 처음 열릴 때 서버에서 과목 데이터 불러오기
-        requestGetCourses(CURRENT_SEMESTER);
+//        requestGetCourses(CURRENT_SEMESTER);
     }
-    // 🛠️ 쟁반(Container)에 붕어빵(입력 칸)을 하나 추가하는 함수
-    private void addScheduleInputRow(LinearLayout container) {
-        View rowView = LayoutInflater.from(requireContext()).inflate(R.layout.item_schedule_input, container, false);
 
-        Spinner spDay = rowView.findViewById(R.id.spinner_day);
-        Spinner spStart = rowView.findViewById(R.id.spinner_start_period);
-        Spinner spEnd = rowView.findViewById(R.id.spinner_end_period);
-        View btnRemove = rowView.findViewById(R.id.btn_remove_schedule);
-
-        // 1. 스피너에 들어갈 목록 데이터
-        String[] days = {"월요일", "화요일", "수요일", "목요일", "금요일"};
-        String[] periods = {"1교시", "2교시", "3교시", "4교시", "5교시", "6교시", "7교시", "8교시", "9교시", "10교시"};
-
-        // 2. 어댑터 생성 및 연결 (기본 안드로이드 드롭다운 디자인 사용)
-        ArrayAdapter<String> dayAdapter = new ArrayAdapter<>(requireContext(), android.R.layout.simple_spinner_dropdown_item, days);
-        spDay.setAdapter(dayAdapter);
-
-        ArrayAdapter<String> periodAdapter = new ArrayAdapter<>(requireContext(), android.R.layout.simple_spinner_dropdown_item, periods);
-        spStart.setAdapter(periodAdapter);
-        spEnd.setAdapter(periodAdapter);
-
-        // 삭제 버튼
-        btnRemove.setOnClickListener(v -> container.removeView(rowView));
-
-        // 쟁반에 붙이기
-        container.addView(rowView);
-    }
     // =========================================================================
     // 일정 추가
     // =========================================================================
@@ -140,31 +133,37 @@ public class TimetableFragment extends Fragment {
             blockLayer.addView(block);
         }
     }
+    // =========================================================================
+    // UI 새로고침 함수 (과목 추가/수정/삭제 후 호출)
+    // =========================================================================
     private void refreshTimetableUI() {
-        // 💣 1. 기존에 그려진 블록들 몽땅 폭파! (이게 없어서 중복된 겁니다)
+        // 🎨 1. 기존에 그려진 블록들 제거 (깨끗이 청소)
         blockLayer.removeAllViews();
         // 🎨 2. 업데이트된 리스트(localCourseList)를 보고 처음부터 다시 예쁘게 그리기
         for (Course c : courseList) {
             addSchedule(c,blockLayer);
         }
     }
+    // =========================================================================
+    // 📋 과목 클릭 시 -> 상세 정보 + 수정/삭제 선택지 바텀 시트로 띄우기
+    // =========================================================================
     private void showCourseBottomSheet(Course course) {
+        // 1. 바텀 시트 객체 생성
         CourseBottomSheet bottomSheet = new CourseBottomSheet();
-
-        // 데이터와 클릭 시 할 일(리스너)을 바텀 시트에 넘겨줍니다.
+        // 2. 과목 데이터와 클릭 리스너 설정
         bottomSheet.setCourseData(course, new CourseBottomSheet.CourseActionListener() {
             @Override
             public void onEditClick(Course course) {
                 CourseEditBottomSheet editBottomSheet = new CourseEditBottomSheet();
                 editBottomSheet.setSetupData(course,(request,courseId)->{
-                    requestUpdateCourse(courseId, request);
+                    sharedViewModel.requestUpdateCourse(courseId, request);
                 });
                 editBottomSheet.show(getChildFragmentManager(), "CourseEditBottomSheet");
             }
             @Override
             public void onDeleteClick(Course course) {
                 // 서버로 삭제 요청 보내기 (DELETE API)
-                requestDeleteCourse(course.getId());
+                sharedViewModel.requestDeleteCourse(course.getId());
             }
         });
 
@@ -172,94 +171,6 @@ public class TimetableFragment extends Fragment {
         bottomSheet.show(getChildFragmentManager(), "CourseBottomSheet");
     }
 
-    // =========================================================================
-    // ➕ 과목 추가 (POST) 영역
-    // =========================================================================
-    private void showAddCourseDialog() {
-        CourseEditBottomSheet bottomSheet = new CourseEditBottomSheet();
-        bottomSheet.setSetupData(null,(request,courseId)->{
-                requestCreateCourse(request);
-            });
-        bottomSheet.show(getChildFragmentManager(), "CourseEditBottomSheet");
-    }
-
-    // 실제 서버 요청 함수 (추가)
-    private void requestCreateCourse(CourseCreateRequestDto request) {
-        repository.createCourse(request, new CourseRepository.DataCallback<CourseResponseDto>() {
-            @Override
-            public void onSuccess(CourseResponseDto dto) {
-                Toast.makeText(getActivity(), "과목 추가 완료!", Toast.LENGTH_SHORT).show();
-                Course newCourse = mapper.toEntity(dto);
-                courseList.add(newCourse); // 로컬 리스트에도 새 과목 추가
-                refreshTimetableUI(); // UI 새로고침
-            }
-
-            @Override
-            public void onFailure(String message) {
-                Toast.makeText(getActivity(), "추가 실패: " + message, Toast.LENGTH_SHORT).show();
-            }
-        });
-    }
-    // 실제 서버 요청 함수 (수정)
-    private void requestUpdateCourse(Long courseId, CourseCreateRequestDto request) {
-        repository.updateCourse(courseId, request, new CourseRepository.DataCallback<CourseResponseDto>() {
-            @Override
-            public void onSuccess(CourseResponseDto dto) {
-                Course updatedCourse = mapper.toEntity(dto);
-                // 로컬 리스트에서 해당 과목 찾아서 업데이트
-                for (int i = 0; i < courseList.size(); i++) {
-                    if (courseList.get(i).getId().equals(courseId)) {
-                        courseList.set(i, updatedCourse);
-                        break;
-                    }
-                }
-                refreshTimetableUI(); // UI 새로고침
-
-                Toast.makeText(getActivity(), "과목 수정 완료!", Toast.LENGTH_SHORT).show();
-            }
-
-            @Override
-            public void onFailure(String message) {
-                Toast.makeText(getActivity(), "수정 실패: " + message, Toast.LENGTH_SHORT).show();
-            }
-        });
-    }
-
-    //========================================================================
-    // 과목 로드 (GET) 영역
-    // =========================================================================
-    private void requestGetCourses(String semester){
-        repository.fetchCourses(semester, new CourseRepository.DataCallback<List<Course>>() {
-            @Override
-            public void onSuccess(List<Course> courses) {
-                courseList = courses; // 서버에서 받아온 과목 리스트로 로컬 리스트 업데이트
-                refreshTimetableUI(); // UI 새로고침
-            }
-
-            @Override
-            public void onFailure(String message) {
-                Toast.makeText(getActivity(), "과목 불러오기 실패: " + message, Toast.LENGTH_SHORT).show();
-            }
-        });
-    }
-    // =========================================================================
-    // 🗑️ 과목 삭제 (DELETE) 영역
-    // =========================================================================
-    private void requestDeleteCourse(Long courseId){
-        repository.deleteCourse(courseId, new CourseRepository.ActionCallback(){
-            @Override
-            public void onSuccess(){
-                Toast.makeText(getContext(), "과목 삭제 완료!", Toast.LENGTH_SHORT).show();
-                // 로컬 리스트에서도 해당 과목 제거
-                courseList.removeIf(c -> c.getId().equals(courseId));
-                refreshTimetableUI(); // UI 새로고침
-            }
-            @Override
-            public void onFailure(String message) {
-                Toast.makeText(getContext(), "과목 삭제 실패: " + message, Toast.LENGTH_SHORT).show();
-            }
-        });
-    }
     // 🪄 DP 단위를 실제 픽셀(PX)로 변환해 주는 마법의 함수
     private int dpToPx(int dp) {
         // 현재 스마트폰 화면의 밀도(Density) 값을 가져옵니다.
