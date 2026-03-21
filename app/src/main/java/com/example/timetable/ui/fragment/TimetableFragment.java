@@ -76,7 +76,7 @@ public class TimetableFragment extends Fragment {
         ImageButton btnAddCourse = view.findViewById(R.id.btn_add_course);
         btnAddCourse.setOnClickListener(v -> {
             // 1. 바텀 시트 객체 생성
-            CourseEditBottomSheet bottomSheet = new CourseEditBottomSheet();
+            CourseEditBottomSheet bottomSheet = CourseEditBottomSheet.newInstance(CURRENT_SEMESTER);
             // 2. 수정 완료 콜백 설정 (새 과목이니까 courseId
             bottomSheet.setSetupData(null,(request,courseId)->{
                 sharedViewModel.requestCreateCourse(request);
@@ -192,7 +192,7 @@ public class TimetableFragment extends Fragment {
         bottomSheet.setCourseData(course, new CourseBottomSheet.CourseActionListener() {
             @Override
             public void onEditClick(Course course) {
-                CourseEditBottomSheet editBottomSheet = new CourseEditBottomSheet();
+                CourseEditBottomSheet editBottomSheet = CourseEditBottomSheet.newInstance(CURRENT_SEMESTER);
                 editBottomSheet.setSetupData(course,(request,courseId)->{
                     sharedViewModel.requestUpdateCourse(courseId, request);
                 });

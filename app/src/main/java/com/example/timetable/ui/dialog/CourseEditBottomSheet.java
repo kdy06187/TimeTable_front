@@ -28,10 +28,23 @@ import java.util.List;
 
 public class CourseEditBottomSheet extends BottomSheetDialogFragment {
     private CourseMapper mapper = new CourseMapper();
-    private final String CURRENT_SEMESTER = "1학년 1학기"; // 현재 학기 고정
+    private String CURRENT_SEMESTER = "1학년 1학기"; // 현재 학기 고정
     private Course course;
     private OnSaveListener saveListener;
     private LinearLayout scheduleContainer;
+
+    public static CourseEditBottomSheet newInstance(String semester) {
+        CourseEditBottomSheet bottomSheet = new CourseEditBottomSheet();
+
+        Bundle args = new Bundle();
+        args.putString("semester", semester);
+        bottomSheet.setArguments(args);
+
+        return bottomSheet;
+    }
+    public CourseEditBottomSheet() {
+        // Required empty public constructor
+    }
     public interface OnSaveListener {
         void onSave(CourseCreateRequestDto request, Long courseId);
     }
@@ -40,6 +53,14 @@ public class CourseEditBottomSheet extends BottomSheetDialogFragment {
         this.saveListener = saveListener;
     }
 
+    @Override
+    public void onCreate(@Nullable Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        // 인자로 받은 학기 정보는 필요에 따라 활용 가능 (예: 드롭다운 초기값 설정)
+        if (getArguments() != null) {
+            CURRENT_SEMESTER = getArguments().getString("semester");
+        }
+    }
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater,
