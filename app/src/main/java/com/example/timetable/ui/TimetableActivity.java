@@ -23,8 +23,8 @@ public class TimetableActivity extends AppCompatActivity {
         repository = new CourseRepository(apiService);
 
         // 1️⃣ 툴바 설정 (이게 있어야 상단 메뉴가 보입니다)
-        Toolbar toolbar = findViewById(R.id.toolbar);
-        setSupportActionBar(toolbar);
+//        Toolbar toolbar = findViewById(R.id.toolbar);
+//        setSupportActionBar(toolbar);
     }
 
 //    // =========================================================

@@ -69,7 +69,7 @@ public class GpaFragment extends Fragment {
             }
             allCourses = courses; // 서버에서 받아온 전체 과목 리스트 업데이트
             tv_current_semester_title.setText(currentSemester);
-            filterCoursesBySemester(courses, currentSemester); // 현재 선택된 학기에 맞게 과목 필터링
+            courseAdapter.setCourseList(sharedViewModel.getCoursesBySemester(currentSemester)); // ViewModel에서 해당 학기 과목 리스트 요청
             updateGpaSummary(allCourses, currentSemester); // GPA 요약 정보 업데이트
         });
 
@@ -115,7 +115,7 @@ public class GpaFragment extends Fragment {
                     updateGpaSummary(currentCourses, selectedSemester);
                 }
                 // 2. 데이터 리스트에서 해당 학기에 해당하는 과목들만 골라서 새로운 리스트 생성
-                filterCoursesBySemester(allCourses, selectedSemester);
+                courseAdapter.setCourseList(sharedViewModel.getCoursesBySemester(selectedSemester)); // ViewModel에서 해당 학기 과목 리스트 요청
                 tv_current_semester_title.setText(selectedSemester);
             }
             @Override

@@ -6,7 +6,9 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
+import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
 import android.widget.Spinner;
@@ -41,7 +43,8 @@ public class TimetableFragment extends Fragment {
     private CourseRepository repository;
     private CourseMapper mapper = new CourseMapper();
     private CourseViewModel sharedViewModel;
-    private final String CURRENT_SEMESTER = "1학년 1학기"; // 현재 학기 고정
+    private String CURRENT_SEMESTER = "1학년 1학기"; // 현재 학기 고정
+    private Spinner spinnerSemester;
 
     private RelativeLayout blockLayer; // 시간표 블록을 담을 레이아웃
 
@@ -64,36 +67,71 @@ public class TimetableFragment extends Fragment {
         // ViewModel의 과목 리스트 관찰 -> 서버에서 데이터가 업데이트되면 UI도 자동으로 새로고침
         sharedViewModel.getAllCourses().observe(getViewLifecycleOwner(),courses ->{
             if(courses == null || courses.isEmpty()) return;
-            courseList = courses; // 서버에서 받아온 과목 리스트로 로컬 리스트 업데이트
+            courseList = sharedViewModel.getCoursesBySemester(CURRENT_SEMESTER); // 서버에서 받아온 과목 리스트로 로컬 리스트 업데이트
             refreshTimetableUI(); // UI 새로고침
         });
         // 시간표 블록을 담을 레이아웃 참조
         blockLayer = view.findViewById(R.id.layer_blocks);
-        // 1️⃣ 툴바 설정 (이게 있어야 상단 메뉴가 보입니다)
-        Toolbar toolbar = view.findViewById(R.id.toolbar);
-        toolbar.inflateMenu(R.menu.timetable_menu); // 메뉴 XML 연결
-        // 메뉴 아이콘 클릭 이벤트 처리
-        toolbar.setOnMenuItemClickListener(item -> {
-            // 클릭된 메뉴 아이템의 ID로 어떤 버튼이 클릭됐는지 구분
-            int id = item.getItemId();
-            // (+) 버튼 클릭 시 -> 과목 추가 다이얼로그 띄우기
-            if (id == R.id.action_add_course) {
-                // 1. 바텀 시트 객체 생성
-                CourseEditBottomSheet bottomSheet = new CourseEditBottomSheet();
-                // 2. 수정 완료 콜백 설정 (새 과목이니까 courseId는 null)
-                bottomSheet.setSetupData(null,(request,courseId)->{
-                    sharedViewModel.requestCreateCourse(request);
-                });
-                bottomSheet.show(getChildFragmentManager(), "CourseEditBottomSheet");
-                return true;
-            }
-            // (학기) 버튼 클릭 시 -> 학기 선택 다이얼로그 (구현 예정)
-            else if (id == R.id.action_change_semester) {
-                Toast.makeText(getActivity(), "학기 변경 기능 준비 중", Toast.LENGTH_SHORT).show();
-                return true;
-            }
-            return false;
+
+        ImageButton btnAddCourse = view.findViewById(R.id.btn_add_course);
+        btnAddCourse.setOnClickListener(v -> {
+            // 1. 바텀 시트 객체 생성
+            CourseEditBottomSheet bottomSheet = new CourseEditBottomSheet();
+            // 2. 수정 완료 콜백 설정 (새 과목이니까 courseId
+            bottomSheet.setSetupData(null,(request,courseId)->{
+                sharedViewModel.requestCreateCourse(request);
+            });
+            bottomSheet.show(getChildFragmentManager(), "CourseEditBottomSheet");
         });
+
+        spinnerSemester = view.findViewById(R.id.spinner_semester);
+        // 🌟 1. 스피너에 넣을 학기 목록 만들기
+        String[] semesters = {
+                "1학년 1학기", "1학년 2학기",
+                "2학년 1학기", "2학년 2학기",
+                "3학년 1학기", "3학년 2학기",
+                "4학년 1학기", "4학년 2학기"
+        };
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(requireContext(), android.R.layout.simple_spinner_dropdown_item, semesters);
+        spinnerSemester.setAdapter(adapter);
+
+        // 🌟 2. 스피너 선택 이벤트 리스너 달기 (학기를 바꿀 때마다 실행됨!)
+        spinnerSemester.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                CURRENT_SEMESTER = semesters[position];
+                courseList = sharedViewModel.getCoursesBySemester(CURRENT_SEMESTER); // 선택된 학기에 해당하는 과목 리스트로 업데이트
+                // 선택된 학기가 바뀌었으니, 시간표 엔진 가동!
+                refreshTimetableUI();
+            }
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {}
+        });
+//        // 1️⃣ 툴바 설정 (이게 있어야 상단 메뉴가 보입니다)
+//        Toolbar toolbar = view.findViewById(R.id.toolbar);
+//        toolbar.inflateMenu(R.menu.timetable_menu); // 메뉴 XML 연결
+//        // 메뉴 아이콘 클릭 이벤트 처리
+//        toolbar.setOnMenuItemClickListener(item -> {
+//            // 클릭된 메뉴 아이템의 ID로 어떤 버튼이 클릭됐는지 구분
+//            int id = item.getItemId();
+//            // (+) 버튼 클릭 시 -> 과목 추가 다이얼로그 띄우기
+//            if (id == R.id.action_add_course) {
+//                // 1. 바텀 시트 객체 생성
+//                CourseEditBottomSheet bottomSheet = new CourseEditBottomSheet();
+//                // 2. 수정 완료 콜백 설정 (새 과목이니까 courseId는 null)
+//                bottomSheet.setSetupData(null,(request,courseId)->{
+//                    sharedViewModel.requestCreateCourse(request);
+//                });
+//                bottomSheet.show(getChildFragmentManager(), "CourseEditBottomSheet");
+//                return true;
+//            }
+//            // (학기) 버튼 클릭 시 -> 학기 선택 다이얼로그 (구현 예정)
+//            else if (id == R.id.action_change_semester) {
+//                Toast.makeText(getActivity(), "학기 변경 기능 준비 중", Toast.LENGTH_SHORT).show();
+//                return true;
+//            }
+//            return false;
+//        });
 
         // 📌 화면이 처음 열릴 때 서버에서 과목 데이터 불러오기
 //        requestGetCourses(CURRENT_SEMESTER);

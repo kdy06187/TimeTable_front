@@ -35,6 +35,20 @@ public class CourseViewModel extends ViewModel {
     public void setAllCourses(List<Course> courses){
         allCourses.setValue(courses);
     }
+    // 학기 필터링
+    public List<Course> getCoursesBySemester(String semester){
+        List<Course> filtered = new ArrayList<>();
+        List<Course> currentList = allCourses.getValue();
+        if(currentList != null){
+            for(Course c : currentList){
+                if(c.getSemester().equals(semester)){
+                    filtered.add(c);
+                }
+            }
+        }
+        return filtered;
+    }
+
     // 실제 서버 요청 함수 (추가)
     public void requestCreateCourse(CourseCreateRequestDto request) {
         repository.createCourse(request, new CourseRepository.DataCallback<CourseResponseDto>() {
