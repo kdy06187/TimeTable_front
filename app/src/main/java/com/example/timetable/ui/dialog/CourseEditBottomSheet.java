@@ -6,6 +6,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.Spinner;
@@ -78,6 +79,7 @@ public class CourseEditBottomSheet extends BottomSheetDialogFragment {
         scheduleContainer = view.findViewById(R.id.layout_schedule_container);
         Button btnAddTime = view.findViewById(R.id.btn_add_time);
         Button btnSave = view.findViewById(R.id.btn_save_course);
+        CheckBox cbIsOnline = view.findViewById(R.id.cb_isOnline);
         //=====================수정모드에 따라 텍스트 수정=============================================
         if(course != null) {
             if (tvHeader != null) tvHeader.setText("수업 수정");
@@ -105,6 +107,7 @@ public class CourseEditBottomSheet extends BottomSheetDialogFragment {
             String title = etTitle.getText().toString().trim();
             String professor = etProfessor.getText().toString().trim();
             String room = etRoom.getText().toString().trim();
+            boolean isOnline = cbIsOnline.isChecked();
             // 일정 정보는 여러 개일 수 있으므로 -> List로 묶어서 DTO에 담기
             List<CourseTimeDto> times = new ArrayList<>();
             // scheduleContainer 안에 있는 모든 행을 순회하면서 ->
@@ -140,14 +143,15 @@ public class CourseEditBottomSheet extends BottomSheetDialogFragment {
                     title,
                     professor,
                     room,
-                    false,
+                    isOnline,
                     times);
 
             Long updateId = course != null ? course.getId() : null;
             if (saveListener != null) saveListener.onSave(request, updateId);
             dismiss();
         });
-        }
+
+    }
 
     private void addScheduleInputRow(@Nullable CourseTime time) {
         View rowView = LayoutInflater.from(requireContext()).inflate(R.layout.item_schedule_input, scheduleContainer, false);

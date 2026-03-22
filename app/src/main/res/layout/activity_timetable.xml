@@ -103,7 +103,7 @@
 
                 <RelativeLayout
                     android:layout_width="match_parent"
-                    android:layout_height="80dp">
+                    android:layout_height="60dp">
 
                     <LinearLayout
                         android:id="@+id/label_period_1"
@@ -111,7 +111,7 @@
                         android:layout_height="match_parent"
                         android:orientation="vertical"
                         android:gravity="center"
-                        android:paddingTop="4dp">
+                        android:paddingTop="4sp">
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -140,7 +140,7 @@
 
                 <RelativeLayout
                     android:layout_width="match_parent"
-                    android:layout_height="80dp">
+                    android:layout_height="60dp">
                     <LinearLayout
                         android:id="@+id/label_period_2"
                         android:layout_width="50dp"
@@ -172,7 +172,7 @@
 
                 <RelativeLayout
                     android:layout_width="match_parent"
-                    android:layout_height="80dp">
+                    android:layout_height="60dp">
                     <LinearLayout
                         android:id="@+id/label_period_3"
                         android:layout_width="50dp"
@@ -204,7 +204,7 @@
 
                 <RelativeLayout
                     android:layout_width="match_parent"
-                    android:layout_height="80dp">
+                    android:layout_height="60dp">
                     <LinearLayout
                         android:id="@+id/label_period_4"
                         android:layout_width="50dp"
@@ -235,7 +235,7 @@
 
                 <RelativeLayout
                     android:layout_width="match_parent"
-                    android:layout_height="80dp">
+                    android:layout_height="60dp">
                     <LinearLayout
                         android:id="@+id/label_period_5"
                         android:layout_width="50dp"
@@ -267,7 +267,7 @@
 
                 <RelativeLayout
                     android:layout_width="match_parent"
-                    android:layout_height="80dp">
+                    android:layout_height="60dp">
                     <LinearLayout
                         android:id="@+id/label_period_6"
                         android:layout_width="50dp"
@@ -299,7 +299,7 @@
 
                 <RelativeLayout
                     android:layout_width="match_parent"
-                    android:layout_height="80dp">
+                    android:layout_height="60dp">
                     <LinearLayout
                         android:id="@+id/label_period_7"
                         android:layout_width="50dp"
@@ -331,7 +331,7 @@
                 </RelativeLayout>
                 <RelativeLayout
                     android:layout_width="match_parent"
-                    android:layout_height="80dp">
+                    android:layout_height="60dp">
                     <LinearLayout
                         android:id="@+id/label_period_8"
                         android:layout_width="50dp"
@@ -363,7 +363,7 @@
 
                 <RelativeLayout
                     android:layout_width="match_parent"
-                    android:layout_height="80dp">
+                    android:layout_height="60dp">
                     <LinearLayout
                         android:id="@+id/label_period_9"
                         android:layout_width="50dp"
@@ -392,14 +392,25 @@
                         android:layout_alignParentBottom="true"
                         android:background="#EEEEEE" />
                 </RelativeLayout>
-
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/rv_elearning_courses"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" />
             </LinearLayout>
+
+
+
+
 
             <RelativeLayout
                 android:id="@+id/layer_blocks"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent" />
 
+
         </RelativeLayout>
+
+
     </ScrollView>
 </LinearLayout>

@@ -20,6 +20,7 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.widget.Toolbar;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.timetable.R;
 import com.example.timetable.dto.CourseCreateRequestDto;
@@ -47,6 +48,7 @@ public class TimetableFragment extends Fragment {
     private Spinner spinnerSemester;
 
     private RelativeLayout blockLayer; // 시간표 블록을 담을 레이아웃
+    private RecyclerView rvElearnigCourses;
 
     // 1. 화면 그리기 (onCreateView)
     @Nullable
@@ -107,34 +109,9 @@ public class TimetableFragment extends Fragment {
             @Override
             public void onNothingSelected(AdapterView<?> parent) {}
         });
-//        // 1️⃣ 툴바 설정 (이게 있어야 상단 메뉴가 보입니다)
-//        Toolbar toolbar = view.findViewById(R.id.toolbar);
-//        toolbar.inflateMenu(R.menu.timetable_menu); // 메뉴 XML 연결
-//        // 메뉴 아이콘 클릭 이벤트 처리
-//        toolbar.setOnMenuItemClickListener(item -> {
-//            // 클릭된 메뉴 아이템의 ID로 어떤 버튼이 클릭됐는지 구분
-//            int id = item.getItemId();
-//            // (+) 버튼 클릭 시 -> 과목 추가 다이얼로그 띄우기
-//            if (id == R.id.action_add_course) {
-//                // 1. 바텀 시트 객체 생성
-//                CourseEditBottomSheet bottomSheet = new CourseEditBottomSheet();
-//                // 2. 수정 완료 콜백 설정 (새 과목이니까 courseId는 null)
-//                bottomSheet.setSetupData(null,(request,courseId)->{
-//                    sharedViewModel.requestCreateCourse(request);
-//                });
-//                bottomSheet.show(getChildFragmentManager(), "CourseEditBottomSheet");
-//                return true;
-//            }
-//            // (학기) 버튼 클릭 시 -> 학기 선택 다이얼로그 (구현 예정)
-//            else if (id == R.id.action_change_semester) {
-//                Toast.makeText(getActivity(), "학기 변경 기능 준비 중", Toast.LENGTH_SHORT).show();
-//                return true;
-//            }
-//            return false;
-//        });
+        // 이러닝 과목 리스트 리사이클러뷰 (추후 구현 예정)
+         rvElearnigCourses = view.findViewById(R.id.rv_elearning_courses);
 
-        // 📌 화면이 처음 열릴 때 서버에서 과목 데이터 불러오기
-//        requestGetCourses(CURRENT_SEMESTER);
     }
 
     // =========================================================================
@@ -144,7 +121,7 @@ public class TimetableFragment extends Fragment {
         int timeColumnWidth = dpToPx(50);
         int screenWidth = getResources().getDisplayMetrics().widthPixels;
         int dayWidth = (screenWidth - timeColumnWidth) / 5; // 5일 기준
-        int timeHeight = dpToPx(80); // 1시간 블록 높이 (예시)
+        int timeHeight = dpToPx(60); // 1시간 블록 높이 (예시)
 
         for(CourseTime time : course.getTimes()) {
             View block = getLayoutInflater().inflate(R.layout.item_course_block, blockLayer, false);
@@ -175,11 +152,24 @@ public class TimetableFragment extends Fragment {
     // UI 새로고침 함수 (과목 추가/수정/삭제 후 호출)
     // =========================================================================
     private void refreshTimetableUI() {
+
+        List<Course> gridCourses = new ArrayList<>();      // 표에 그릴 과목들
+        List<Course> elearningCourses = new ArrayList<>(); // 하단에 뺄 과목들
+        for (Course c : courseList) {
+            if (c.isOnline()) elearningCourses.add(c);
+            else gridCourses.add(c);
+        }
         // 🎨 1. 기존에 그려진 블록들 제거 (깨끗이 청소)
         blockLayer.removeAllViews();
         // 🎨 2. 업데이트된 리스트(localCourseList)를 보고 처음부터 다시 예쁘게 그리기
-        for (Course c : courseList) {
+        for (Course c : gridCourses) {
             addSchedule(c,blockLayer);
+        }
+        if(elearningCourses.isEmpty()){
+            rvElearnigCourses.setVisibility(View.GONE);
+        }
+        else{
+            rvElearnigCourses.setVisibility(View.VISIBLE);
         }
     }
     // =========================================================================
