@@ -65,12 +65,20 @@
             android:inputType="text"/>
     </com.google.android.material.textfield.TextInputLayout>
 
+    <CheckBox
+        android:id="@+id/cb_isOnline"
+        android:layout_marginTop="12dp"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="온라인" />
+
     <LinearLayout
         android:id="@+id/layout_schedule_container"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:layout_marginTop="12dp">
+
     </LinearLayout>
 
     <Button

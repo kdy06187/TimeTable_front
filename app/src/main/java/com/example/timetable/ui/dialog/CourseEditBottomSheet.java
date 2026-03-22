@@ -65,7 +65,7 @@ public class CourseEditBottomSheet extends BottomSheetDialogFragment {
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater,
                              @Nullable ViewGroup container,@Nullable Bundle savedInstanceState){
-        return inflater.inflate(R.layout.dialog_add_course, container, false);
+        return inflater.inflate(R.layout.bottom_sheet_edit_course, container, false);
     }
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState){
