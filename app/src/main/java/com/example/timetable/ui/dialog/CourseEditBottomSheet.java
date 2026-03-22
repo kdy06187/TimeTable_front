@@ -88,6 +88,7 @@ public class CourseEditBottomSheet extends BottomSheetDialogFragment {
             etTitle.setText(course.getTitle());
             etProfessor.setText(course.getProfessor());
             etRoom.setText(course.getRoom());
+            cbIsOnline.setChecked(course.isOnline());
 
             if (course.getTimes() != null) {
                 for (CourseTime time : course.getTimes()) {

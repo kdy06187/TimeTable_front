@@ -48,7 +48,7 @@ public class TimetableFragment extends Fragment {
     private Spinner spinnerSemester;
 
     private RelativeLayout blockLayer; // 시간표 블록을 담을 레이아웃
-    private RecyclerView rvElearnigCourses;
+    private LinearLayout layoutElearning; // 이러닝 과목을 담을 레이아웃
 
     // 1. 화면 그리기 (onCreateView)
     @Nullable
@@ -109,8 +109,9 @@ public class TimetableFragment extends Fragment {
             @Override
             public void onNothingSelected(AdapterView<?> parent) {}
         });
-        // 이러닝 과목 리스트 리사이클러뷰 (추후 구현 예정)
-         rvElearnigCourses = view.findViewById(R.id.rv_elearning_courses);
+        // 이러닝 과목 리스트
+        layoutElearning = view.findViewById(R.id.layout_elearning_list);
+
 
     }
 
@@ -163,13 +164,26 @@ public class TimetableFragment extends Fragment {
         blockLayer.removeAllViews();
         // 🎨 2. 업데이트된 리스트(localCourseList)를 보고 처음부터 다시 예쁘게 그리기
         for (Course c : gridCourses) {
-            addSchedule(c,blockLayer);
+            addSchedule(c, blockLayer);
         }
-        if(elearningCourses.isEmpty()){
-            rvElearnigCourses.setVisibility(View.GONE);
-        }
-        else{
-            rvElearnigCourses.setVisibility(View.VISIBLE);
+        if (elearningCourses.isEmpty()) {
+            layoutElearning.setVisibility(View.GONE);
+        } else {
+            layoutElearning.setVisibility(View.VISIBLE);
+            // 이러닝 과목 리스트 초기화
+            layoutElearning.removeAllViews();
+            for (Course c : elearningCourses) {
+                TextView itemView = (TextView) getLayoutInflater().inflate(R.layout.item_elearning_vertical, layoutElearning, false);
+                // 텍스트 세팅
+                itemView.setText(c.getTitle());
+
+                itemView.setOnClickListener(v->{
+                    showCourseBottomSheet(c);
+                });
+
+                layoutElearning.addView(itemView);
+
+            }
         }
     }
     // =========================================================================

@@ -392,16 +392,15 @@
                         android:layout_alignParentBottom="true"
                         android:background="#EEEEEE" />
                 </RelativeLayout>
-                <androidx.recyclerview.widget.RecyclerView
-                    android:id="@+id/rv_elearning_courses"
+
+                <LinearLayout
+                    android:id="@+id/layout_elearning_list"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal" />
+                    android:layout_marginTop="8dp"
+                    android:orientation="vertical" />
+
             </LinearLayout>
-
-
-
-
 
             <RelativeLayout
                 android:id="@+id/layer_blocks"
