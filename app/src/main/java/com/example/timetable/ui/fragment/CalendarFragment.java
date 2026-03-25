@@ -10,6 +10,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 
+import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.prolificinteractive.materialcalendarview.CalendarDay;
 import com.prolificinteractive.materialcalendarview.MaterialCalendarView;
 import com.prolificinteractive.materialcalendarview.OnDateSelectedListener;
@@ -41,6 +42,23 @@ public class CalendarFragment extends Fragment {
 
                 // 가져온 리스트를 ViewModel에 저장(추후 구현)
             }
+        });
+        //======================================================================================
+        FloatingActionButton fabAddSchedule = view.findViewById(R.id.fab_add_schedule);
+        fabAddSchedule.setOnClickListener(v -> {
+            // 일정 추가 다이얼로그 열기
+            CalendarDay selected = calendarView.getSelectedDate();
+            if(selected != null){
+                selected = calendarView.getSelectedDate();
+            }
+            // 문자열로 변경
+            String dateString = selected.getYear() + "년 " + (selected.getMonth() + 1) + "월 " + selected.getDay() + "일";
+            // 일정 추가 다이얼로그 열기
+            ScheduleAddFragment addFragment = ScheduleAddFragment.newInstance(dateString);
+            requireActivity().getSupportFragmentManager().beginTransaction()
+                    .replace(R.id.full_screen_container, addFragment)
+                    .addToBackStack(null)
+                    .commit();
         });
         return view;
     }
