@@ -57,7 +57,7 @@ public class GradeCalculatorDialog extends DialogFragment{
         super.onViewCreated(view, savedInstanceState);
 
         // 1. 통신 준비 (레포지토리 생성)
-        CourseApiService apiService = RetrofitClient.getCourseApiService();
+        CourseApiService apiService = RetrofitClient.getInstance().create(CourseApiService.class);
         repository = new CourseRepository(apiService);
 
         // 2. 뷰 초기화

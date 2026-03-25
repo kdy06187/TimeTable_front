@@ -23,7 +23,7 @@ public class CourseViewModel extends ViewModel {
     private CourseMapper mapper = new CourseMapper();
 
     public CourseViewModel() {
-        CourseApiService apiService = RetrofitClient.getCourseApiService();
+        CourseApiService apiService = RetrofitClient.getInstance().create(CourseApiService.class);
         repository = new CourseRepository(apiService);
         fetchCoursesFromServer();
     }

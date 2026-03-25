@@ -61,7 +61,7 @@ public class TimetableFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
-        CourseApiService apiService = RetrofitClient.getCourseApiService();
+        CourseApiService apiService = RetrofitClient.getInstance().create(CourseApiService.class);
         repository = new CourseRepository(apiService);
 
         // ViewModel 초기화 (공유된 뷰모델)

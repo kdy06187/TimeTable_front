@@ -1,0 +1,15 @@
+package com.example.timetable.dto;
+
+public class ScheduleResponseDto {
+    private String title;
+    private String memo;
+    private String startTime; // ISO 8601 형식의 문자열 (예: "2024-07-01T10:00:00")
+    private String endTime;   // ISO 8601 형식의 문자열 (예: "2024-07-01T11:00:00")
+
+    public ScheduleResponseDto(String title, String memo, String startTime, String endTime) {
+        this.title = title;
+        this.memo = memo;
+        this.startTime = startTime;
+        this.endTime = endTime;
+    }
+}

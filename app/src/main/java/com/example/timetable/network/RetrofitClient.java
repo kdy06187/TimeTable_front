@@ -8,7 +8,7 @@ import retrofit2.converter.gson.GsonConverterFactory;
 public class RetrofitClient {
     private static Retrofit retrofit;
 
-    public static CourseApiService getCourseApiService() {
+    public static Retrofit getInstance(){
         if (retrofit == null) {
             HttpLoggingInterceptor logging = new HttpLoggingInterceptor();
             logging.setLevel(HttpLoggingInterceptor.Level.BODY);
@@ -23,6 +23,8 @@ public class RetrofitClient {
                     .client(client)
                     .build();
         }
-        return retrofit.create(CourseApiService.class);
+        return retrofit;
     }
+
+
 }

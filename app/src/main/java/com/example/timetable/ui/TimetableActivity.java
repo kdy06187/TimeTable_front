@@ -17,10 +17,7 @@ public class TimetableActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_timetable);
 
-        CourseApiService apiService = RetrofitClient.getCourseApiService();
-        repository = new CourseRepository(apiService);
 
         // 1️⃣ 툴바 설정 (이게 있어야 상단 메뉴가 보입니다)
 //        Toolbar toolbar = findViewById(R.id.toolbar);

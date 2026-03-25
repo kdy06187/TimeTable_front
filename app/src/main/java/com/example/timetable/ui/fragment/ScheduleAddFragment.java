@@ -9,17 +9,24 @@ import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.ImageButton;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import com.example.timetable.R;
 import com.example.timetable.dto.ScheduleCreateRequestDto;
+import com.example.timetable.dto.ScheduleResponseDto;
+import com.example.timetable.network.RetrofitClient;
+import com.example.timetable.network.ScheduleApiService;
+import com.example.timetable.repository.ScheduleRepository;
 
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Locale;
 
 public class ScheduleAddFragment extends Fragment {
+
+    private ScheduleRepository repository;
 
     private String selectedDate; // 선택된 날짜 정보 저장 변수
 
@@ -49,14 +56,15 @@ public class ScheduleAddFragment extends Fragment {
     public View onCreateView(LayoutInflater inflater, ViewGroup container,
                              Bundle savedInstanceState) {
          View view = inflater.inflate(R.layout.fragment_schedule_add, container, false);
-
+         ScheduleApiService apiService = RetrofitClient.getInstance().create(ScheduleApiService.class);
+         repository = new ScheduleRepository(apiService);
         //===================================뷰 초기화==========================================
         tvStartDate = view.findViewById(R.id.tv_start_date);
         tvStartTime = view.findViewById(R.id.tv_start_time);
         tvEndDate = view.findViewById(R.id.tv_end_date);
         tvEndTime = view.findViewById(R.id.tv_end_time);
 
-        Button btnSave = view.findViewById(R.id.btn_save_schedule);
+        TextView btnSave = view.findViewById(R.id.btn_save_schedule);
         ImageButton btnBack = view.findViewById(R.id.btn_back_calendar);
 
         //기본 시간 세팅 - 시작 시간은 선택된 날짜의 9시, 종료 시간은 10시로 설정
@@ -88,13 +96,24 @@ public class ScheduleAddFragment extends Fragment {
                 return;
             }
             // 일정 정보 객체 생성 (예: Schedule 클래스)
-            ScheduleCreateRequestDto newdto = new ScheduleCreateRequestDto(
+            ScheduleCreateRequestDto requestdto = new ScheduleCreateRequestDto(
                     title, memo, startDateTime, endDateTime);
 
             // 2. ViewModel 또는 Repository를 통해 서버에 일정 정보 저장 요청 (추후 구현)
+            repository.createSchedule(requestdto, new ScheduleRepository.DataCallback<ScheduleResponseDto>() {
+                @Override
+                public void onSuccess(ScheduleResponseDto data) {
+                    Toast.makeText(getContext(), "일정이 서버에 저장되었습니다!", Toast.LENGTH_SHORT).show();
+                    // 3. 저장 성공 시 사용자에게 피드백 제공 (예: Toast 메시지) 및 이전 화면으로 돌아가기
+                    requireActivity().getSupportFragmentManager().popBackStack();
+                }
 
-            // 3. 저장 성공 시 사용자에게 피드백 제공 (예: Toast 메시지) 및 이전 화면으로 돌아가기
-            requireActivity().getSupportFragmentManager().popBackStack();
+                @Override
+                public void onFailure(String message) {
+                    Toast.makeText(getContext(), "서버 연결 오류: " + message, Toast.LENGTH_SHORT).show();
+                }
+            });
+
         });
 
         // 뒤로가기 버튼 클릭 리스너 (추후 구현)
