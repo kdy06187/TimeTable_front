@@ -6,11 +6,14 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.ImageButton;
 import android.widget.TextView;
 
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import com.example.timetable.R;
+import com.example.timetable.dto.ScheduleCreateRequestDto;
 
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
@@ -53,6 +56,9 @@ public class ScheduleAddFragment extends Fragment {
         tvEndDate = view.findViewById(R.id.tv_end_date);
         tvEndTime = view.findViewById(R.id.tv_end_time);
 
+        Button btnSave = view.findViewById(R.id.btn_save_schedule);
+        ImageButton btnBack = view.findViewById(R.id.btn_back_calendar);
+
         //기본 시간 세팅 - 시작 시간은 선택된 날짜의 9시, 종료 시간은 10시로 설정
         startCalendar = Calendar.getInstance();
         endCalendar = Calendar.getInstance();
@@ -64,9 +70,34 @@ public class ScheduleAddFragment extends Fragment {
         tvStartTime.setOnClickListener(v-> showTimePicker(startCalendar));
         tvEndTime.setOnClickListener(v-> showTimePicker(endCalendar));
 
+        // 저장 버튼 클릭 리스너 (추후 구현)
+        btnSave.setOnClickListener(v->{
+           // 1. 입력된 일정 정보 수집 (예: 제목, 메모 등 추가 입력 필드가 있다면 그 정보도 함께 수집)
+            String title = "새 일정"; // 예시 제목, 실제로는 EditText에서 입력받아야 함
+            String memo = "memo"; // 예시 메모, 실제로는 EditText에서 입력받아야 함
 
+            if(title.isEmpty()){
+                // 제목이 비어있으면 저장하지 않고 사용자에게 알림 (예: Toast 메시지)
+                return;
+            }
+            SimpleDateFormat isoFormat = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.KOREAN);
+            String startDateTime = isoFormat.format(startCalendar.getTime());
+            String endDateTime = isoFormat.format(endCalendar.getTime());
+            if(startCalendar.after(endCalendar)){
+                // 시작 시간이 종료 시간보다 늦으면 저장하지 않고 사용자에게 알림 (예: Toast 메시지)
+                return;
+            }
+            // 일정 정보 객체 생성 (예: Schedule 클래스)
+            ScheduleCreateRequestDto newdto = new ScheduleCreateRequestDto(
+                    title, memo, startDateTime, endDateTime);
 
+            // 2. ViewModel 또는 Repository를 통해 서버에 일정 정보 저장 요청 (추후 구현)
 
+            // 3. 저장 성공 시 사용자에게 피드백 제공 (예: Toast 메시지) 및 이전 화면으로 돌아가기
+            requireActivity().getSupportFragmentManager().popBackStack();
+        });
+
+        // 뒤로가기 버튼 클릭 리스너 (추후 구현)
 
          return view;
     }
