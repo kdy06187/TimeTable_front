@@ -1,0 +1,46 @@
+package com.example.timetable.mapper;
+
+import com.example.timetable.dto.ScheduleCreateRequestDto;
+import com.example.timetable.dto.ScheduleResponseDto;
+import com.example.timetable.entity.Schedule;
+
+public class ScheduleMapper {
+    public static Schedule toEntity(ScheduleResponseDto dto){
+        Schedule schedule = new Schedule(
+                dto.getTitle(),
+                dto.getMemo(),
+                dto.getStartTime(),
+                dto.getEndTime()
+        );
+        return schedule;
+    }
+
+    public static Schedule toEntity(ScheduleCreateRequestDto dto){
+        Schedule schedule = new Schedule(
+                dto.getTitle(),
+                dto.getMemo(),
+                dto.getStartTime(),
+                dto.getEndTime()
+        );
+        return schedule;
+    }
+
+    public static ScheduleResponseDto toResponseDto(Schedule schedule){
+        ScheduleResponseDto dto = new ScheduleResponseDto(
+                schedule.getTitle(),
+                schedule.getMemo(),
+                schedule.getStartTime(),
+                schedule.getEndTime()
+        );
+        return dto;
+    }
+    public static ScheduleCreateRequestDto toRequestDto(Schedule schedule){
+        ScheduleCreateRequestDto dto = new ScheduleCreateRequestDto(
+                schedule.getTitle(),
+                schedule.getMemo(),
+                schedule.getStartTime(),
+                schedule.getEndTime()
+        );
+        return dto;
+    }
+}

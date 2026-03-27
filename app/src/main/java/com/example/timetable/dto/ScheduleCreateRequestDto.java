@@ -12,4 +12,20 @@ public class ScheduleCreateRequestDto {
         this.startTime = startTime;
         this.endTime = endTime;
     }
+
+    public String getTitle() {
+        return title;
+    }
+
+    public String getMemo() {
+        return memo;
+    }
+
+    public String getStartTime() {
+        return startTime;
+    }
+
+    public String getEndTime() {
+        return endTime;
+    }
 }

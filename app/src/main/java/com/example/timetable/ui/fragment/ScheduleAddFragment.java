@@ -13,12 +13,16 @@ import android.widget.Toast;
 
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
+import androidx.lifecycle.ViewModelProvider;
+
 import com.example.timetable.R;
 import com.example.timetable.dto.ScheduleCreateRequestDto;
 import com.example.timetable.dto.ScheduleResponseDto;
 import com.example.timetable.network.RetrofitClient;
 import com.example.timetable.network.ScheduleApiService;
 import com.example.timetable.repository.ScheduleRepository;
+import com.example.timetable.viewmodel.CourseViewModel;
+import com.example.timetable.viewmodel.ScheduleViewModel;
 
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
@@ -29,6 +33,8 @@ public class ScheduleAddFragment extends Fragment {
     private ScheduleRepository repository;
 
     private String selectedDate; // 선택된 날짜 정보 저장 변수
+
+    private ScheduleViewModel scheduleViewModel;
 
     private TextView tvStartDate, tvStartTime, tvEndDate, tvEndTime;
     private Calendar startCalendar, endCalendar;
@@ -56,8 +62,16 @@ public class ScheduleAddFragment extends Fragment {
     public View onCreateView(LayoutInflater inflater, ViewGroup container,
                              Bundle savedInstanceState) {
          View view = inflater.inflate(R.layout.fragment_schedule_add, container, false);
+
          ScheduleApiService apiService = RetrofitClient.getInstance().create(ScheduleApiService.class);
          repository = new ScheduleRepository(apiService);
+         //============================ViewModel 설정 ===================
+        scheduleViewModel = new ViewModelProvider(requireActivity()).get(ScheduleViewModel.class);
+        scheduleViewModel.getAllSchedules().observe(getViewLifecycleOwner(),schedules ->{
+            if(schedules == null || schedules.isEmpty()) return;
+
+        });
+
         //===================================뷰 초기화==========================================
         tvStartDate = view.findViewById(R.id.tv_start_date);
         tvStartTime = view.findViewById(R.id.tv_start_time);
@@ -99,25 +113,16 @@ public class ScheduleAddFragment extends Fragment {
             ScheduleCreateRequestDto requestdto = new ScheduleCreateRequestDto(
                     title, memo, startDateTime, endDateTime);
 
-            // 2. ViewModel 또는 Repository를 통해 서버에 일정 정보 저장 요청 (추후 구현)
-            repository.createSchedule(requestdto, new ScheduleRepository.DataCallback<ScheduleResponseDto>() {
-                @Override
-                public void onSuccess(ScheduleResponseDto data) {
-                    Toast.makeText(getContext(), "일정이 서버에 저장되었습니다!", Toast.LENGTH_SHORT).show();
-                    // 3. 저장 성공 시 사용자에게 피드백 제공 (예: Toast 메시지) 및 이전 화면으로 돌아가기
-                    requireActivity().getSupportFragmentManager().popBackStack();
-                }
+            // 2. ViewModel 또는 Repository를 통해 서버에 일정 정보 저장 요청
+            scheduleViewModel.requestCreateSchedule(requestdto);
 
-                @Override
-                public void onFailure(String message) {
-                    Toast.makeText(getContext(), "서버 연결 오류: " + message, Toast.LENGTH_SHORT).show();
-                }
-            });
-
+            requireActivity().getSupportFragmentManager().popBackStack();
         });
 
-        // 뒤로가기 버튼 클릭 리스너 (추후 구현)
-
+        // 뒤로가기 버튼 클릭 리스너
+        btnBack.setOnClickListener(v->{
+            requireActivity().getSupportFragmentManager().popBackStack();
+        });
          return view;
     }
     @Override
