@@ -1,8 +1,13 @@
 package com.example.timetable.mapper;
 
+import com.example.timetable.dto.CourseResponseDto;
 import com.example.timetable.dto.ScheduleCreateRequestDto;
 import com.example.timetable.dto.ScheduleResponseDto;
+import com.example.timetable.entity.Course;
 import com.example.timetable.entity.Schedule;
+
+import java.util.ArrayList;
+import java.util.List;
 
 public class ScheduleMapper {
     public static Schedule toEntity(ScheduleResponseDto dto){
@@ -42,5 +47,15 @@ public class ScheduleMapper {
                 schedule.getEndTime()
         );
         return dto;
+    }
+
+    public static List<Schedule> toEntityList(List<ScheduleResponseDto> dtos){
+        List<Schedule> schedule = new ArrayList<>();
+        if(dtos != null){
+            for(ScheduleResponseDto dto : dtos){
+                schedule.add(toEntity(dto));
+            }
+        }
+        return schedule;
     }
 }

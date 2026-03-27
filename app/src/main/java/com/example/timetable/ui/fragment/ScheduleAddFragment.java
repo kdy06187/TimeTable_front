@@ -18,6 +18,7 @@ import androidx.lifecycle.ViewModelProvider;
 import com.example.timetable.R;
 import com.example.timetable.dto.ScheduleCreateRequestDto;
 import com.example.timetable.dto.ScheduleResponseDto;
+import com.example.timetable.entity.Schedule;
 import com.example.timetable.network.RetrofitClient;
 import com.example.timetable.network.ScheduleApiService;
 import com.example.timetable.repository.ScheduleRepository;
@@ -25,7 +26,9 @@ import com.example.timetable.viewmodel.CourseViewModel;
 import com.example.timetable.viewmodel.ScheduleViewModel;
 
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.List;
 import java.util.Locale;
 
 public class ScheduleAddFragment extends Fragment {
@@ -35,6 +38,7 @@ public class ScheduleAddFragment extends Fragment {
     private String selectedDate; // 선택된 날짜 정보 저장 변수
 
     private ScheduleViewModel scheduleViewModel;
+    private List<Schedule> currentSchedules = new ArrayList<>();
 
     private TextView tvStartDate, tvStartTime, tvEndDate, tvEndTime;
     private Calendar startCalendar, endCalendar;
@@ -69,6 +73,7 @@ public class ScheduleAddFragment extends Fragment {
         scheduleViewModel = new ViewModelProvider(requireActivity()).get(ScheduleViewModel.class);
         scheduleViewModel.getAllSchedules().observe(getViewLifecycleOwner(),schedules ->{
             if(schedules == null || schedules.isEmpty()) return;
+            scheduleViewModel.getSchedulesFromServer();
 
         });
 

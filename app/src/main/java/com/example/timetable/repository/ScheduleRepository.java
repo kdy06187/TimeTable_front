@@ -5,7 +5,13 @@ import com.example.timetable.dto.CourseCreateRequestDto;
 import com.example.timetable.dto.CourseResponseDto;
 import com.example.timetable.dto.ScheduleCreateRequestDto;
 import com.example.timetable.dto.ScheduleResponseDto;
+import com.example.timetable.entity.Course;
+import com.example.timetable.entity.Schedule;
+import com.example.timetable.mapper.CourseMapper;
+import com.example.timetable.mapper.ScheduleMapper;
 import com.example.timetable.network.ScheduleApiService;
+
+import java.util.List;
 
 import retrofit2.Call;
 import retrofit2.Callback;
@@ -32,6 +38,26 @@ public class ScheduleRepository {
             public void onFailure(Call<ScheduleResponseDto> call, Throwable t) {
                 callback.onFailure("Network error: " + t.getMessage());
             }
+        });
+    }
+
+    public void fetchSchedule(final DataCallback<List<Schedule>> callback){
+        apiService.getSchedules().enqueue(new Callback<List<ScheduleResponseDto>>(){
+            @Override
+            public void onResponse(Call<List<ScheduleResponseDto>> call,Response<List<ScheduleResponseDto>> response){
+                if(response.isSuccessful() && response.body() != null){
+                    List<Schedule> entityList = ScheduleMapper.toEntityList(response.body());
+                    callback.onSuccess(entityList);
+                } else {
+                    callback.onFailure("Failed to fetch data: " + response.message());
+                }
+            }
+
+            @Override
+            public void onFailure(Call<List<ScheduleResponseDto>> call,Throwable t) {
+                callback.onFailure("Network error: " + t.getMessage());
+            }
+
         });
     }
 

@@ -33,6 +33,7 @@ public class ScheduleViewModel extends ViewModel {
         ScheduleApiService apiService = RetrofitClient.getInstance().create(ScheduleApiService.class);
         repository = new ScheduleRepository(apiService);
         // 초기 로드
+        getSchedulesFromServer();
     }
     public MutableLiveData<List<Schedule>> getAllSchedules(){
         return allSchedules;
@@ -57,6 +58,19 @@ public class ScheduleViewModel extends ViewModel {
             }
             @Override
             public void onFailure(String message) {
+            }
+        });
+    }
+    //과목 로드 GET
+    public void getSchedulesFromServer(){
+        repository.fetchSchedule(new ScheduleRepository.DataCallback<List<Schedule>>(){
+            @Override
+            public void onSuccess(List<Schedule> entityList){
+                setAllSchedules(entityList);
+            }
+            @Override
+            public void onFailure(String message){
+
             }
         });
     }
