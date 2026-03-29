@@ -38,7 +38,7 @@ public class ScheduleAddFragment extends Fragment {
     private String selectedDate; // 선택된 날짜 정보 저장 변수
 
     private ScheduleViewModel scheduleViewModel;
-    private List<Schedule> currentSchedules = new ArrayList<>();
+
 
     private TextView tvStartDate, tvStartTime, tvEndDate, tvEndTime;
     private Calendar startCalendar, endCalendar;
@@ -69,13 +69,10 @@ public class ScheduleAddFragment extends Fragment {
 
          ScheduleApiService apiService = RetrofitClient.getInstance().create(ScheduleApiService.class);
          repository = new ScheduleRepository(apiService);
+
          //============================ViewModel 설정 ===================
         scheduleViewModel = new ViewModelProvider(requireActivity()).get(ScheduleViewModel.class);
-        scheduleViewModel.getAllSchedules().observe(getViewLifecycleOwner(),schedules ->{
-            if(schedules == null || schedules.isEmpty()) return;
-            scheduleViewModel.getSchedulesFromServer();
 
-        });
 
         //===================================뷰 초기화==========================================
         tvStartDate = view.findViewById(R.id.tv_start_date);

@@ -1,10 +1,25 @@
 package com.example.timetable.dto;
 
+import com.google.gson.annotations.SerializedName;
+
 public class ScheduleResponseDto {
+
+    @SerializedName("id")
+    private Long id;
+
+    @SerializedName("title")
     private String title;
+
+    @SerializedName("memo")
     private String memo;
-    private String startTime; // ISO 8601 형식의 문자열 (예: "2024-07-01T10:00:00")
-    private String endTime;   // ISO 8601 형식의 문자열 (예: "2024-07-01T11:00:00")
+
+    // 🌟 99% 확률로 범인인 부분!
+    // 스프링 부트가 보내는 JSON 키 값("startTime")과 정확히 일치해야 합니다!
+    @SerializedName("startTime")
+    private String startTime;
+
+    @SerializedName("endTime")
+    private String endTime;
 
     public ScheduleResponseDto(String title, String memo, String startTime, String endTime) {
         this.title = title;
