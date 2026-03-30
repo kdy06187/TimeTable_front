@@ -1,0 +1,161 @@
+package com.example.timetable.utils;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.util.AttributeSet;
+import android.view.View;
+
+import com.example.timetable.dto.ScheduleResponseDto;
+import com.example.timetable.entity.Schedule;
+
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.List;
+
+public class CustomCalendarView extends View {
+    private Paint linePaint; // 격자 선
+    private Paint textPaint; // 날짜 텍스트
+    private Paint barPaint; // 일정 바
+    private Paint barTextPaint; // 일정 텍스트
+
+    private float cellWidth;
+    private float cellHeight;
+
+    // 현재 월과 연도 정보
+    private Calendar calendar = Calendar.getInstance();
+    // 일정 데이터를 저장할 리스트
+    private List<Schedule> scheduleList = new ArrayList<>();
+    // 생성자
+    public CustomCalendarView(Context context, AttributeSet attrs){
+        super(context,attrs);
+        initPaints();
+    }
+    // 페인트 초기화
+    private void initPaints(){
+        linePaint = new Paint();
+        linePaint.setColor(Color.parseColor("#E0E0E0"));
+        linePaint.setStrokeWidth(2f);
+
+        textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        textPaint.setColor(Color.BLACK);
+        textPaint.setTextSize(40f);
+        textPaint.setTextAlign(Paint.Align.CENTER);
+
+        barPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        barPaint.setColor(Color.parseColor("#FF5252")); // 에브리타임 스타일 붉은색
+
+        barTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        barTextPaint.setColor(Color.WHITE);
+        barTextPaint.setTextSize(26f);
+        barTextPaint.setTextAlign(Paint.Align.LEFT);
+    }
+    // 화면 크기 계산
+    @Override
+    protected void onSizeChanged(int w,int h,int oldw,int oldh){
+        super.onSizeChanged(w,h,oldw,oldh);
+        cellWidth = w/7f; // 가로 7칸
+        cellHeight = h/6f; // 세로 6줄
+    }
+    // 데이터 주입 (프래그먼트에서 호출)
+    public void setSchedules(List<Schedule> schedules){
+        this.scheduleList = schedules;
+        invalidate(); // 데이터 변경 시 화면 갱신
+    }
+
+    // 그리기 로직
+    @Override
+    protected void onDraw(Canvas canvas){
+        super.onDraw(canvas);
+        drawGrid(canvas); // 격자 그리기
+        drawDates(canvas); // 날짜 텍스트 그리기
+        drawSchedules(canvas); // 일정 바 그리기
+    }
+
+    // 격자 선 그리기
+    private void drawGrid(Canvas canvas){
+        for(int i = 1;i <7;i++){
+            canvas.drawLine(i*cellWidth,0,i*cellWidth,getHeight(),linePaint);
+        }
+        for(int i = 1; i<6; i++){
+            canvas.drawLine(0,i* cellHeight, getWidth(), i* cellHeight, linePaint);
+        }
+    }
+    //날짜 테스트 그리기
+    private void drawDates(Canvas canvas){
+        calendar.set(Calendar.DAY_OF_MONTH, 1);
+        int offset = calendar.get(Calendar.DAY_OF_WEEK) - 1;
+        int maxDays = calendar.getActualMaximum(Calendar.DAY_OF_MONTH);
+
+        for (int day = 1; day <= maxDays; day++) {
+            int column = (day + offset - 1) % 7;
+            int row = (day + offset - 1) / 7;
+
+            float x = (column * cellWidth) + (cellWidth / 2f);
+            float y = (row * cellHeight) + 60f; // 숫자는 칸의 위쪽에!
+            canvas.drawText(String.valueOf(day), x, y, textPaint);
+        }
+    }
+    // 일정 바 그리기
+    private void drawSchedules(Canvas canvas){
+        if (scheduleList == null || scheduleList.isEmpty()) return;
+
+        calendar.set(Calendar.DAY_OF_MONTH, 1);
+        int offset = calendar.get(Calendar.DAY_OF_WEEK) - 1;
+
+        for (Schedule schedule : scheduleList) {
+            try {
+                // "2026-03-25T09:00:00"에서 날짜 '25'만 파싱
+                if (schedule.getStartTime() == null || schedule.getEndTime() == null) continue;
+
+                int startDay = Integer.parseInt(schedule.getStartTime().substring(8, 10));
+                int endDay = Integer.parseInt(schedule.getEndTime().substring(8, 10));
+
+                int startRow = (startDay + offset - 1) / 7;
+                int startCol = (startDay + offset - 1) % 7;
+                int endRow = (endDay + offset - 1) / 7;
+                int endCol = (endDay + offset - 1) % 7;
+
+                float topOffset = 80f; // 숫자 밑에 바를 그리기 위해 아래로 80px 내림
+                float barHeight = 40f;
+                float top = (startRow * cellHeight) + topOffset;
+                float bottom = top + barHeight;
+
+                // [분기점] 일정이 같은 주에 끝나는가? 아니면 다음 주로 넘어가는가?
+                if (startRow == endRow) {
+                    // 👉 Case A: 한 줄에 쭉 그리기
+                    float left = (startCol * cellWidth) + 10f;
+                    float right = ((endCol + 1) * cellWidth) - 10f;
+
+                    RectF rect = new RectF(left, top, right, bottom);
+                    canvas.drawRoundRect(rect, 8f, 8f, barPaint);
+                    canvas.drawText(schedule.getTitle(), left + 10f, bottom - 10f, barTextPaint);
+                } else {
+                    // 👉 Case B: 주가 넘어가면 끊어서 그리기
+                    // 1. 이번 주 토요일까지 그리기
+                    float left1 = (startCol * cellWidth) + 10f;
+                    float right1 = (7 * cellWidth) - 10f;
+                    RectF rect1 = new RectF(left1, top, right1, bottom);
+                    canvas.drawRoundRect(rect1, 8f, 8f, barPaint);
+                    canvas.drawText(schedule.getTitle(), left1 + 10f, bottom - 10f, barTextPaint);
+
+                    // 2. 다음 주 일요일부터 마저 그리기
+                    float top2 = (endRow * cellHeight) + topOffset;
+                    float bottom2 = top2 + barHeight;
+                    float left2 = (0 * cellWidth) + 10f;
+                    float right2 = ((endCol + 1) * cellWidth) - 10f;
+                    RectF rect2 = new RectF(left2, top2, right2, bottom2);
+                    canvas.drawRoundRect(rect2, 8f, 8f, barPaint);
+                    canvas.drawText(schedule.getTitle() + " (계속)", left2 + 10f, bottom2 - 10f, barTextPaint);
+                }
+            } catch (Exception e) {
+                // 파싱 에러나면 무시 (앱 튕김 방지)
+            }
+        }
+    }
+}
+
+
+
