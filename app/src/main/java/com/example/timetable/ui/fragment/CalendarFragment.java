@@ -6,17 +6,23 @@ import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageButton;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 
+import com.example.timetable.adapter.ScheduleAdapter;
 import com.example.timetable.entity.Schedule;
 import com.example.timetable.utils.CustomCalendarView;
 
 import com.example.timetable.viewmodel.ScheduleViewModel;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.prolificinteractive.materialcalendarview.CalendarDay;
 import com.prolificinteractive.materialcalendarview.MaterialCalendarView;
@@ -33,8 +39,9 @@ import java.util.List;
 public class CalendarFragment extends Fragment {
     private MaterialCalendarView calendarView;
     private CustomCalendarView customCalendarView;
+    private TextView tvCurrentMonth;
     private ScheduleViewModel scheduleViewModel;
-    private TextView tvSelectedDate;
+
 
     private List<Schedule> currentSchedules = new ArrayList<>();
 
@@ -55,32 +62,39 @@ public class CalendarFragment extends Fragment {
 
         scheduleViewModel.getSchedulesFromServer();
 
+
         //===================================뷰 초기화==========================================
 
         customCalendarView = view.findViewById(R.id.custom_calendar);
-        tvSelectedDate = view.findViewById(R.id.tv_selected_date);
+        tvCurrentMonth = view.findViewById(R.id.tv_current_month);
+        ImageButton btnPrevMonth = view.findViewById(R.id.btn_prev_month);
+        ImageButton btnNextMonth = view.findViewById(R.id.btn_next_month);
+
         //앱 실행 시 오늘 날짜로 초기화
         CalendarDay today = CalendarDay.today();
+        updateMonthText();
 
-        updateDateText(today);
         //===================================리스너 설정==========================================
+        //터치 리스너
+        customCalendarView.setOnDateClickListener((year,month,day) ->{
+            showBottomSheetDialog(year,month,day);
+        });
+
+        // 🌟 3. 이전 달 / 다음 달 버튼 클릭 이벤트
+        btnPrevMonth.setOnClickListener(v -> {
+            customCalendarView.goToPreviousMonth();
+            updateMonthText(); // 텍스트도 이전 달로 변경!
+        });
+
+        btnNextMonth.setOnClickListener(v -> {
+            customCalendarView.goToNextMonth();
+            updateMonthText(); // 텍스트도 다음 달로 변경!
+        });
 
         //======================================================================================
         FloatingActionButton fabAddSchedule = view.findViewById(R.id.fab_add_schedule);
         fabAddSchedule.setOnClickListener(v -> {
-            // 일정 추가 다이얼로그 열기
-            CalendarDay selected = calendarView.getSelectedDate();
-            if(selected != null){
-                selected = calendarView.getSelectedDate();
-            }
-            // 문자열로 변경
-            String dateString = selected.getYear() + "년 " + (selected.getMonth() + 1) + "월 " + selected.getDay() + "일";
-            // 일정 추가 다이얼로그 열기
-            ScheduleAddFragment addFragment = ScheduleAddFragment.newInstance(dateString);
-            requireActivity().getSupportFragmentManager().beginTransaction()
-                    .replace(R.id.full_screen_container, addFragment)
-                    .addToBackStack(null)
-                    .commit();
+            showScheduleEditer();
         });
         return view;
     }
@@ -90,9 +104,74 @@ public class CalendarFragment extends Fragment {
 
 
     }
+    // 일정 추가/수정 (추후 수정)
+    public void showScheduleEditer(){
+        // 일정 추가 다이얼로그 열기
+        CalendarDay selected = calendarView.getSelectedDate();
+        if(selected != null){
+            selected = calendarView.getSelectedDate();
+        }
+        // 문자열로 변경
+        String dateString = selected.getYear() + "년 " + (selected.getMonth() + 1) + "월 " + selected.getDay() + "일";
+        // 일정 추가 다이얼로그 열기
+        ScheduleAddFragment addFragment = ScheduleAddFragment.newInstance(dateString);
+        requireActivity().getSupportFragmentManager().beginTransaction()
+                .replace(R.id.full_screen_container, addFragment)
+                .addToBackStack(null)
+                .commit();
+    }
+    // 바텀 시트 호출
+    private void showBottomSheetDialog(int year,int month,int day){
+        BottomSheetDialog bottomSheetDialog = new BottomSheetDialog(requireContext());
+        View bottomSheetView = getLayoutInflater().inflate(R.layout.dialog_bottom_schedule, null);
+        bottomSheetDialog.setContentView(bottomSheetView);
 
-    private void updateDateText(CalendarDay date){
-        String dateString = date.getMonth() + "월 " + date.getDay() + "일 일정";
-        tvSelectedDate.setText(dateString);
+        // 2. 제목 날짜 세팅
+        TextView tvDate = bottomSheetView.findViewById(R.id.tv_bottom_sheet_date);
+        tvDate.setText(year + "년 " + month + "월 " + day + "일 일정");
+
+        // 3. 서버 데이터(전체) 중, 터치한 날짜의 데이터만 걸러내기 (Filtering)
+        List<Schedule> allSchedules = currentSchedules;
+        List<Schedule> dailySchedules = new ArrayList<>();
+
+        if (allSchedules != null) {
+            // 비교를 위해 날짜를 "YYYY-MM-DD" 형태로 포맷팅 (예: 2026-03-05)
+            String targetDate = String.format("%04d-%02d-%02d", year, month, day);
+
+            for (Schedule schedule : allSchedules) {
+                if (schedule.getStartTime() != null && schedule.getStartTime().startsWith(targetDate)
+                || schedule.getEndTime() != null && schedule.getEndTime().startsWith(targetDate)) {
+
+                    dailySchedules.add(schedule); // 터치한 날짜와 같으면 장바구니에 담기!
+                }
+            }
+        }
+
+        // 4. 리사이클러뷰에 필터링된 데이터 꽂아주기
+        RecyclerView rvSchedules = bottomSheetView.findViewById(R.id.rv_bottom_sheet_schedules);
+        rvSchedules.setLayoutManager(new LinearLayoutManager(requireContext()));
+
+
+
+        // 🌟 수석님께서 원래 사용하시던 리사이클러뷰 어댑터를 여기에 연결하시면 됩니다!
+         ScheduleAdapter adapter = new ScheduleAdapter(dailySchedules, schedule ->{
+             // 일정 클릭 시 로직(추후 구현)
+         });
+         rvSchedules.setAdapter(adapter);
+        if (dailySchedules.isEmpty()) {
+            tvDate.setText(year + "년 " + month + "월 " + day + "일\n\n등록된 일정이 없습니다.");
+            tvDate.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
+        }
+
+        // 5. 화면에 띄우기!
+        bottomSheetDialog.show();
+    }
+    private void updateMonthText() {
+        int year = customCalendarView.getCurrentYear();
+        int month = customCalendarView.getCurrentMonth();
+        tvCurrentMonth.setText(year + "년 " + month + "월");
     }
 }
+
+
+

@@ -6,6 +6,7 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.util.AttributeSet;
+import android.view.MotionEvent;
 import android.view.View;
 
 import com.example.timetable.dto.ScheduleResponseDto;
@@ -18,6 +19,7 @@ import java.util.List;
 public class CustomCalendarView extends View {
     private Paint linePaint; // 격자 선
     private Paint textPaint; // 날짜 텍스트
+    private Paint weekdayTextPaint; // 요일 텍스트
     private Paint barPaint; // 일정 바
     private Paint barTextPaint; // 일정 텍스트
 
@@ -28,12 +30,24 @@ public class CustomCalendarView extends View {
     private Calendar calendar = Calendar.getInstance();
     // 일정 데이터를 저장할 리스트
     private List<Schedule> scheduleList = new ArrayList<>();
-    // 생성자
+
+    private final String[] WEEK_DAYS = {"일", "월", "화", "수", "목", "금", "토"};
+
+    // ====================터치 리스너 인터페이스================================
+    public interface onDateClickListener{
+        void onDateClick(int year, int month, int day);
+    }
+    private onDateClickListener dateClickListener;
+    public void setOnDateClickListener(onDateClickListener listener){
+        this.dateClickListener = listener;
+    }
+
+    //=========================== 생성자===========================
     public CustomCalendarView(Context context, AttributeSet attrs){
         super(context,attrs);
         initPaints();
     }
-    // 페인트 초기화
+    // ===========================페인트 초기화========================
     private void initPaints(){
         linePaint = new Paint();
         linePaint.setColor(Color.parseColor("#E0E0E0"));
@@ -44,6 +58,11 @@ public class CustomCalendarView extends View {
         textPaint.setTextSize(40f);
         textPaint.setTextAlign(Paint.Align.CENTER);
 
+        weekdayTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        weekdayTextPaint.setTextSize(36f);
+        weekdayTextPaint.setFakeBoldText(true);
+        weekdayTextPaint.setTextAlign(Paint.Align.CENTER);
+
         barPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         barPaint.setColor(Color.parseColor("#FF5252")); // 에브리타임 스타일 붉은색
 
@@ -52,24 +71,79 @@ public class CustomCalendarView extends View {
         barTextPaint.setTextSize(26f);
         barTextPaint.setTextAlign(Paint.Align.LEFT);
     }
-    // 화면 크기 계산
+    //========================= 화면 크기 계산====================
     @Override
     protected void onSizeChanged(int w,int h,int oldw,int oldh){
         super.onSizeChanged(w,h,oldw,oldh);
         cellWidth = w/7f; // 가로 7칸
-        cellHeight = h/6f; // 세로 6줄
+        cellHeight = h / 7f; // 세로 6줄
     }
-    // 데이터 주입 (프래그먼트에서 호출)
+    //================== 데이터 주입 (프래그먼트에서 호출)=====================
     public void setSchedules(List<Schedule> schedules){
         this.scheduleList = schedules;
         invalidate(); // 데이터 변경 시 화면 갱신
     }
 
-    // 그리기 로직
+    // =====================월 변경======================================
+    public void goToNextMonth() {
+        calendar.add(Calendar.MONTH, 1); // 달력 한 달 앞으로!
+        invalidate(); // 도화지 다시 그려라!
+    }
+
+    public void goToPreviousMonth() {
+        calendar.add(Calendar.MONTH, -1); // 달력 한 달 뒤로!
+        invalidate();
+    }
+
+    public int getCurrentYear() {
+        return calendar.get(Calendar.YEAR);
+    }
+
+    public int getCurrentMonth() {
+        return calendar.get(Calendar.MONTH) + 1; // 자바 Calendar는 0월부터 시작하므로 +1
+    }
+
+    //================ 터치 이벤트 처리 (날짜 클릭 감지)==========================
+    @Override
+    public boolean onTouchEvent(MotionEvent event){
+        if(event.getAction()==MotionEvent.ACTION_DOWN){
+            float x = event.getX();
+            float y = event.getY();
+
+            // 클릭한 행과 열 계산
+            int col = (int) (x / cellWidth);
+            int row = (int) (y / cellHeight);
+
+
+            if (row == 0) return true;
+
+            // 달력에서의 위치 계산
+            calendar.set(Calendar.DAY_OF_MONTH, 1);
+            int offset = calendar.get(Calendar.DAY_OF_WEEK) - 1;
+            int maxDays = calendar.getActualMaximum(Calendar.DAY_OF_MONTH);
+
+            // 누른 칸의 날짜 계산
+            int cellIndex= ((row-1) * 7) + col;
+            int clickedDay = cellIndex - offset + 1;
+            // 유효한 날짜인지 확인
+            if(clickedDay >= 1 && clickedDay <= maxDays){
+                if(dateClickListener != null){
+                    int year = calendar.get(Calendar.YEAR);
+                    int month = calendar.get(Calendar.MONTH) + 1;
+                    dateClickListener.onDateClick(year,month,clickedDay);
+                }
+            }
+            return true;
+        }
+        return super.onTouchEvent(event);
+    }
+
+    // ====================그리기 로직==========================================
     @Override
     protected void onDraw(Canvas canvas){
         super.onDraw(canvas);
         drawGrid(canvas); // 격자 그리기
+        drawWeekDays(canvas);// 요일 텍스트 그리기
         drawDates(canvas); // 날짜 텍스트 그리기
         drawSchedules(canvas); // 일정 바 그리기
     }
@@ -83,7 +157,21 @@ public class CustomCalendarView extends View {
             canvas.drawLine(0,i* cellHeight, getWidth(), i* cellHeight, linePaint);
         }
     }
-    //날짜 테스트 그리기
+    // 요일 텍스트 그리기
+    private void drawWeekDays(Canvas canvas) {
+        for (int i = 0; i < 7; i++) {
+            // 주말 색상 디테일! (일요일=빨강, 토요일=파랑)
+            if (i == 0) weekdayTextPaint.setColor(Color.RED);
+            else if (i == 6) weekdayTextPaint.setColor(Color.BLUE);
+            else weekdayTextPaint.setColor(Color.BLACK);
+
+            float x = (i * cellWidth) + (cellWidth / 2f);
+            float y = (cellHeight / 2f) + 15f; // 첫 번째 칸 정중앙에 배치
+            canvas.drawText(WEEK_DAYS[i], x, y, weekdayTextPaint);
+        }
+    }
+
+    //날짜 텍스트 그리기
     private void drawDates(Canvas canvas){
         calendar.set(Calendar.DAY_OF_MONTH, 1);
         int offset = calendar.get(Calendar.DAY_OF_WEEK) - 1;
@@ -91,7 +179,12 @@ public class CustomCalendarView extends View {
 
         for (int day = 1; day <= maxDays; day++) {
             int column = (day + offset - 1) % 7;
-            int row = (day + offset - 1) / 7;
+            int row = (day + offset - 1) / 7 + 1;
+
+            // 주말 색상 디테일 (날짜도 일요일은 빨강, 토요일은 파랑)
+            if (column == 0) textPaint.setColor(Color.RED);
+            else if (column == 6) textPaint.setColor(Color.BLUE);
+            else textPaint.setColor(Color.BLACK);
 
             float x = (column * cellWidth) + (cellWidth / 2f);
             float y = (row * cellHeight) + 60f; // 숫자는 칸의 위쪽에!
@@ -105,17 +198,27 @@ public class CustomCalendarView extends View {
         calendar.set(Calendar.DAY_OF_MONTH, 1);
         int offset = calendar.get(Calendar.DAY_OF_WEEK) - 1;
 
+        // 현재 달의 연도와 월 정보
+        int currentDrawYear = calendar.get(Calendar.YEAR);
+        int currentDrawMonth = calendar.get(Calendar.MONTH) + 1;
+
         for (Schedule schedule : scheduleList) {
             try {
                 // "2026-03-25T09:00:00"에서 날짜 '25'만 파싱
                 if (schedule.getStartTime() == null || schedule.getEndTime() == null) continue;
 
+                int sYear = Integer.parseInt(schedule.getStartTime().substring(0, 4));
+                int sMonth = Integer.parseInt(schedule.getStartTime().substring(5, 7));
                 int startDay = Integer.parseInt(schedule.getStartTime().substring(8, 10));
                 int endDay = Integer.parseInt(schedule.getEndTime().substring(8, 10));
 
-                int startRow = (startDay + offset - 1) / 7;
+                if (sYear != currentDrawYear || sMonth != currentDrawMonth) {
+                    continue;
+                }
+
+                int startRow = (startDay + offset - 1) / 7 + 1;
                 int startCol = (startDay + offset - 1) % 7;
-                int endRow = (endDay + offset - 1) / 7;
+                int endRow = (endDay + offset - 1) / 7 + 1;
                 int endCol = (endDay + offset - 1) % 7;
 
                 float topOffset = 80f; // 숫자 밑에 바를 그리기 위해 아래로 80px 내림

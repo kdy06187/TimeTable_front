@@ -18,7 +18,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.timetable.R;
 import com.example.timetable.dto.Grade;
 import com.example.timetable.entity.Course;
-import com.example.timetable.ui.GpaCourseAdapter;
+import com.example.timetable.adapter.GpaCourseAdapter;
 import com.example.timetable.viewmodel.CourseViewModel;
 import com.google.android.material.tabs.TabLayout;
 

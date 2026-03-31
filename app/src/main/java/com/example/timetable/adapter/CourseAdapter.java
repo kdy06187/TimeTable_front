@@ -1,4 +1,4 @@
-package com.example.timetable.ui;
+package com.example.timetable.adapter;
 
 import android.view.LayoutInflater;
 import android.view.View;

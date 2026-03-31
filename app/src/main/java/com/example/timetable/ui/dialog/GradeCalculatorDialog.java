@@ -24,7 +24,7 @@ import com.example.timetable.mapper.CourseMapper;
 import com.example.timetable.network.CourseApiService;
 import com.example.timetable.network.RetrofitClient;
 import com.example.timetable.repository.CourseRepository;
-import com.example.timetable.ui.CourseAdapter;
+import com.example.timetable.adapter.CourseAdapter;
 
 import java.util.ArrayList;
 import java.util.List;
