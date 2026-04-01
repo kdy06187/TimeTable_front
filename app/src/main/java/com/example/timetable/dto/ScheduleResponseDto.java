@@ -21,11 +21,16 @@ public class ScheduleResponseDto {
     @SerializedName("endTime")
     private String endTime;
 
-    public ScheduleResponseDto(String title, String memo, String startTime, String endTime) {
+    public ScheduleResponseDto(Long id,String title, String memo, String startTime, String endTime) {
+        this.id = id;
         this.title = title;
         this.memo = memo;
         this.startTime = startTime;
         this.endTime = endTime;
+    }
+
+    public Long getId() {
+        return id;
     }
 
     public String getTitle() {

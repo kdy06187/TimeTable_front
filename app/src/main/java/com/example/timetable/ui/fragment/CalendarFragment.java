@@ -107,14 +107,7 @@ public class CalendarFragment extends Fragment {
     // 일정 추가/수정 (추후 수정)
     public void showScheduleEditer(){
         // 일정 추가 다이얼로그 열기
-        CalendarDay selected = calendarView.getSelectedDate();
-        if(selected != null){
-            selected = calendarView.getSelectedDate();
-        }
-        // 문자열로 변경
-        String dateString = selected.getYear() + "년 " + (selected.getMonth() + 1) + "월 " + selected.getDay() + "일";
-        // 일정 추가 다이얼로그 열기
-        ScheduleAddFragment addFragment = ScheduleAddFragment.newInstance(dateString);
+        ScheduleAddFragment addFragment = ScheduleAddFragment.newInstanceForCreate("");
         requireActivity().getSupportFragmentManager().beginTransaction()
                 .replace(R.id.full_screen_container, addFragment)
                 .addToBackStack(null)
@@ -161,7 +154,13 @@ public class CalendarFragment extends Fragment {
 
         // 🌟 수석님께서 원래 사용하시던 리사이클러뷰 어댑터를 여기에 연결하시면 됩니다!
          ScheduleAdapter adapter = new ScheduleAdapter(dailySchedules, targetDate, schedule ->{
+             bottomSheetDialog.dismiss();
              // 일정 클릭 시 로직(추후 구현)
+             ScheduleAddFragment addFragment = ScheduleAddFragment.newInstanceForEdit(schedule.getId());
+             requireActivity().getSupportFragmentManager().beginTransaction()
+                     .replace(R.id.full_screen_container, addFragment)
+                     .addToBackStack(null)
+                     .commit();
          });
          rvSchedules.setAdapter(adapter);
         if (dailySchedules.isEmpty()) {

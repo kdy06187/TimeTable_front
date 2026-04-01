@@ -71,6 +71,12 @@ public class ScheduleAdapter extends RecyclerView.Adapter<ScheduleAdapter.ViewHo
         else{
             holder.tvTime.setText("");
         }
+
+        holder.itemView.setOnClickListener(v->{
+            if(listener != null){
+                listener.onItemClick(schedule);
+            }
+        });
     }
 
     // RecyclerView.Adapter 메서드

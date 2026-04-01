@@ -1,18 +1,23 @@
 package com.example.timetable.entity;
 
 public class Schedule {
+    private Long id;
     private String title;
     private String memo;
     private String startTime; // ISO 8601 형식의 문자열 (예: "2024-07-01T10:00:00")
     private String endTime;   // ISO 8601 형식의 문자열 (예: "2024-07-01T11:00:00")
 
-    public Schedule(String title, String memo, String startTime, String endTime) {
+    public Schedule(Long id,String title, String memo, String startTime, String endTime) {
+        this.id = id;
         this.title = title;
         this.memo = memo;
         this.startTime = startTime;
         this.endTime = endTime;
     }
 
+    public Long getId() {
+        return id;
+    }
 
     public String getTitle() {
         return title;

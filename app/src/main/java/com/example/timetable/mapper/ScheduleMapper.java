@@ -12,16 +12,7 @@ import java.util.List;
 public class ScheduleMapper {
     public static Schedule toEntity(ScheduleResponseDto dto){
         Schedule schedule = new Schedule(
-                dto.getTitle(),
-                dto.getMemo(),
-                dto.getStartTime(),
-                dto.getEndTime()
-        );
-        return schedule;
-    }
-
-    public static Schedule toEntity(ScheduleCreateRequestDto dto){
-        Schedule schedule = new Schedule(
+                dto.getId(),
                 dto.getTitle(),
                 dto.getMemo(),
                 dto.getStartTime(),
@@ -32,6 +23,7 @@ public class ScheduleMapper {
 
     public static ScheduleResponseDto toResponseDto(Schedule schedule){
         ScheduleResponseDto dto = new ScheduleResponseDto(
+                schedule.getId(),
                 schedule.getTitle(),
                 schedule.getMemo(),
                 schedule.getStartTime(),

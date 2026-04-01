@@ -74,4 +74,14 @@ public class ScheduleViewModel extends ViewModel {
             }
         });
     }
+    // 과목 검색
+    public Schedule getScheduleById(Long id){
+        List<Schedule> list = allSchedules.getValue();
+        if(list != null){
+            for(Schedule s : list){
+                if(s.getId().equals(id)) return s;
+            }
+        }
+        return null;
+    }
 }

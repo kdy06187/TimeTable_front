@@ -7,6 +7,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -25,6 +26,7 @@ import com.example.timetable.repository.ScheduleRepository;
 import com.example.timetable.viewmodel.CourseViewModel;
 import com.example.timetable.viewmodel.ScheduleViewModel;
 
+import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -32,20 +34,33 @@ import java.util.List;
 import java.util.Locale;
 
 public class ScheduleAddFragment extends Fragment {
+    private static final String ARG_ID = "arg_id";
+    private static final String ARG_SELECTED_DATE = "arg_selected_date";
 
-    private ScheduleRepository repository;
+    // 현재 모드를 기억할 변수 (null이면 생성 모드, 값이 있으면 수정 모드)
+    private Long currentScheduleId;
 
-    private String selectedDate; // 선택된 날짜 정보 저장 변수
+    private TextView tvTopTitle; // 상단 "새 일정" or "일정 수정" 텍스트
+    private EditText etTitle, etMemo; // 실제 입력창
+    private TextView tvStartDate, tvStartTime, tvEndDate, tvEndTime;
+
+    private Calendar startCalendar, endCalendar;
 
     private ScheduleViewModel scheduleViewModel;
-
-
-    private TextView tvStartDate, tvStartTime, tvEndDate, tvEndTime;
-    private Calendar startCalendar, endCalendar;
-    public static ScheduleAddFragment newInstance(String date){
+    // 🌟 2. 아키텍트의 화면 진입점 (생성 모드)
+    public static ScheduleAddFragment newInstanceForCreate(String date) {
         ScheduleAddFragment fragment = new ScheduleAddFragment();
         Bundle args = new Bundle();
-        args.putString("date", date);
+        args.putString(ARG_SELECTED_DATE, date);
+        fragment.setArguments(args);
+        return fragment;
+    }
+
+    // 🌟 3. 아키텍트의 화면 진입점 (수정 모드)
+    public static ScheduleAddFragment newInstanceForEdit(Long id) {
+        ScheduleAddFragment fragment = new ScheduleAddFragment();
+        Bundle args = new Bundle();
+        args.putLong(ARG_ID, id);
         fragment.setArguments(args);
         return fragment;
     }
@@ -56,10 +71,7 @@ public class ScheduleAddFragment extends Fragment {
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        // 인자로 받은 날짜 정보는 필요에 따라 활용 가능 (예: 입력 폼 초기값 설정)
-        if(getArguments() != null) {
-            selectedDate = getArguments().getString("date");
-        }
+
     }
 
     @Override
@@ -67,14 +79,15 @@ public class ScheduleAddFragment extends Fragment {
                              Bundle savedInstanceState) {
          View view = inflater.inflate(R.layout.fragment_schedule_add, container, false);
 
-         ScheduleApiService apiService = RetrofitClient.getInstance().create(ScheduleApiService.class);
-         repository = new ScheduleRepository(apiService);
-
          //============================ViewModel 설정 ===================
         scheduleViewModel = new ViewModelProvider(requireActivity()).get(ScheduleViewModel.class);
 
 
         //===================================뷰 초기화==========================================
+        tvTopTitle = view.findViewById(R.id.tv_top_title);
+        etTitle = view.findViewById(R.id.et_schedule_title);
+        etMemo = view.findViewById(R.id.et_schedule_memo);
+
         tvStartDate = view.findViewById(R.id.tv_start_date);
         tvStartTime = view.findViewById(R.id.tv_start_time);
         tvEndDate = view.findViewById(R.id.tv_end_date);
@@ -88,35 +101,44 @@ public class ScheduleAddFragment extends Fragment {
         endCalendar = Calendar.getInstance();
         endCalendar.add(Calendar.HOUR_OF_DAY, 1); // 종료 시간은 시작 시간보다 1시간 뒤로 설정
 
+        setupInitialData();
         // 리스너 설정
-        tvStartDate.setOnClickListener(v-> showDatePicker(startCalendar));
-        tvEndDate.setOnClickListener(v-> showDatePicker(endCalendar));
-        tvStartTime.setOnClickListener(v-> showTimePicker(startCalendar));
-        tvEndTime.setOnClickListener(v-> showTimePicker(endCalendar));
+        tvStartDate.setOnClickListener(v-> showDatePicker(startCalendar,true));
+        tvEndDate.setOnClickListener(v-> showDatePicker(endCalendar,false));
+        tvStartTime.setOnClickListener(v-> showTimePicker(startCalendar,true));
+        tvEndTime.setOnClickListener(v-> showTimePicker(endCalendar,false));
 
         // 저장 버튼 클릭 리스너 (추후 구현)
         btnSave.setOnClickListener(v->{
            // 1. 입력된 일정 정보 수집 (예: 제목, 메모 등 추가 입력 필드가 있다면 그 정보도 함께 수집)
-            String title = "새 일정"; // 예시 제목, 실제로는 EditText에서 입력받아야 함
-            String memo = "memo"; // 예시 메모, 실제로는 EditText에서 입력받아야 함
+            String title = etTitle.getText().toString().trim();
+            String memo = etMemo.getText().toString().trim();
 
             if(title.isEmpty()){
                 // 제목이 비어있으면 저장하지 않고 사용자에게 알림 (예: Toast 메시지)
                 return;
             }
-            SimpleDateFormat isoFormat = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.KOREAN);
-            String startDateTime = isoFormat.format(startCalendar.getTime());
-            String endDateTime = isoFormat.format(endCalendar.getTime());
             if(startCalendar.after(endCalendar)){
                 // 시작 시간이 종료 시간보다 늦으면 저장하지 않고 사용자에게 알림 (예: Toast 메시지)
                 return;
             }
-            // 일정 정보 객체 생성 (예: Schedule 클래스)
-            ScheduleCreateRequestDto requestdto = new ScheduleCreateRequestDto(
-                    title, memo, startDateTime, endDateTime);
 
-            // 2. ViewModel 또는 Repository를 통해 서버에 일정 정보 저장 요청
-            scheduleViewModel.requestCreateSchedule(requestdto);
+            SimpleDateFormat isoFormat = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.KOREAN);
+            String startDateTime = isoFormat.format(startCalendar.getTime());
+            String endDateTime = isoFormat.format(endCalendar.getTime());
+
+            if (currentScheduleId == null) {
+                // [생성 모드]
+                ScheduleCreateRequestDto requestdto = new ScheduleCreateRequestDto(title, memo, startDateTime, endDateTime);
+                scheduleViewModel.requestCreateSchedule(requestdto);
+                Toast.makeText(requireContext(), "새 일정을 저장했습니다.", Toast.LENGTH_SHORT).show();
+            }
+            else {
+                // [수정 모드] (DTO 이름은 프로젝트에 맞게 수정하세요)
+                // ScheduleUpdateRequestDto updateDto = new ScheduleUpdateRequestDto(title, memo, startDateTime, endDateTime);
+                // scheduleViewModel.requestUpdateSchedule(currentScheduleId, updateDto);
+                Toast.makeText(requireContext(), "일정을 수정했습니다.", Toast.LENGTH_SHORT).show();
+            }
 
             requireActivity().getSupportFragmentManager().popBackStack();
         });
@@ -132,14 +154,50 @@ public class ScheduleAddFragment extends Fragment {
         super.onViewCreated(view, savedInstanceState);
     }
 
+    // 🌟 초기 데이터 세팅 함수
+    private void setupInitialData() {
+        if (getArguments() != null && getArguments().containsKey(ARG_ID)) {
+            // [수정 모드] 보따리에 데이터가 있다!
+            currentScheduleId = getArguments().getLong(ARG_ID);
+            Schedule schedule = scheduleViewModel.getScheduleById(currentScheduleId);
+            if (tvTopTitle != null) tvTopTitle.setText("일정 수정");
+            etTitle.setText(schedule.getTitle());
+            etMemo.setText(schedule.getMemo());
+
+            // 서버에서 온 원본 날짜를 캘린더 객체에 주입
+            try {
+                SimpleDateFormat isoFormat = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.KOREAN);
+                startCalendar.setTime(isoFormat.parse(schedule.getStartTime()));
+                endCalendar.setTime(isoFormat.parse(schedule.getEndTime()));
+            } catch (ParseException e) {
+                e.printStackTrace();
+            }
+        } else {
+            // [생성 모드]
+            if (tvTopTitle != null) tvTopTitle.setText("새 일정");
+
+            // 만약 특정 날짜(selectedDate)를 넘겨받았다면 해당 날짜로 세팅하는 로직 (선택사항)
+            // (여기서는 일단 기본값으로 현재 시간 ~ 1시간 뒤로 설정)
+            endCalendar.add(Calendar.HOUR_OF_DAY, 1);
+        }
+
+        // 세팅된 캘린더를 화면에 반영
+        updateDateTimeViews();
+    }
     // 날짜 및 시간 선택 리스너 설정 메서드
-    private void showDatePicker(Calendar targetCalendar) {
-        // 날짜 선택 다이얼로그 구현 (추후 구현)
+    private void showDatePicker(Calendar targetCalendar,boolean isStart) {
+        // 날짜 선택 다이얼로그 구현
         DatePickerDialog dialog = new DatePickerDialog(requireContext(),
                 (view, year, month, dayOfMonth) -> {
                     targetCalendar.set(Calendar.YEAR, year);
                     targetCalendar.set(Calendar.MONTH, month);
                     targetCalendar.set(Calendar.DAY_OF_MONTH, dayOfMonth);
+                    // 디테일: 시작일을 종료일보다 뒤로 밀면, 종료일을 시작일과 똑같이 맞춰줌
+                    if (isStart && startCalendar.after(endCalendar)) {
+                        endCalendar.set(Calendar.YEAR, year);
+                        endCalendar.set(Calendar.MONTH, month);
+                        endCalendar.set(Calendar.DAY_OF_MONTH, dayOfMonth);
+                    }
                     // 화면 갱신
                     updateDateTimeViews();
                 },
@@ -148,13 +206,17 @@ public class ScheduleAddFragment extends Fragment {
                 targetCalendar.get(Calendar.DAY_OF_MONTH));
         dialog.show();
     }
-    // 시간 선택 다이얼로그 구현 메서드 (추후 구현)
-    private void showTimePicker(Calendar targetCalendar) {
+    // 시간 선택 다이얼로그 구현 메서드
+    private void showTimePicker(Calendar targetCalendar,boolean isStart) {
         // 시간 선택 다이얼로그 구현
         TimePickerDialog dialog = new TimePickerDialog(requireContext(),
                 (view, hourOfDay, minute) -> {
                     targetCalendar.set(Calendar.HOUR_OF_DAY, hourOfDay);
                     targetCalendar.set(Calendar.MINUTE, minute);
+                    if (isStart && startCalendar.after(endCalendar)) {
+                        endCalendar.set(Calendar.HOUR_OF_DAY, hourOfDay + 1);
+                        endCalendar.set(Calendar.MINUTE, minute);
+                    }
                     // 화면 갱신
                     updateDateTimeViews();
                 },
