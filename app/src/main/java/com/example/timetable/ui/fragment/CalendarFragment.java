@@ -134,15 +134,23 @@ public class CalendarFragment extends Fragment {
         List<Schedule> allSchedules = currentSchedules;
         List<Schedule> dailySchedules = new ArrayList<>();
 
+        // 비교를 위해 날짜를 "YYYY-MM-DD" 형태로 포맷팅 (예: 2026-03-05)
+        String targetDate = String.format("%04d-%02d-%02d", year, month, day);
+
         if (allSchedules != null) {
-            // 비교를 위해 날짜를 "YYYY-MM-DD" 형태로 포맷팅 (예: 2026-03-05)
-            String targetDate = String.format("%04d-%02d-%02d", year, month, day);
-
             for (Schedule schedule : allSchedules) {
-                if (schedule.getStartTime() != null && schedule.getStartTime().startsWith(targetDate)
-                || schedule.getEndTime() != null && schedule.getEndTime().startsWith(targetDate)) {
-
-                    dailySchedules.add(schedule); // 터치한 날짜와 같으면 장바구니에 담기!
+                try {
+                    String startDate = schedule.getStartDate();
+                    String endDate = schedule.getEndDate();
+                    if (startDate != null && endDate != null) {
+                        // 🌟 3. 아키텍트의 범위(Range) 수학 필터링!
+                        // 문자열 비교(compareTo)를 통해 타겟 날짜가 시작일과 종료일 사이에 있는지 완벽하게 검사합니다.
+                        if (targetDate.compareTo(startDate) >= 0 && targetDate.compareTo(endDate) <= 0) {
+                            dailySchedules.add(schedule); // 조건에 맞으면 장바구니에 쏙!
+                        }
+                    }
+                } catch (Exception e) {
+                    // 데이터 파싱 에러 발생 시 앱 튕김 방지
                 }
             }
         }
@@ -151,10 +159,8 @@ public class CalendarFragment extends Fragment {
         RecyclerView rvSchedules = bottomSheetView.findViewById(R.id.rv_bottom_sheet_schedules);
         rvSchedules.setLayoutManager(new LinearLayoutManager(requireContext()));
 
-
-
         // 🌟 수석님께서 원래 사용하시던 리사이클러뷰 어댑터를 여기에 연결하시면 됩니다!
-         ScheduleAdapter adapter = new ScheduleAdapter(dailySchedules, schedule ->{
+         ScheduleAdapter adapter = new ScheduleAdapter(dailySchedules, targetDate, schedule ->{
              // 일정 클릭 시 로직(추후 구현)
          });
          rvSchedules.setAdapter(adapter);

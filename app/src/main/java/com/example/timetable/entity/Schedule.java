@@ -13,6 +13,7 @@ public class Schedule {
         this.endTime = endTime;
     }
 
+
     public String getTitle() {
         return title;
     }
@@ -27,5 +28,45 @@ public class Schedule {
 
     public String getEndTime() {
         return endTime;
+    }
+
+    public String getStartDate() {
+        return startTime.substring(0, 10);
+    }
+
+    public String getEndDate() {
+        return endTime.substring(0, 10);
+    }
+
+    public int getStartYear() {
+        return Integer.parseInt(startTime.substring(0, 4));
+    }
+
+    public int getStartMonth() {
+        return Integer.parseInt(startTime.substring(5, 7));
+    }
+
+    public int getStartDay() {
+        return Integer.parseInt(startTime.substring(8, 10));
+    }
+
+    public int getEndYear() {
+        return Integer.parseInt(endTime.substring(0, 4));
+    }
+
+    public int getEndMonth() {
+        return Integer.parseInt(endTime.substring(5, 7));
+    }
+
+    public int getEndDay() {
+        return Integer.parseInt(endTime.substring(8, 10));
+    }
+
+    public String getDisplayStartTime() {
+        return startTime.substring(11, 16);
+    }
+
+    public String getDisplayEndTime() {
+        return endTime.substring(11, 16);
     }
 }
