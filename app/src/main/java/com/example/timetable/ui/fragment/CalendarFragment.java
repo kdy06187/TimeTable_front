@@ -94,7 +94,7 @@ public class CalendarFragment extends Fragment {
         //======================================================================================
         FloatingActionButton fabAddSchedule = view.findViewById(R.id.fab_add_schedule);
         fabAddSchedule.setOnClickListener(v -> {
-            showScheduleEditer();
+            showScheduleEditer("");
         });
         return view;
     }
@@ -105,9 +105,9 @@ public class CalendarFragment extends Fragment {
 
     }
     // 일정 추가/수정 (추후 수정)
-    public void showScheduleEditer(){
+    public void showScheduleEditer(String str){
         // 일정 추가 다이얼로그 열기
-        ScheduleAddFragment addFragment = ScheduleAddFragment.newInstanceForCreate("");
+        ScheduleAddFragment addFragment = ScheduleAddFragment.newInstanceForCreate(str);
         requireActivity().getSupportFragmentManager().beginTransaction()
                 .replace(R.id.full_screen_container, addFragment)
                 .addToBackStack(null)
@@ -118,6 +118,13 @@ public class CalendarFragment extends Fragment {
         BottomSheetDialog bottomSheetDialog = new BottomSheetDialog(requireContext());
         View bottomSheetView = getLayoutInflater().inflate(R.layout.dialog_bottom_schedule, null);
         bottomSheetDialog.setContentView(bottomSheetView);
+
+        ImageButton btnAdd = bottomSheetView.findViewById(R.id.btn_add_schedule);
+        btnAdd.setOnClickListener(v -> {
+            bottomSheetDialog.dismiss();
+            showScheduleEditer(String.format("%04d-%02d-%02d", year, month, day));
+        });
+
 
         // 2. 제목 날짜 세팅
         TextView tvDate = bottomSheetView.findViewById(R.id.tv_bottom_sheet_date);

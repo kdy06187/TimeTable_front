@@ -79,9 +79,9 @@ public class ScheduleAddFragment extends Fragment {
                              Bundle savedInstanceState) {
          View view = inflater.inflate(R.layout.fragment_schedule_add, container, false);
 
+
          //============================ViewModel 설정 ===================
         scheduleViewModel = new ViewModelProvider(requireActivity()).get(ScheduleViewModel.class);
-
 
         //===================================뷰 초기화==========================================
         tvTopTitle = view.findViewById(R.id.tv_top_title);
@@ -175,8 +175,17 @@ public class ScheduleAddFragment extends Fragment {
         } else {
             // [생성 모드]
             if (tvTopTitle != null) tvTopTitle.setText("새 일정");
-
+            String selectedDate = getArguments().getString(ARG_SELECTED_DATE);
             // 만약 특정 날짜(selectedDate)를 넘겨받았다면 해당 날짜로 세팅하는 로직 (선택사항)
+            if (selectedDate != null) {
+                try {
+                    SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd", Locale.KOREAN);
+                    startCalendar.setTime(dateFormat.parse(selectedDate));
+                    endCalendar.setTime(dateFormat.parse(selectedDate));
+                } catch (ParseException e) {
+                    e.printStackTrace();
+                }
+            }
             // (여기서는 일단 기본값으로 현재 시간 ~ 1시간 뒤로 설정)
             endCalendar.add(Calendar.HOUR_OF_DAY, 1);
         }
