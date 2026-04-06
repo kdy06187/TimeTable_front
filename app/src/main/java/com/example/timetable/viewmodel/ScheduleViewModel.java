@@ -74,6 +74,32 @@ public class ScheduleViewModel extends ViewModel {
             }
         });
     }
+
+    // 과목 수정 PATCH
+    public void requestUpdateSchedule(Long id,ScheduleCreateRequestDto dto){
+        repository.updateSchedule(id,dto,new ScheduleRepository.ActionCallback(){
+            Schedule schedule = mapper.toEntity(id,dto);
+            @Override
+            public void onSuccess(){
+                // 서버에서 수정 성공 시 뷰 모델의 리스트 업데이트
+                List<Schedule> currentList = allSchedules.getValue();
+                if(currentList != null){
+                    for(int i = 0; i < currentList.size(); i++){
+                        if(currentList.get(i).getId().equals(id)){
+                            currentList.set(i, schedule); // 수정된 과목으로 교체
+                            allSchedules.setValue(currentList); // LiveData 업데이트
+                            break;
+                        }
+                    }
+                }
+            }
+            @Override
+            public void onFailure(String message){
+
+            }
+        });
+    }
+
     // 과목 검색
     public Schedule getScheduleById(Long id){
         List<Schedule> list = allSchedules.getValue();

@@ -20,6 +20,16 @@ public class ScheduleMapper {
         );
         return schedule;
     }
+    public static Schedule toEntity(Long id, ScheduleCreateRequestDto dto){
+        Schedule schedule = new Schedule(
+                id,
+                dto.getTitle(),
+                dto.getMemo(),
+                dto.getStartTime(),
+                dto.getEndTime()
+        );
+        return schedule;
+    }
 
     public static ScheduleResponseDto toResponseDto(Schedule schedule){
         ScheduleResponseDto dto = new ScheduleResponseDto(

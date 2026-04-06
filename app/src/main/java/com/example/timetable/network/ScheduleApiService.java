@@ -10,7 +10,9 @@ import java.util.List;
 import retrofit2.Call;
 import retrofit2.http.Body;
 import retrofit2.http.GET;
+import retrofit2.http.PATCH;
 import retrofit2.http.POST;
+import retrofit2.http.Path;
 
 public interface ScheduleApiService {
     @POST("/api/schedules")
@@ -18,5 +20,8 @@ public interface ScheduleApiService {
 
     @GET("/api/schedules")
     Call<List<ScheduleResponseDto>> getSchedules();
+
+    @PATCH("/api/schedules/{id}")
+    Call<Void> updateSchedule(@Path("id") Long id, @Body ScheduleCreateRequestDto request);
 
 }

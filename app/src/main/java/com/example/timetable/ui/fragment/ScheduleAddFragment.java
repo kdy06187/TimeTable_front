@@ -135,8 +135,8 @@ public class ScheduleAddFragment extends Fragment {
             }
             else {
                 // [수정 모드] (DTO 이름은 프로젝트에 맞게 수정하세요)
-                // ScheduleUpdateRequestDto updateDto = new ScheduleUpdateRequestDto(title, memo, startDateTime, endDateTime);
-                // scheduleViewModel.requestUpdateSchedule(currentScheduleId, updateDto);
+                ScheduleCreateRequestDto requestdto = new ScheduleCreateRequestDto(title, memo, startDateTime, endDateTime);
+                scheduleViewModel.requestUpdateSchedule(currentScheduleId, requestdto);
                 Toast.makeText(requireContext(), "일정을 수정했습니다.", Toast.LENGTH_SHORT).show();
             }
 
