@@ -6,15 +6,22 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.util.AttributeSet;
+import android.util.Log;
 import android.view.MotionEvent;
 import android.view.View;
 
 import com.example.timetable.dto.ScheduleResponseDto;
 import com.example.timetable.entity.Schedule;
 
+import java.text.ParseException;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 public class CustomCalendarView extends View {
     private Paint linePaint; // 격자 선
@@ -195,6 +202,14 @@ public class CustomCalendarView extends View {
     private void drawSchedules(Canvas canvas){
         if (scheduleList == null || scheduleList.isEmpty()) return;
 
+        // 🌟 핵심 개조: 복잡한 Map이나 String 파싱 대신, 1일~31일의 층수를 기억할 '정수 배열' 사용!
+        int[] dailyLevels = new int[32];
+
+        // 달력의 기본 세팅값 (수석님의 캘린더에 맞게 조정하세요)
+        float barHeight = 40f; // 일정 바 하나의 높이
+        float barSpacing = 8f; // 일정 바 사이의 간격 (여백)
+        float baseTopOffset = 80f; // 날짜 글씨가 차지하는 상단 여백
+
         calendar.set(Calendar.DAY_OF_MONTH, 1);
         int offset = calendar.get(Calendar.DAY_OF_WEEK) - 1;
 
@@ -205,25 +220,47 @@ public class CustomCalendarView extends View {
         for (Schedule schedule : scheduleList) {
             try {
                 // "2026-03-25T09:00:00"에서 날짜 '25'만 파싱
-                if (schedule.getStartTime() == null || schedule.getEndTime() == null) continue;
+                if (schedule.getStartTime() == null || schedule.getEndTime() == null) {
+                    Log.e("CalendarDraw", "❌ 에러: 시작/종료 시간이 null입니다.");
+                    continue;
+                }
+
 
                 int sYear = Integer.parseInt(schedule.getStartTime().substring(0, 4));
                 int sMonth = Integer.parseInt(schedule.getStartTime().substring(5, 7));
                 int startDay = Integer.parseInt(schedule.getStartTime().substring(8, 10));
+
                 int endDay = Integer.parseInt(schedule.getEndTime().substring(8, 10));
+                int eMonth = Integer.parseInt(schedule.getEndTime().substring(5, 7));
 
                 if (sYear != currentDrawYear || sMonth != currentDrawMonth) {
                     continue;
                 }
+
+                // 🌟 1. 이번 달을 넘어가는 일정 방어 (예: 3월 29일 ~ 4월 2일)
+                // 종료일이 다음 달이면, 이번 달 달력에서는 말일(31일)까지만 층수를 계산합니다.
+                int drawEndDay = endDay;
+                if (eMonth > sMonth || Integer.parseInt(schedule.getEndTime().substring(0, 4)) > sYear) {
+                    drawEndDay = 31;
+                }
+                // 🌟 2. 배열을 돌면서 가장 높은 층수 찾기 (O(N) 정수 탐색이라 엄청나게 빠릅니다)
+                int currentLevel = 0;
+                for (int d = startDay; d <= drawEndDay; d++) {
+                    if (dailyLevels[d] > currentLevel) {
+                        currentLevel = dailyLevels[d];
+                    }
+                }
+                // 🌟 2. 층수를 반영하여 Y좌표(Top) 오프셋을 동적으로 계산!
+                // 0층이면 80f, 1층이면 80f + 48f, 2층이면 80f + 96f... 밑으로 내려갑니다.
+                float dynamicTopOffset = baseTopOffset + (currentLevel * (barHeight + barSpacing));
 
                 int startRow = (startDay + offset - 1) / 7 + 1;
                 int startCol = (startDay + offset - 1) % 7;
                 int endRow = (endDay + offset - 1) / 7 + 1;
                 int endCol = (endDay + offset - 1) % 7;
 
-                float topOffset = 80f; // 숫자 밑에 바를 그리기 위해 아래로 80px 내림
-                float barHeight = 40f;
-                float top = (startRow * cellHeight) + topOffset;
+                // 🌟 동적 오프셋 적용!
+                float top = (startRow * cellHeight) + dynamicTopOffset;
                 float bottom = top + barHeight;
 
                 // [분기점] 일정이 같은 주에 끝나는가? 아니면 다음 주로 넘어가는가?
@@ -245,16 +282,23 @@ public class CustomCalendarView extends View {
                     canvas.drawText(schedule.getTitle(), left1 + 10f, bottom - 10f, barTextPaint);
 
                     // 2. 다음 주 일요일부터 마저 그리기
-                    float top2 = (endRow * cellHeight) + topOffset;
+                    float top2 = (endRow * cellHeight) + dynamicTopOffset;
                     float bottom2 = top2 + barHeight;
                     float left2 = (0 * cellWidth) + 10f;
                     float right2 = ((endCol + 1) * cellWidth) - 10f;
                     RectF rect2 = new RectF(left2, top2, right2, bottom2);
                     canvas.drawRoundRect(rect2, 8f, 8f, barPaint);
                     canvas.drawText(schedule.getTitle() + " (계속)", left2 + 10f, bottom2 - 10f, barTextPaint);
+
                 }
-            } catch (Exception e) {
+                // 🌟 4. 그림을 다 그렸으면 장부(배열) 층수 + 1 업데이트!
+                for (int d = startDay; d <= drawEndDay; d++) {
+                    dailyLevels[d] = currentLevel + 1;
+                }
+            }
+            catch (Exception e) {
                 // 파싱 에러나면 무시 (앱 튕김 방지)
+                Log.e("CalendarDraw", "❌ 파싱 에러 발생: [" + schedule.getTitle() + "] " + e.getMessage());
             }
         }
     }
