@@ -33,6 +33,22 @@
             android:textColor="#333333" />
 
         <TextView
+            android:id="@+id/btn_delete_schedule"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_alignParentTop="true"
+            android:layout_alignParentBottom="true"
+            android:layout_marginTop="10dp"
+            android:layout_marginEnd="14dp"
+            android:layout_marginBottom="10dp"
+            android:layout_toStartOf="@+id/btn_save_schedule"
+            android:padding="8dp"
+            android:text="삭제"
+            android:textColor="#FF5252"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <TextView
             android:id="@+id/btn_save_schedule"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

@@ -77,6 +77,24 @@ public class ScheduleRepository {
             }
         });
     }
+
+    public void deleteSchedule(Long id, final ActionCallback callback){
+        apiService.deleteSchedule(id).enqueue(new Callback<Void>(){
+            @Override
+            public void onResponse(Call<Void> call, Response<Void> response){
+                if(response.isSuccessful()){
+                    callback.onSuccess();
+                }
+                else{
+                    callback.onFailure("Failed to delete schedule: " + response.code());
+                }
+            }
+            @Override
+            public void onFailure(Call<Void> call, Throwable t){
+                callback.onFailure("Network error: " + t.getMessage());
+            }
+        });
+    }
     public interface DataCallback<T> {
         void onSuccess(T data);
         void onFailure(String message);

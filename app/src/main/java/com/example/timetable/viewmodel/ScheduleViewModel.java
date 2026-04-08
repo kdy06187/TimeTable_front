@@ -100,6 +100,30 @@ public class ScheduleViewModel extends ViewModel {
         });
     }
 
+    // 과목 삭제 DELETE
+    public void requestDeleteSchedule(Long id){
+        repository.deleteSchedule(id, new ScheduleRepository.ActionCallback(){
+            @Override
+            public void onSuccess(){
+                // 서버에서 삭제 성공 시 뷰 모델의 리스트 업데이트
+                List<Schedule> currentList = allSchedules.getValue();
+                if(currentList != null){
+                    for(int i = 0; i < currentList.size(); i++){
+                        if(currentList.get(i).getId().equals(id)){
+                            currentList.remove(i); // 해당 과목 제거
+                            allSchedules.setValue(currentList); // LiveData 업데이트
+                            break;
+                        }
+                    }
+                }
+            }
+            @Override
+            public void onFailure(String message){
+
+            }
+        });
+    }
+
     // 과목 검색
     public Schedule getScheduleById(Long id){
         List<Schedule> list = allSchedules.getValue();

@@ -9,6 +9,7 @@ import java.util.List;
 
 import retrofit2.Call;
 import retrofit2.http.Body;
+import retrofit2.http.DELETE;
 import retrofit2.http.GET;
 import retrofit2.http.PATCH;
 import retrofit2.http.POST;
@@ -24,4 +25,6 @@ public interface ScheduleApiService {
     @PATCH("/api/schedules/{id}")
     Call<Void> updateSchedule(@Path("id") Long id, @Body ScheduleCreateRequestDto request);
 
+    @DELETE("/api/schedules/{id}")
+    Call<Void> deleteSchedule(@Path("id") Long id);
 }

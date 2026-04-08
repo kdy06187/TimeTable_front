@@ -94,7 +94,9 @@ public class ScheduleAddFragment extends Fragment {
         tvEndTime = view.findViewById(R.id.tv_end_time);
 
         TextView btnSave = view.findViewById(R.id.btn_save_schedule);
+        TextView btnDelete = view.findViewById(R.id.btn_delete_schedule);
         ImageButton btnBack = view.findViewById(R.id.btn_back_calendar);
+
 
         //기본 시간 세팅 - 시작 시간은 선택된 날짜의 9시, 종료 시간은 10시로 설정
         startCalendar = Calendar.getInstance();
@@ -141,6 +143,13 @@ public class ScheduleAddFragment extends Fragment {
             }
 
             requireActivity().getSupportFragmentManager().popBackStack();
+        });
+
+        btnDelete.setOnClickListener(v -> {
+            if(currentScheduleId != null){
+                scheduleViewModel.requestDeleteSchedule(currentScheduleId);
+                requireActivity().getSupportFragmentManager().popBackStack();
+            }
         });
 
         // 뒤로가기 버튼 클릭 리스너
