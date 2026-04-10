@@ -18,7 +18,7 @@ public class RetrofitClient {
                     .addInterceptor(logging)
                     .build();
             retrofit = new Retrofit.Builder()
-                    .baseUrl("http://192.168.219.101:8080/") // 서버 주소로 변경
+                    .baseUrl("http://10.0.2.2:8080/") // 서버 주소로 변경
                     .addConverterFactory(GsonConverterFactory.create())
                     .client(client)
                     .build();

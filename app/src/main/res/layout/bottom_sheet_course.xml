@@ -40,16 +40,6 @@
         android:background="?attr/selectableItemBackground"/>
 
     <TextView
-        android:id="@+id/btn_bs_grade"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:paddingVertical="16dp"
-        android:text="A+ 성적 입력하기"
-        android:textSize="16sp"
-        android:textColor="#333333"
-        android:background="?attr/selectableItemBackground"/>
-
-    <TextView
         android:id="@+id/btn_bs_delete"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
