@@ -1,16 +1,16 @@
 # TimeTable & Calendar
 
 ##  프로젝트 소개
-- 대학교 시간표와 일정을 관리하는 안드로이드 애플리케이션. 
-- 안드로이드 기본 달력 위젯 대신 Canvas API를 활용해 캘린더 화면을 직접 구현. 
-- MVVM 아키텍처를 기반으로 설계하여 서버 연동과 다중 일정 표시 기능을 안정적으로 구현
+- 안드로이드 권장 아키텍처인 **MVVM 패턴**을 기반으로 설계, Canvas API를 활용한 자체 렌더링 엔진 구축과 비동기 데이터 흐름 최적화에 집중한 시간표 및 일정 관리 애플리케이션
 
 ## Tech Stack
-* **Language :** Java 
-* **IDE :** Android Studio
-* **Architecture :** MVVM (Model-View-ViewModel), SSOT(Single Source of Truth)
-* **Network & DB :** Retrofit2
-* **UI/UX :** Canvas API, BottomSheetDialog, Custom View, Recycler View, Relative Layout, Tab Layout
+| 분류 | 기술 스택 | 비고 |
+| :--- | :--- | :--- |
+| **Language** | Java | 프로젝트 전반의 주요 언어 |
+| **Architecture** | MVVM | UI(Fragment) - ViewModel - Repository 계층 분리 |
+| **Network** | Retrofit2, OkHttp | REST API 통신 및 Logging Interceptor 활용 |
+| **UI Components** | Canvas API, BottomSheetDialog, Custom View, Recycler View, Relative Layout, Tab Layout|
+| **Data Binding** | LiveData | 데이터 변경에 따른 UI 자동 갱신 (Observer 패턴) |
 
 ---
 
@@ -24,18 +24,27 @@
 
 ### 2. 지능형 일정 필터링 및 UX 최적화
 다중 날짜 범위(Range)에 걸친 일정을 완벽하게 처리하기 위한 알고리즘과 UX
-* **Range 수학 필터링:** 단순히 시작일을 비교하는 것을 넘어, `compareTo` 문자열 비교 연산을 활용해 터치한 날짜가 일정의 시작일과 종료일 사이에 존재하는지 판별하는 O(N) 필터링 로직을 구현했습니다.
-* **상황별 시간 표기법 (Smart Time Display):** 며칠에 걸친 일정을 조회할 때, 유저가 터치한 날짜가 시작일인지, 중간일인지, 종료일인지 계산하여 `"09:00 ~"`, `"종일"`, `"~ 18:00"` 등으로 다르게 표기하는 디테일한 UX를 구현했습니다.
+* **Range 수학 필터링:** 단순히 시작일을 비교하는 것을 넘어, `compareTo` 문자열 비교 연산을 활용해 터치한 날짜가 일정의 시작일과 종료일 사이에 존재하는지 판별하는 O(N) 필터링 로직을 구현
+* **상황별 시간 표기법 (Smart Time Display):** 며칠에 걸친 일정을 조회할 때, 유저가 터치한 날짜가 시작일인지, 중간일인지, 종료일인지 계산하여 `"09:00 ~"`, `"종일"`, `"~ 18:00"` 등으로 다르게 표기하는 디테일한 UX를 구현
 
 ### 3.  효율적인 화면 전환 및 상태 관리 (SSOT 패턴)
-보일러플레이트 코드와 메모리 낭비를 줄이는 현대적인 안드로이드 상태 관리 아키텍처를 도입했습니다.
-* **One UI, Two Modes:** `ScheduleAddFragment` 하나로 **[새 일정 생성]**과 **[기존 일정 수정]**을 모두 처리하는 팩토리 메서드(`newInstance`) 패턴을 적용하여, UI 코드 중복을 100% 제거했습니다.
-* **SSOT (Single Source of Truth) 지향:** 프래그먼트 간 이동 시 무거운 객체 직렬화(Serializable/Parcelable)를 피하기 위해 보따리(Bundle)에는 가벼운 `ID`만 넘기고, 새 화면이 뷰모델(ViewModel)에서 직접 원본 객체를 조회하도록 설계했습니다.
+보일러플레이트 코드와 메모리 낭비를 줄이는 현대적인 안드로이드 상태 관리 아키텍처를 도입
+* **One UI, Two Modes:** `ScheduleAddFragment` 하나로 **[새 일정 생성]**과 **[기존 일정 수정]**을 모두 처리하는 팩토리 메서드(`newInstance`) 패턴을 적용하여, UI 코드 중복을 100% 제거
+* **SSOT (Single Source of Truth) 지향:** 프래그먼트 간 이동 시 무거운 객체 직렬화(Serializable/Parcelable)를 피하기 위해 보따리(Bundle)에는 가벼운 `ID`만 넘기고, 새 화면이 뷰모델(ViewModel)에서 직접 원본 객체를 조회하도록 설계
 
 ### 4.  MVVM 패턴 및 DTO/Domain Model 완벽 분리
-화면 렌더링 성능을 저하시키는 데이터 파싱(Parsing) 병목을 해결하기 위해 클린 아키텍처 원칙을 적용했습니다.
-* **역할 분리:** 서버 통신을 위한 택배 상자(`ScheduleResponseDto`, `ScheduleCreateRequestDto`)와 안드로이드 UI가 그리기 편한 순수 모델(`Schedule`)을  분리했습니다.
-* **성능 최적화:** `onDraw`가 초당 60번씩 호출될 때마다 문자열을 자르는 연산을 방지하기 위해, ViewModel 레이어에서 서버 응답을 받을 때 단 1회만 파싱(연, 월, 일 정수 추출)을 수행하도록 파이프라인을 구축했습니다.
+화면 렌더링 성능을 저하시키는 데이터 파싱(Parsing) 병목을 해결하기 위해 클린 아키텍처 원칙을 적용
+* **역할 분리:** 서버 통신을 위한 택배 상자(`ScheduleResponseDto`, `ScheduleCreateRequestDto`)와 안드로이드 UI가 그리기 편한 순수 모델(`Schedule`)을  분리
+* **성능 최적화:** `onDraw`가 초당 60번씩 호출될 때마다 문자열을 자르는 연산을 방지하기 위해, ViewModel 레이어에서 서버 응답을 받을 때 단 1회만 파싱(연, 월, 일 정수 추출)을 수행하도록 파이프라인을 구축
+
+### 4. 주요 모듈 상세 (Module Details)
+
+| 모듈명 | 구현 상세 | 주요 소스 |
+| :--- | :--- | :--- |
+| **TimetableFragment** | `RelativeLayout` 내 동적 뷰 생성을 통한 시간표 그리드 배치. 이러닝 과목은 별도 리스트로 분류하여 렌더링. | `TimetableFragment.java` |
+| **CalendarFragment** | 커스텀 캘린더 엔진 연동 및 `BottomSheetDialog`를 통한 일자별 상세 일정 조회 기능 제공. | `CalendarFragment.java` |
+| **GpaFragment** | `Grade` Enum의 평점 데이터를 활용하여 실시간 GPA 및 취득 학점 자동 계산 엔진 구현. | `GpaFragment.java` |
+| **ScheduleAddFragment** | `newInstance` 팩토리 메서드를 통해 생성 모드와 수정 모드를 단일 프래그먼트에서 처리하여 코드 중복 제거. | `ScheduleAddFragment.java` |
 
 
 ---
@@ -98,3 +107,6 @@
 * **상황:** 특정 날짜를 터치했을 때 바텀 시트에 그날의 일정을 보여줘야 하지만 초기에는 단순히 `터치한 날짜 == 일정 시작일` 조건으로 필터링
 * **해결:** 복잡한 `Date` 객체 변환 대신, ISO 8601 포맷("YYYY-MM-DD")의 특성을 살려 **`compareTo`를 활용한 문자열 대소 비교**를 통해`(터치 날짜 >= 시작일) && (터치 날짜 <= 종료일)`이라는 수학적 범위를 조건으로 설정
 * **결과:** 연산 비용이 가장 적은 문자열 비교만으로 다중 날짜에 걸친 연속 일정을 필터링 
+
+
+
