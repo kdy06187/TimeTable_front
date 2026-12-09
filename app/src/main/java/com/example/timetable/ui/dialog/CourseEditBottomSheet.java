@@ -23,15 +23,18 @@ import com.example.timetable.dto.CourseTimeDto;
 import com.example.timetable.entity.Course;
 import com.example.timetable.entity.CourseTime;
 import com.example.timetable.mapper.CourseMapper;
+import com.example.timetable.ui.ErrorMessageHost;
+import com.example.timetable.ui.ErrorSnackbar;
 import com.example.timetable.ui.widget.ColorPickerView;
 import com.example.timetable.utils.ColorPalette;
 import com.example.timetable.utils.CreditChoice;
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
+import com.google.android.material.textfield.TextInputLayout;
 
 import java.util.ArrayList;
 import java.util.List;
 
-public class CourseEditBottomSheet extends BottomSheetDialogFragment {
+public class CourseEditBottomSheet extends BottomSheetDialogFragment implements ErrorMessageHost {
     private CourseMapper mapper = new CourseMapper();
     private String CURRENT_SEMESTER = "1학년 1학기"; // 현재 학기 고정
     private Course course;
@@ -41,6 +44,8 @@ public class CourseEditBottomSheet extends BottomSheetDialogFragment {
     private Spinner spCredit;
     private TextView tvCreditError;
     private int currentColor = ColorPalette.NONE;
+    private Button btnSave;
+    private CharSequence saveButtonLabel;
 
     public static CourseEditBottomSheet newInstance(String semester) {
         CourseEditBottomSheet bottomSheet = new CourseEditBottomSheet();
@@ -56,7 +61,9 @@ public class CourseEditBottomSheet extends BottomSheetDialogFragment {
     }
     public interface OnSaveListener {
         // colorNumber: 수정 모드에서 고른 색(1~8). 새 과목이면 0.
-        void onSave(CourseCreateRequestDto request, Long courseId, int colorNumber);
+        // 서버 응답 뒤 성공이면 onSaved, 실패면 onFailed 중 하나를 꼭 불러야 시트가 닫히거나 버튼이 다시 켜진다.
+        void onSave(CourseCreateRequestDto request, Long courseId, int colorNumber,
+                    Runnable onSaved, Runnable onFailed);
     }
     public void setSetupData(Course course, OnSaveListener saveListener) {
         this.course = course;
@@ -94,7 +101,8 @@ public class CourseEditBottomSheet extends BottomSheetDialogFragment {
         spCredit = view.findViewById(R.id.spinner_credit);
         tvCreditError = view.findViewById(R.id.tv_credit_error);
         Button btnAddTime = view.findViewById(R.id.btn_add_time);
-        Button btnSave = view.findViewById(R.id.btn_save_course);
+        btnSave = view.findViewById(R.id.btn_save_course);
+        TextInputLayout tilTitle = view.findViewById(R.id.til_course_title);
         CheckBox cbIsOnline = view.findViewById(R.id.cb_isOnline);
         View colorSection = view.findViewById(R.id.layout_color_section);
         ColorPickerView colorPicker = view.findViewById(R.id.color_picker_course);
@@ -122,6 +130,7 @@ public class CourseEditBottomSheet extends BottomSheetDialogFragment {
             if(tvHeader != null) tvHeader.setText("새 수업 추가");
             addScheduleInputRow(null);
         }
+        saveButtonLabel = btnSave.getText();
         timeSection.setVisibility(cbIsOnline.isChecked() ? View.GONE : View.VISIBLE);
         cbIsOnline.setOnCheckedChangeListener((button, checked) -> showTimeSection(!checked));
         //==================================각 버튼 리스너 설정=========================================
@@ -135,9 +144,11 @@ public class CourseEditBottomSheet extends BottomSheetDialogFragment {
             Integer credit = CreditChoice.creditAt(spCredit.getSelectedItemPosition());
 
             if (title.isEmpty()) {
-                Toast.makeText(getActivity(), "과목명은 필수입니다.", Toast.LENGTH_SHORT).show();
+                tilTitle.setError("과목명을 입력해 주세요.");
+                etTitle.requestFocus();
                 return;
             }
+            tilTitle.setError(null);
             // 수정 모드에서 학점이 비어 있으면 null로 보내 서버 값을 그대로 둔다.
             if (course == null && credit == null) {
                 showCreditError("학점을 선택해 주세요.");
@@ -158,10 +169,38 @@ public class CourseEditBottomSheet extends BottomSheetDialogFragment {
 
             Long updateId = course != null ? course.getId() : null;
             int colorNumber = course != null ? colorPicker.getSelectedNumber() : ColorPalette.NONE;
-            if (saveListener != null) saveListener.onSave(request, updateId, colorNumber);
-            dismiss();
+            // 화면 회전 뒤 다시 만들어진 시트는 저장 리스너가 없어 보낼 곳이 없으므로 닫기만 한다.
+            if (saveListener == null) {
+                dismiss();
+                return;
+            }
+            showSaving(true);
+            saveListener.onSave(request, updateId, colorNumber, this::closeAfterSave, this::onSaveFailed);
         });
 
+    }
+
+    @Override
+    public void showErrorMessage(String message) {
+        View view = getView();
+        if (view == null) return;
+        ErrorSnackbar.show(view, message, btnSave);
+    }
+
+    // 완료를 다시 누를 수 없게 잠가 같은 요청이 두 번 가지 않게 한다.
+    private void showSaving(boolean saving) {
+        btnSave.setEnabled(!saving);
+        btnSave.setText(saving ? "저장 중…" : saveButtonLabel);
+    }
+
+    // 응답이 왔을 때 앱이 백그라운드일 수 있어 상태 저장 뒤에도 닫히는 방법을 쓴다.
+    private void closeAfterSave() {
+        if (isAdded()) dismissAllowingStateLoss();
+    }
+
+    // 입력값은 그대로 두고 버튼만 다시 켠다. 알림은 오류 이벤트로 따로 뜬다.
+    private void onSaveFailed() {
+        if (getView() != null) showSaving(false);
     }
 
     private void setupCreditSpinner() {

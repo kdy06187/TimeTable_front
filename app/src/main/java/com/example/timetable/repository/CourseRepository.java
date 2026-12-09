@@ -27,11 +27,7 @@ public class CourseRepository {
         apiService.createCourse(request).enqueue(new Callback<CourseResponseDto>() {
             @Override
             public void onResponse(Call<CourseResponseDto> call, Response<CourseResponseDto> response) {
-                if (response.isSuccessful()) {
-                    callback.onSuccess(response.body());
-                } else {
-                    callback.onFailure(ApiErrorParser.fromResponse(response));
-                }
+                deliverBody(response, callback);
             }
 
             @Override
@@ -45,11 +41,7 @@ public class CourseRepository {
         apiService.updateCourse(courseId, request).enqueue(new Callback<CourseResponseDto>() {
             @Override
             public void onResponse(Call<CourseResponseDto> call, Response<CourseResponseDto> response) {
-                if (response.isSuccessful()) {
-                    callback.onSuccess(response.body());
-                } else {
-                    callback.onFailure(ApiErrorParser.fromResponse(response));
-                }
+                deliverBody(response, callback);
             }
 
             @Override
@@ -82,11 +74,7 @@ public class CourseRepository {
         apiService.updateCourseGrade(courseId, dto).enqueue(new Callback<CourseResponseDto>() {
             @Override
             public void onResponse(Call<CourseResponseDto> call, Response<CourseResponseDto> response) {
-                if (response.isSuccessful()) {
-                    callback.onSuccess(response.body());
-                } else {
-                    callback.onFailure(ApiErrorParser.fromResponse(response));
-                }
+                deliverBody(response, callback);
             }
 
             @Override
@@ -112,6 +100,20 @@ public class CourseRepository {
                 callback.onFailure(ApiErrorParser.fromThrowable(t));
             }
         });
+    }
+
+    // 성공 코드여도 본문이 비어 있으면 화면에 넣을 데이터가 없으므로 실패로 다룬다.
+    private static <T> void deliverBody(Response<T> response, DataCallback<T> callback) {
+        if (!response.isSuccessful()) {
+            callback.onFailure(ApiErrorParser.fromResponse(response));
+            return;
+        }
+        T body = response.body();
+        if (body == null) {
+            callback.onFailure(ApiErrorParser.emptyBody());
+        } else {
+            callback.onSuccess(body);
+        }
     }
 
     public interface DataCallback<T> {

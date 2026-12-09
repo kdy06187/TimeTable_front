@@ -7,15 +7,18 @@ import android.widget.TextView;
 import com.example.timetable.R;
 import com.example.timetable.entity.Course;
 import com.example.timetable.entity.CourseTime;
+import com.example.timetable.ui.ErrorMessageHost;
+import com.example.timetable.ui.ErrorSnackbar;
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
 
-public class CourseBottomSheet extends BottomSheetDialogFragment {
+public class CourseBottomSheet extends BottomSheetDialogFragment implements ErrorMessageHost {
     private Course course;
     private CourseActionListener listener;
 
     public interface CourseActionListener{
         void onEditClick(Course course);
-        void onDeleteClick(Course course);
+        // 서버 응답 뒤 성공이면 onDeleted, 실패면 onFailed를 불러야 시트가 닫히거나 버튼이 다시 켜진다.
+        void onDeleteClick(Course course, Runnable onDeleted, Runnable onFailed);
     }
     public void setCourseData(Course course, CourseActionListener listener){
         this.course = course;
@@ -44,12 +47,30 @@ public class CourseBottomSheet extends BottomSheetDialogFragment {
             }
             dismiss();
         });
-        view.findViewById(R.id.btn_bs_delete).setOnClickListener(v->{
-            if(listener != null && course != null){
-                listener.onDeleteClick(course);
+        View btnDelete = view.findViewById(R.id.btn_bs_delete);
+        btnDelete.setOnClickListener(v->{
+            if(listener == null || course == null){
+                dismiss();
+                return;
             }
-            dismiss();
+            // 응답이 올 때까지 다시 누를 수 없게 잠근다.
+            btnDelete.setEnabled(false);
+            listener.onDeleteClick(course, this::closeAfterDelete, () -> {
+                if (getView() != null) btnDelete.setEnabled(true);
+            });
         });
+    }
+
+    @Override
+    public void showErrorMessage(String message) {
+        View view = getView();
+        if (view == null) return;
+        ErrorSnackbar.show(view, message, null);
+    }
+
+    // 응답이 왔을 때 앱이 백그라운드일 수 있어 상태 저장 뒤에도 닫히는 방법을 쓴다.
+    private void closeAfterDelete() {
+        if (isAdded()) dismissAllowingStateLoss();
     }
     private String formatScheduleString(Course course) {
         if (course.getTimes() == null || course.getTimes().isEmpty()) return "일정 없음";

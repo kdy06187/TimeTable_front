@@ -33,6 +33,7 @@
         <item name="colorSurfaceInverse">@color/color_snackbar_bg</item>
         <item name="colorOnSurfaceInverse">@color/color_snackbar_text</item>
         <item name="colorPrimaryInverse">@color/color_snackbar_action</item>
+        <item name="snackbarStyle">@style/Widget.TimeTable.Snackbar</item>
     </style>
 
     <style name="Theme.TimeTable" parent="Base.Theme.TimeTable" />

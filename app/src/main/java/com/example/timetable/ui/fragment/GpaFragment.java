@@ -19,6 +19,7 @@ import com.example.timetable.R;
 import com.example.timetable.dto.Grade;
 import com.example.timetable.entity.Course;
 import com.example.timetable.adapter.GpaCourseAdapter;
+import com.example.timetable.ui.ErrorSnackbar;
 import com.example.timetable.viewmodel.CourseViewModel;
 import com.google.android.material.tabs.TabLayout;
 
@@ -73,16 +74,18 @@ public class GpaFragment extends Fragment {
             updateGpaSummary(allCourses, currentSemester); // GPA 요약 정보 업데이트
         });
 
+        sharedViewModel.getErrorEvent().observe(getViewLifecycleOwner(), event -> {
+            String message = event.getContentIfNotHandled();
+            if (message != null) {
+                ErrorSnackbar.show(requireView(), message, requireActivity().findViewById(R.id.bottom_navigation));
+            }
+        });
+
         courseAdapter.setOnCourseChangeListener(new GpaCourseAdapter.OnCourseChangeListener(){
             @Override
-            public void onCourseUpdated(Course updatedCourse){
-                // 화면 상단 업데이트
-
-                // ViewModel을 통해 서버에 PATCH 요청 보내서 데이터 업데이트
-                sharedViewModel.updateCourseOnServer(updatedCourse);
-
-
-                Log.d("GPA_TEST", updatedCourse.getTitle() + " 과목이 수정됨! 서버 전송 준비 완료");
+            public void onCourseUpdated(Course changedCopy){
+                // 목록은 서버가 성공을 돌려준 뒤에 바뀐다.
+                sharedViewModel.updateCourseOnServer(changedCopy);
             }
         });
 

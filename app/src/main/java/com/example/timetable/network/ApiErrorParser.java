@@ -36,6 +36,11 @@ public final class ApiErrorParser {
         return unknown();
     }
 
+    // 성공 코드인데 본문이 비어 화면에 쓸 데이터가 없을 때
+    public static ApiError emptyBody() {
+        return unknown();
+    }
+
     private static ErrorResponse readErrorBody(ResponseBody errorBody) {
         if (errorBody == null) {
             return null;

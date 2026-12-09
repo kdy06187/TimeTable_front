@@ -19,6 +19,8 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.timetable.adapter.ScheduleAdapter;
 import com.example.timetable.entity.Schedule;
+import com.example.timetable.ui.ErrorMessageHost;
+import com.example.timetable.ui.ErrorSnackbar;
 import com.example.timetable.utils.ColorStore;
 import com.example.timetable.utils.CustomCalendarView;
 
@@ -49,6 +51,7 @@ public class CalendarFragment extends Fragment {
     private List<Schedule> currentSchedules = new ArrayList<>();
     private Map<Long, Integer> scheduleColors = new HashMap<>();
     private ColorStore colorStore;
+    private FloatingActionButton fabAddSchedule;
 
     @Nullable
     @Override
@@ -66,6 +69,11 @@ public class CalendarFragment extends Fragment {
             customCalendarView.setScheduleColors(scheduleColors);
             customCalendarView.setSchedules(schedules);
 
+        });
+
+        scheduleViewModel.getErrorEvent().observe(getViewLifecycleOwner(), event -> {
+            String message = event.getContentIfNotHandled();
+            if (message != null) showErrorMessage(message);
         });
 
         scheduleViewModel.getSchedulesFromServer();
@@ -100,7 +108,7 @@ public class CalendarFragment extends Fragment {
         });
 
         //======================================================================================
-        FloatingActionButton fabAddSchedule = view.findViewById(R.id.fab_add_schedule);
+        fabAddSchedule = view.findViewById(R.id.fab_add_schedule);
         fabAddSchedule.setOnClickListener(v -> {
             showScheduleEditer("");
         });
@@ -112,6 +120,17 @@ public class CalendarFragment extends Fragment {
 
 
     }
+    // 일정 입력 화면이 열려 있으면 그 화면이 달력을 덮으므로 그 위에 띄우고, 아니면 FAB 바로 위에 띄운다.
+    private void showErrorMessage(String message) {
+        Fragment fullScreen = requireActivity().getSupportFragmentManager()
+                .findFragmentById(R.id.full_screen_container);
+        if (fullScreen instanceof ErrorMessageHost && fullScreen.getView() != null && !fullScreen.isRemoving()) {
+            ((ErrorMessageHost) fullScreen).showErrorMessage(message);
+        } else {
+            ErrorSnackbar.show(requireView(), message, fabAddSchedule);
+        }
+    }
+
     // 일정 추가/수정 (추후 수정)
     public void showScheduleEditer(String str){
         // 일정 추가 다이얼로그 열기

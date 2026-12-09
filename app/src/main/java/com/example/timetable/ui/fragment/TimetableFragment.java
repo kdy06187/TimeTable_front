@@ -32,6 +32,8 @@ import com.example.timetable.mapper.CourseMapper;
 import com.example.timetable.network.CourseApiService;
 import com.example.timetable.network.RetrofitClient;
 import com.example.timetable.repository.CourseRepository;
+import com.example.timetable.ui.ErrorMessageHost;
+import com.example.timetable.ui.ErrorSnackbar;
 import com.example.timetable.ui.dialog.CourseBottomSheet;
 import com.example.timetable.ui.dialog.CourseEditBottomSheet;
 import com.example.timetable.ui.dialog.PeriodTimeBottomSheet;
@@ -86,6 +88,10 @@ public class TimetableFragment extends Fragment {
             courseList = sharedViewModel.getCoursesBySemester(CURRENT_SEMESTER); // 서버에서 받아온 과목 리스트로 로컬 리스트 업데이트
             refreshTimetableUI(); // UI 새로고침
         });
+        sharedViewModel.getErrorEvent().observe(getViewLifecycleOwner(), event -> {
+            String message = event.getContentIfNotHandled();
+            if (message != null) showErrorMessage(message);
+        });
         // 시간표 블록을 담을 레이아웃 참조
         blockLayer = view.findViewById(R.id.layer_blocks);
 
@@ -104,8 +110,11 @@ public class TimetableFragment extends Fragment {
             // 1. 바텀 시트 객체 생성
             CourseEditBottomSheet bottomSheet = CourseEditBottomSheet.newInstance(CURRENT_SEMESTER);
             // 2. 수정 완료 콜백 설정 (새 과목이니까 courseId
-            bottomSheet.setSetupData(null,(request,courseId,colorNumber)->{
-                sharedViewModel.requestCreateCourse(request, this::assignColorToNewCourse);
+            bottomSheet.setSetupData(null,(request,courseId,colorNumber,onSaved,onFailed)->{
+                sharedViewModel.requestCreateCourse(request, created -> {
+                    assignColorToNewCourse(created);
+                    onSaved.run();
+                }, onFailed);
             });
             bottomSheet.show(getChildFragmentManager(), "CourseEditBottomSheet");
         });
@@ -277,21 +286,51 @@ public class TimetableFragment extends Fragment {
             public void onEditClick(Course course) {
                 CourseEditBottomSheet editBottomSheet = CourseEditBottomSheet.newInstance(CURRENT_SEMESTER);
                 editBottomSheet.setCurrentColor(colorStore.getCourseColor(course.getId()));
-                editBottomSheet.setSetupData(course,(request,courseId,colorNumber)->{
-                    sharedViewModel.requestUpdateCourse(courseId, request,
-                            id -> colorStore.setCourseColor(id, colorNumber));
+                editBottomSheet.setSetupData(course,(request,courseId,colorNumber,onSaved,onFailed)->{
+                    sharedViewModel.requestUpdateCourse(courseId, request, id -> {
+                        colorStore.setCourseColor(id, colorNumber);
+                        onSaved.run();
+                    }, onFailed);
                 });
                 editBottomSheet.show(getChildFragmentManager(), "CourseEditBottomSheet");
             }
             @Override
-            public void onDeleteClick(Course course) {
-                // 서버로 삭제 요청 보내기 (DELETE API)
-                sharedViewModel.requestDeleteCourse(course.getId(), colorStore::removeCourseColor);
+            public void onDeleteClick(Course course, Runnable onDeleted, Runnable onFailed) {
+                sharedViewModel.requestDeleteCourse(course.getId(), id -> {
+                    colorStore.removeCourseColor(id);
+                    onDeleted.run();
+                }, onFailed);
             }
         });
 
         // 프래그먼트 매니저를 통해 화면에 띄웁니다!
         bottomSheet.show(getChildFragmentManager(), "CourseBottomSheet");
+    }
+
+    // =========================================================================
+    // 실패 알림
+    // =========================================================================
+    // 시트가 열려 있으면 시트가 화면을 덮으므로 시트 위에 띄우고, 아니면 하단 탭 바로 위에 띄운다.
+    private void showErrorMessage(String message) {
+        ErrorMessageHost openSheet = findOpenSheet();
+        if (openSheet != null) {
+            openSheet.showErrorMessage(message);
+        } else {
+            ErrorSnackbar.show(requireView(), message, requireActivity().findViewById(R.id.bottom_navigation));
+        }
+    }
+
+    // 나중에 연 시트가 위에 있으므로 뒤에서부터 찾는다.
+    @Nullable
+    private ErrorMessageHost findOpenSheet() {
+        List<Fragment> children = getChildFragmentManager().getFragments();
+        for (int i = children.size() - 1; i >= 0; i--) {
+            Fragment child = children.get(i);
+            if (child instanceof ErrorMessageHost && child.getView() != null && !child.isRemoving()) {
+                return (ErrorMessageHost) child;
+            }
+        }
+        return null;
     }
 
     // =========================================================================

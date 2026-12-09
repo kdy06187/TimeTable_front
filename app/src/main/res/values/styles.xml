@@ -63,4 +63,15 @@
         <item name="drawableTint">?attr/colorError</item>
         <item name="android:gravity">center_vertical</item>
     </style>
+
+    <!-- 화면 가장자리에서 12dp 띄우고 모서리를 12dp로 둥글게 -->
+    <style name="Widget.TimeTable.Snackbar" parent="Widget.Material3.Snackbar">
+        <item name="android:layout_margin">@dimen/space_m</item>
+        <item name="shapeAppearance">@style/ShapeAppearance.TimeTable.Snackbar</item>
+    </style>
+
+    <style name="ShapeAppearance.TimeTable.Snackbar" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">@dimen/radius_field</item>
+    </style>
 </resources>

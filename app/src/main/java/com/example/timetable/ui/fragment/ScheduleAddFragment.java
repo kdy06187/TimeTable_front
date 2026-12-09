@@ -26,6 +26,8 @@ import com.example.timetable.entity.Schedule;
 import com.example.timetable.network.RetrofitClient;
 import com.example.timetable.network.ScheduleApiService;
 import com.example.timetable.repository.ScheduleRepository;
+import com.example.timetable.ui.ErrorMessageHost;
+import com.example.timetable.ui.ErrorSnackbar;
 import com.example.timetable.ui.widget.ColorPickerView;
 import com.example.timetable.utils.ColorStore;
 import com.example.timetable.viewmodel.CourseViewModel;
@@ -38,7 +40,7 @@ import java.util.Calendar;
 import java.util.List;
 import java.util.Locale;
 
-public class ScheduleAddFragment extends Fragment {
+public class ScheduleAddFragment extends Fragment implements ErrorMessageHost {
     private static final String ARG_ID = "arg_id";
     private static final String ARG_SELECTED_DATE = "arg_selected_date";
 
@@ -54,6 +56,9 @@ public class ScheduleAddFragment extends Fragment {
     private ScheduleViewModel scheduleViewModel;
     private ColorStore colorStore;
     private ColorPickerView colorPicker;
+    private TextView btnSave, btnDelete;
+    private CharSequence saveButtonLabel;
+    private View actionBar;
     // 🌟 2. 아키텍트의 화면 진입점 (생성 모드)
     public static ScheduleAddFragment newInstanceForCreate(String date) {
         ScheduleAddFragment fragment = new ScheduleAddFragment();
@@ -102,8 +107,10 @@ public class ScheduleAddFragment extends Fragment {
         tvEndDate = view.findViewById(R.id.tv_end_date);
         tvEndTime = view.findViewById(R.id.tv_end_time);
 
-        TextView btnSave = view.findViewById(R.id.btn_save_schedule);
-        TextView btnDelete = view.findViewById(R.id.btn_delete_schedule);
+        btnSave = view.findViewById(R.id.btn_save_schedule);
+        btnDelete = view.findViewById(R.id.btn_delete_schedule);
+        actionBar = view.findViewById(R.id.layout_schedule_actions);
+        saveButtonLabel = btnSave.getText();
         ImageButton btnBack = view.findViewById(R.id.btn_back_calendar);
 
 
@@ -114,7 +121,7 @@ public class ScheduleAddFragment extends Fragment {
 
         setupInitialData();
         btnDelete.setVisibility(currentScheduleId != null ? View.VISIBLE : View.GONE);
-        keepAboveSystemBars(view.findViewById(R.id.layout_schedule_actions));
+        keepAboveSystemBars(actionBar);
         // 리스너 설정
         tvStartDate.setOnClickListener(v-> showDatePicker(startCalendar,true));
         tvEndDate.setOnClickListener(v-> showDatePicker(endCalendar,false));
@@ -141,29 +148,30 @@ public class ScheduleAddFragment extends Fragment {
             String endDateTime = isoFormat.format(endCalendar.getTime());
             int colorNumber = colorPicker.getSelectedNumber();
 
+            ScheduleCreateRequestDto requestdto = new ScheduleCreateRequestDto(title, memo, startDateTime, endDateTime);
+            lockButtons(true);
+            btnSave.setText("저장 중…");
             if (currentScheduleId == null) {
-                // [생성 모드]
-                ScheduleCreateRequestDto requestdto = new ScheduleCreateRequestDto(title, memo, startDateTime, endDateTime);
                 scheduleViewModel.requestCreateSchedule(requestdto, created -> {
                     if (created.getId() != null) colorStore.setScheduleColor(created.getId(), colorNumber);
-                });
-                Toast.makeText(requireContext(), "새 일정을 저장했습니다.", Toast.LENGTH_SHORT).show();
+                    closeWithMessage("저장했습니다.");
+                }, this::onRequestFailed);
             }
             else {
-                // [수정 모드] (DTO 이름은 프로젝트에 맞게 수정하세요)
-                ScheduleCreateRequestDto requestdto = new ScheduleCreateRequestDto(title, memo, startDateTime, endDateTime);
-                scheduleViewModel.requestUpdateSchedule(currentScheduleId, requestdto,
-                        id -> colorStore.setScheduleColor(id, colorNumber));
-                Toast.makeText(requireContext(), "일정을 수정했습니다.", Toast.LENGTH_SHORT).show();
+                scheduleViewModel.requestUpdateSchedule(currentScheduleId, requestdto, id -> {
+                    colorStore.setScheduleColor(id, colorNumber);
+                    closeWithMessage("저장했습니다.");
+                }, this::onRequestFailed);
             }
-
-            requireActivity().getSupportFragmentManager().popBackStack();
         });
 
         btnDelete.setOnClickListener(v -> {
             if(currentScheduleId != null){
-                scheduleViewModel.requestDeleteSchedule(currentScheduleId, colorStore::removeScheduleColor);
-                requireActivity().getSupportFragmentManager().popBackStack();
+                lockButtons(true);
+                scheduleViewModel.requestDeleteSchedule(currentScheduleId, id -> {
+                    colorStore.removeScheduleColor(id);
+                    closeWithMessage(null);
+                }, this::onRequestFailed);
             }
         });
 
@@ -176,6 +184,33 @@ public class ScheduleAddFragment extends Fragment {
     @Override
     public void onViewCreated(View view, Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+    }
+
+    @Override
+    public void showErrorMessage(String message) {
+        View view = getView();
+        if (view == null) return;
+        ErrorSnackbar.show(view, message, actionBar);
+    }
+
+    // 응답이 올 때까지 저장·삭제를 다시 누를 수 없게 잠가 같은 요청이 두 번 가지 않게 한다.
+    private void lockButtons(boolean locked) {
+        btnSave.setEnabled(!locked);
+        btnDelete.setEnabled(!locked);
+    }
+
+    // 응답이 왔을 때 사용자가 이미 뒤로 나갔을 수 있다.
+    private void closeWithMessage(@Nullable String message) {
+        if (!isAdded()) return;
+        if (message != null) Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show();
+        getParentFragmentManager().popBackStack();
+    }
+
+    // 입력값은 그대로 두고 버튼만 다시 켠다. 알림은 오류 이벤트로 따로 뜬다.
+    private void onRequestFailed() {
+        if (getView() == null) return;
+        lockButtons(false);
+        btnSave.setText(saveButtonLabel);
     }
 
     // 전체 화면 위에 그려지므로 내비게이션 바·키보드 높이만큼 아래 여백을 더한다.

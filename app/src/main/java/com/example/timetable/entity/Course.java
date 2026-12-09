@@ -40,6 +40,12 @@ public class Course {
         this.times = times;
     }
 
+    // 화면에서 값을 바꿔 서버에 보낼 때 원본(목록에 든 과목)을 건드리지 않으려고 쓴다.
+    // 시간 목록은 바꾸지 않으므로 같은 리스트를 함께 쓴다.
+    public Course copy() {
+        return new Course(id, semester, title, professor, room, credit, isMajor, isOnline, grade, times);
+    }
+
     public Long getId() {
         return id;
     }

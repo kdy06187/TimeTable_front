@@ -62,8 +62,14 @@ public class CourseViewModel extends ViewModel {
         requestCreateCourse(request, null);
     }
 
-    // 목록을 바꾸기 전에 알려 주어, 화면이 다시 그려질 때 성공 후 처리(예: 색 저장)가 이미 끝나 있게 한다.
     public void requestCreateCourse(CourseCreateRequestDto request, SuccessListener<Course> onCreated) {
+        requestCreateCourse(request, onCreated, null);
+    }
+
+    // 목록을 바꾸기 전에 알려 주어, 화면이 다시 그려질 때 성공 후 처리(예: 색 저장)가 이미 끝나 있게 한다.
+    // onFailure는 오류 알림을 보낸 뒤 불린다(입력 화면이 버튼을 다시 켜는 용도).
+    public void requestCreateCourse(CourseCreateRequestDto request, SuccessListener<Course> onCreated,
+                                    Runnable onFailure) {
         repository.createCourse(request, new CourseRepository.DataCallback<CourseResponseDto>() {
             @Override
             public void onSuccess(CourseResponseDto dto) {
@@ -77,6 +83,7 @@ public class CourseViewModel extends ViewModel {
             @Override
             public void onFailure(ApiError error) {
                 handleFailure(error);
+                runIfPresent(onFailure);
             }
         });
     }
@@ -86,6 +93,11 @@ public class CourseViewModel extends ViewModel {
     }
 
     public void requestUpdateCourse(Long courseId, CourseCreateRequestDto request, SuccessListener<Long> onUpdated) {
+        requestUpdateCourse(courseId, request, onUpdated, null);
+    }
+
+    public void requestUpdateCourse(Long courseId, CourseCreateRequestDto request, SuccessListener<Long> onUpdated,
+                                    Runnable onFailure) {
         repository.updateCourse(courseId, request, new CourseRepository.DataCallback<CourseResponseDto>() {
             @Override
             public void onSuccess(CourseResponseDto dto) {
@@ -96,6 +108,7 @@ public class CourseViewModel extends ViewModel {
             @Override
             public void onFailure(ApiError error) {
                 handleFailure(error);
+                runIfPresent(onFailure);
             }
         });
     }
@@ -120,6 +133,10 @@ public class CourseViewModel extends ViewModel {
     }
 
     public void requestDeleteCourse(Long courseId, SuccessListener<Long> onDeleted){
+        requestDeleteCourse(courseId, onDeleted, null);
+    }
+
+    public void requestDeleteCourse(Long courseId, SuccessListener<Long> onDeleted, Runnable onFailure){
         repository.deleteCourse(courseId, new CourseRepository.ActionCallback(){
             @Override
             public void onSuccess() {
@@ -132,21 +149,24 @@ public class CourseViewModel extends ViewModel {
             @Override
             public void onFailure(ApiError error) {
                 handleFailure(error);
+                runIfPresent(onFailure);
             }
         });
     }
 
-    public void updateCourseOnServer(Course updatedCourse){
-        allCourses.setValue(replaceCourse(copyOfCourses(), updatedCourse));
-
-        CourseGradeUpdateRequestDto dto = CourseMapper.EntityToGradeUpdateRequestDto(updatedCourse);
-        repository.updateCourseGrade(updatedCourse.getId(), dto, new CourseRepository.DataCallback<CourseResponseDto>() {
+    // 요청 전에는 목록을 바꾸지 않는다. 성공하면 서버가 돌려준 과목으로 바꾸고,
+    // 실패하면 같은 내용의 새 목록을 다시 넣어 화면의 스피너·체크박스를 원래 값으로 되돌린다.
+    public void updateCourseOnServer(Course changedCopy){
+        CourseGradeUpdateRequestDto dto = CourseMapper.EntityToGradeUpdateRequestDto(changedCopy);
+        repository.updateCourseGrade(changedCopy.getId(), dto, new CourseRepository.DataCallback<CourseResponseDto>() {
             @Override
             public void onSuccess(CourseResponseDto data) {
+                allCourses.setValue(replaceCourse(copyOfCourses(), CourseMapper.toEntity(data)));
             }
 
             @Override
             public void onFailure(ApiError error) {
+                allCourses.setValue(copyOfCourses());
                 handleFailure(error);
             }
         });
@@ -159,6 +179,10 @@ public class CourseViewModel extends ViewModel {
         if (error.isNotFound()) {
             fetchCoursesFromServer();
         }
+    }
+
+    private static void runIfPresent(Runnable action) {
+        if (action != null) action.run();
     }
 
     private void publishError(ApiError error) {

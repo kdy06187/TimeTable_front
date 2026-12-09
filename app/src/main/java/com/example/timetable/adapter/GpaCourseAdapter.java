@@ -18,6 +18,7 @@ import com.example.timetable.entity.Course;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 public class GpaCourseAdapter extends RecyclerView.Adapter<GpaCourseAdapter.CourseViewHolder> {
     private List<Course> courseList = new ArrayList<>();
@@ -41,88 +42,84 @@ public class GpaCourseAdapter extends RecyclerView.Adapter<GpaCourseAdapter.Cour
                 .inflate(R.layout.item_gpa_course, parent, false);
         return new CourseViewHolder(view);
     }
+    // 값을 먼저 그리고 리스너는 나중에 단다. 순서가 바뀌면 화면을 그리기만 해도 변경으로 여겨 PATCH가 나간다.
     @Override
     public void onBindViewHolder(@NonNull CourseViewHolder holder,int position){
-//        Course course = courseList.get(position);
-//        holder.etCourseName.setText(course.getTitle());
-//        holder.spCredit.setSelection(course.getCredit()+1); // credit이 0~3 사이의 정수라고 가정
-//        holder.spGrade.setSelection(course.getGrade().ordinal());
-//        holder.cbMajor.setChecked(course.isMajor());
-
         Course course = courseList.get(position);
+        clearListeners(holder);
+        showCourse(holder, course);
+        attachListeners(holder, course);
+    }
 
-        // 성적 스피너 변경 감지
-        holder.spGrade.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
-            @Override
-            public  void onItemSelected(AdapterView<?> parent, View view,int pos,long id){
-                // 유저가 누른 위치의 성적
-                Grade selectedGrade = Grade.values()[pos];
+    // 재사용된 줄에는 이전 과목의 리스너가 남아 있다.
+    private void clearListeners(CourseViewHolder holder) {
+        holder.spGrade.setOnItemSelectedListener(null);
+        holder.spCredit.setOnItemSelectedListener(null);
+        holder.cbMajor.setOnCheckedChangeListener(null);
+    }
 
-                //기존 성적과 다를 때 업데이트
-                if(course.getGrade() != selectedGrade){
-                    course.setGrade(selectedGrade);
-                    if(listener != null){
-                        listener.onCourseUpdated(course);
-                    }
-                }
-            }
-            @Override
-            public void onNothingSelected(AdapterView<?> parent){
-                // 아무것도 선택 안 됐을 때 (보통은 발생 안 함)
-            }
-        });
+    // setSelection(위치, false)는 그 자리에서 선택을 끝내므로, 뒤에 단 리스너가 이 선택을 받지 않는다.
+    private void showCourse(CourseViewHolder holder, Course course) {
+        holder.etCourseName.setText(course.getTitle() != null ? course.getTitle() : "");
 
-        // 2. 학점(Credit) 스피너 변경 감지
-        holder.spCredit.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(AdapterView<?> parent, View view, int pos, long id) {
-                // 배열이 {"0","1","2","3"} 이라면 pos 자체가 학점 값이 됩니다.
-                int selectedCredit = pos;
-
-                if (course.getCredit() != selectedCredit) {
-                    course.setCredit(selectedCredit); // 객체 업데이트
-                    if (listener != null) {
-                        listener.onCourseUpdated(course);
-                    }
-                }
-            }
-            @Override
-            public void onNothingSelected(AdapterView<?> parent) {}
-        });
-
-        // 3. 전공 체크박스(Major) 변경 감지
-        holder.cbMajor.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            if (course.isMajor() != isChecked) {
-                course.setMajor(isChecked); // 객체 업데이트
-                if (listener != null) {
-                    listener.onCourseUpdated(course);
-                }
-            }
-        });
-
-        // 1. 과목명 세팅 (null 이면 빈칸)
-        if (course.getTitle() != null) {
-            holder.etCourseName.setText(course.getTitle());
+        // 학점 목록은 {"0","1","2","3"}이라 그 밖의 값(없음·4학점)은 선택을 바꾸지 않는다.
+        Integer credit = course.getCredit();
+        if (credit != null && credit >= 0 && credit < holder.spCredit.getAdapter().getCount()) {
+            holder.spCredit.setSelection(credit, false);
         }
 
-        // 2. 학점 세팅 방어 (범위 초과 에러 방지)
-        // credit 배열이 {"0", "1", "2", "3"} 이므로 0~3 사이의 값만 들어가야 합니다.
-        int creditIndex = course.getCredit() ; // 로직상 +1을 하셨다면 그대로 유지
-        if (creditIndex >= 0 && creditIndex < holder.spCredit.getAdapter().getCount()) {
-            holder.spCredit.setSelection(creditIndex);
-        }
+        int gradePosition = course.getGrade() != null ? course.getGrade().ordinal() : 0;
+        holder.spGrade.setSelection(gradePosition, false);
 
-        // 🌟 3. 성적 세팅 방어 (이 앱을 계속 터뜨린 진범!!)
-        if (course.getGrade() != null) {
-            holder.spGrade.setSelection(course.getGrade().ordinal());
-        } else {
-            // 아직 성적 데이터가 없으면 무조건 0번째(예: A+ 또는 '선택')를 띄워서 뻗는 걸 막습니다.
-            holder.spGrade.setSelection(0);
-        }
-
-        // 4. 전공 체크박스
         holder.cbMajor.setChecked(course.isMajor());
     }
+
+    // 목록의 원본 과목은 고치지 않고 복사본을 넘긴다. 서버가 실패하면 원본으로 다시 그려 되돌린다.
+    private void attachListeners(CourseViewHolder holder, Course course) {
+        holder.spGrade.setOnItemSelectedListener(onSelected(pos -> {
+            Grade selected = Grade.values()[pos];
+            if (course.getGrade() == selected) return;
+            Course changed = course.copy();
+            changed.setGrade(selected);
+            notifyChanged(changed);
+        }));
+
+        holder.spCredit.setOnItemSelectedListener(onSelected(pos -> {
+            if (Objects.equals(course.getCredit(), pos)) return;
+            Course changed = course.copy();
+            changed.setCredit(pos);
+            notifyChanged(changed);
+        }));
+
+        holder.cbMajor.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (course.isMajor() == isChecked) return;
+            Course changed = course.copy();
+            changed.setMajor(isChecked);
+            notifyChanged(changed);
+        });
+    }
+
+    private void notifyChanged(Course changed) {
+        if (listener != null) listener.onCourseUpdated(changed);
+    }
+
+    private interface PositionHandler {
+        void onPosition(int position);
+    }
+
+    private static AdapterView.OnItemSelectedListener onSelected(PositionHandler handler) {
+        return new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int pos, long id) {
+                handler.onPosition(pos);
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {
+            }
+        };
+    }
+
     @Override
     public int getItemCount() {
         return courseList.size();

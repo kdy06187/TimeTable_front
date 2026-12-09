@@ -27,12 +27,52 @@ public class FakeCourseRepository extends CourseRepository {
 
     private Runnable onFetchListener;
 
+    private boolean deferUpdateGrade = false;
+    private DataCallback<CourseResponseDto> pendingUpdateGradeCallback;
+    private Long lastUpdateGradeCourseId;
+    private CourseGradeUpdateRequestDto lastUpdateGradeRequest;
+
     public FakeCourseRepository() {
         super(null);
     }
 
     public void setOnFetchListener(Runnable listener) {
         this.onFetchListener = listener;
+    }
+
+    public void setDeferUpdateGrade(boolean defer) {
+        this.deferUpdateGrade = defer;
+    }
+
+    public boolean hasPendingUpdateGrade() {
+        return pendingUpdateGradeCallback != null;
+    }
+
+    public Long getLastUpdateGradeCourseId() {
+        return lastUpdateGradeCourseId;
+    }
+
+    public CourseGradeUpdateRequestDto getLastUpdateGradeRequest() {
+        return lastUpdateGradeRequest;
+    }
+
+    public void completePendingUpdateGradeSuccess(CourseResponseDto dto) {
+        DataCallback<CourseResponseDto> callback = takePendingUpdateGradeCallback();
+        callback.onSuccess(dto);
+    }
+
+    public void completePendingUpdateGradeFailure(ApiError error) {
+        DataCallback<CourseResponseDto> callback = takePendingUpdateGradeCallback();
+        callback.onFailure(error);
+    }
+
+    private DataCallback<CourseResponseDto> takePendingUpdateGradeCallback() {
+        if (pendingUpdateGradeCallback == null) {
+            throw new IllegalStateException("대기 중인 성적 수정 요청이 없습니다.");
+        }
+        DataCallback<CourseResponseDto> callback = pendingUpdateGradeCallback;
+        pendingUpdateGradeCallback = null;
+        return callback;
     }
 
     public void enqueueFetchSuccess(List<Course> courses) {
@@ -134,6 +174,12 @@ public class FakeCourseRepository extends CourseRepository {
     @Override
     public void updateCourseGrade(Long courseId, CourseGradeUpdateRequestDto dto, DataCallback<CourseResponseDto> callback) {
         updateGradeCount++;
+        lastUpdateGradeCourseId = courseId;
+        lastUpdateGradeRequest = dto;
+        if (deferUpdateGrade) {
+            pendingUpdateGradeCallback = callback;
+            return;
+        }
         Result<CourseResponseDto> result = pollOrThrow(updateGradeResults, "updateCourseGrade");
         if (result.success) {
             callback.onSuccess(result.data);

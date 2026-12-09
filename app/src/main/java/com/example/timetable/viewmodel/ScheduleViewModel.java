@@ -47,8 +47,14 @@ public class ScheduleViewModel extends ViewModel {
         requestCreateSchedule(requestdto, null);
     }
 
-    // 목록을 바꾸기 전에 알려 주어, 달력이 다시 그려질 때 성공 후 처리(예: 색 저장)가 이미 끝나 있게 한다.
     public void requestCreateSchedule(ScheduleCreateRequestDto requestdto, SuccessListener<Schedule> onCreated) {
+        requestCreateSchedule(requestdto, onCreated, null);
+    }
+
+    // 목록을 바꾸기 전에 알려 주어, 달력이 다시 그려질 때 성공 후 처리(예: 색 저장)가 이미 끝나 있게 한다.
+    // onFailure는 오류 알림을 보낸 뒤 불린다(입력 화면이 버튼을 다시 켜는 용도).
+    public void requestCreateSchedule(ScheduleCreateRequestDto requestdto, SuccessListener<Schedule> onCreated,
+                                      Runnable onFailure) {
         repository.createSchedule(requestdto, new ScheduleRepository.DataCallback<ScheduleResponseDto>() {
             @Override
             public void onSuccess(ScheduleResponseDto dto) {
@@ -62,6 +68,7 @@ public class ScheduleViewModel extends ViewModel {
             @Override
             public void onFailure(ApiError error) {
                 handleFailure(error);
+                runIfPresent(onFailure);
             }
         });
     }
@@ -86,6 +93,11 @@ public class ScheduleViewModel extends ViewModel {
     }
 
     public void requestUpdateSchedule(Long id, ScheduleCreateRequestDto dto, SuccessListener<Long> onUpdated){
+        requestUpdateSchedule(id, dto, onUpdated, null);
+    }
+
+    public void requestUpdateSchedule(Long id, ScheduleCreateRequestDto dto, SuccessListener<Long> onUpdated,
+                                      Runnable onFailure){
         Schedule updated = ScheduleMapper.toEntity(id, dto);
         repository.updateSchedule(id, dto, new ScheduleRepository.ActionCallback(){
             @Override
@@ -104,6 +116,7 @@ public class ScheduleViewModel extends ViewModel {
             @Override
             public void onFailure(ApiError error){
                 handleFailure(error);
+                runIfPresent(onFailure);
             }
         });
     }
@@ -113,6 +126,10 @@ public class ScheduleViewModel extends ViewModel {
     }
 
     public void requestDeleteSchedule(Long id, SuccessListener<Long> onDeleted){
+        requestDeleteSchedule(id, onDeleted, null);
+    }
+
+    public void requestDeleteSchedule(Long id, SuccessListener<Long> onDeleted, Runnable onFailure){
         repository.deleteSchedule(id, new ScheduleRepository.ActionCallback(){
             @Override
             public void onSuccess(){
@@ -126,6 +143,7 @@ public class ScheduleViewModel extends ViewModel {
             @Override
             public void onFailure(ApiError error){
                 handleFailure(error);
+                runIfPresent(onFailure);
             }
         });
     }
@@ -147,6 +165,10 @@ public class ScheduleViewModel extends ViewModel {
         if (error.isNotFound()) {
             getSchedulesFromServer();
         }
+    }
+
+    private static void runIfPresent(Runnable action) {
+        if (action != null) action.run();
     }
 
     private void publishError(ApiError error) {

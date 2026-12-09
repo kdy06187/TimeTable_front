@@ -53,7 +53,7 @@ public class CourseMapper {
 
     public static CourseGradeUpdateRequestDto EntityToGradeUpdateRequestDto(Course course){
         return new CourseGradeUpdateRequestDto(
-                course.getGrade().getLetter(),
+                course.getGrade() == null ? null : course.getGrade().getLetter(),
                 course.getCredit(),
                 course.isMajor()
         );
