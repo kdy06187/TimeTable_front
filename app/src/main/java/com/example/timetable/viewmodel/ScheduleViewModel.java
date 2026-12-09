@@ -1,23 +1,15 @@
 package com.example.timetable.viewmodel;
 
-import android.widget.Toast;
-
+import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.ViewModel;
 
-
-import com.example.timetable.dto.CourseCreateRequestDto;
-import com.example.timetable.dto.CourseResponseDto;
+import com.example.timetable.ServiceLocator;
 import com.example.timetable.dto.ScheduleCreateRequestDto;
 import com.example.timetable.dto.ScheduleResponseDto;
-import com.example.timetable.entity.Course;
 import com.example.timetable.entity.Schedule;
-
 import com.example.timetable.mapper.ScheduleMapper;
-import com.example.timetable.network.CourseApiService;
-import com.example.timetable.network.RetrofitClient;
-import com.example.timetable.network.ScheduleApiService;
-import com.example.timetable.repository.CourseRepository;
+import com.example.timetable.network.ApiError;
 import com.example.timetable.repository.ScheduleRepository;
 
 import java.util.ArrayList;
@@ -25,106 +17,102 @@ import java.util.List;
 
 public class ScheduleViewModel extends ViewModel {
     private final MutableLiveData<List<Schedule>> allSchedules = new MutableLiveData<>(new ArrayList<>());
-    private ScheduleRepository repository;
+    private final MutableLiveData<Event<String>> errorEvent = new MutableLiveData<>();
+    private final ScheduleRepository repository;
 
-    private ScheduleMapper mapper;
-
+    // ViewModelProvider 기본 팩토리가 부르는 생성자
     public ScheduleViewModel() {
-        ScheduleApiService apiService = RetrofitClient.getInstance().create(ScheduleApiService.class);
-        repository = new ScheduleRepository(apiService);
-        // 초기 로드
+        this(ServiceLocator.scheduleRepository());
+    }
+
+    // 테스트에서 가짜 Repository를 넣을 때 쓰는 생성자
+    public ScheduleViewModel(ScheduleRepository repository) {
+        this.repository = repository;
         getSchedulesFromServer();
     }
+
     public MutableLiveData<List<Schedule>> getAllSchedules(){
         return allSchedules;
+    }
+
+    public LiveData<Event<String>> getErrorEvent() {
+        return errorEvent;
     }
 
     public void setAllSchedules(List<Schedule> schedules){
         allSchedules.setValue(schedules);
     }
 
-    // 과목 생성 POST
     public void requestCreateSchedule(ScheduleCreateRequestDto requestdto) {
         repository.createSchedule(requestdto, new ScheduleRepository.DataCallback<ScheduleResponseDto>() {
             @Override
             public void onSuccess(ScheduleResponseDto dto) {
-                Schedule newSchedule = mapper.toEntity(dto);
-                List<Schedule> currentList = allSchedules.getValue();
-                if (currentList != null) {
-                    currentList.add(newSchedule);
-                    allSchedules.setValue(currentList); // LiveData 업데이트
-                }
-
+                List<Schedule> newList = copyOfSchedules();
+                newList.add(ScheduleMapper.toEntity(dto));
+                allSchedules.setValue(newList);
             }
+
             @Override
-            public void onFailure(String message) {
+            public void onFailure(ApiError error) {
+                handleFailure(error);
             }
         });
     }
-    //과목 로드 GET
+
     public void getSchedulesFromServer(){
         repository.fetchSchedule(new ScheduleRepository.DataCallback<List<Schedule>>(){
             @Override
             public void onSuccess(List<Schedule> entityList){
                 setAllSchedules(entityList);
             }
-            @Override
-            public void onFailure(String message){
 
+            // 다시 불러오기가 또 실패해도 재조회하지 않는다(무한 반복 방지).
+            @Override
+            public void onFailure(ApiError error){
+                publishError(error);
             }
         });
     }
 
-    // 과목 수정 PATCH
-    public void requestUpdateSchedule(Long id,ScheduleCreateRequestDto dto){
-        repository.updateSchedule(id,dto,new ScheduleRepository.ActionCallback(){
-            Schedule schedule = mapper.toEntity(id,dto);
+    public void requestUpdateSchedule(Long id, ScheduleCreateRequestDto dto){
+        Schedule updated = ScheduleMapper.toEntity(id, dto);
+        repository.updateSchedule(id, dto, new ScheduleRepository.ActionCallback(){
             @Override
             public void onSuccess(){
-                // 서버에서 수정 성공 시 뷰 모델의 리스트 업데이트
-                List<Schedule> currentList = allSchedules.getValue();
-                if(currentList != null){
-                    for(int i = 0; i < currentList.size(); i++){
-                        if(currentList.get(i).getId().equals(id)){
-                            currentList.set(i, schedule); // 수정된 과목으로 교체
-                            allSchedules.setValue(currentList); // LiveData 업데이트
-                            break;
-                        }
+                List<Schedule> newList = copyOfSchedules();
+                for (int i = 0; i < newList.size(); i++) {
+                    if (newList.get(i).getId().equals(id)) {
+                        newList.set(i, updated);
+                        allSchedules.setValue(newList);
+                        break;
                     }
                 }
             }
-            @Override
-            public void onFailure(String message){
 
+            @Override
+            public void onFailure(ApiError error){
+                handleFailure(error);
             }
         });
     }
 
-    // 과목 삭제 DELETE
     public void requestDeleteSchedule(Long id){
         repository.deleteSchedule(id, new ScheduleRepository.ActionCallback(){
             @Override
             public void onSuccess(){
-                // 서버에서 삭제 성공 시 뷰 모델의 리스트 업데이트
-                List<Schedule> currentList = allSchedules.getValue();
-                if(currentList != null){
-                    for(int i = 0; i < currentList.size(); i++){
-                        if(currentList.get(i).getId().equals(id)){
-                            currentList.remove(i); // 해당 과목 제거
-                            allSchedules.setValue(currentList); // LiveData 업데이트
-                            break;
-                        }
-                    }
+                List<Schedule> newList = copyOfSchedules();
+                if (newList.removeIf(s -> s.getId().equals(id))) {
+                    allSchedules.setValue(newList);
                 }
             }
-            @Override
-            public void onFailure(String message){
 
+            @Override
+            public void onFailure(ApiError error){
+                handleFailure(error);
             }
         });
     }
 
-    // 과목 검색
     public Schedule getScheduleById(Long id){
         List<Schedule> list = allSchedules.getValue();
         if(list != null){
@@ -133,5 +121,24 @@ public class ScheduleViewModel extends ViewModel {
             }
         }
         return null;
+    }
+
+    // 실패를 화면 알림으로 보내고, 대상이 이미 사라진 경우에만 목록을 한 번 다시 불러온다.
+    // 그 밖의 실패는 목록을 그대로 둔다.
+    void handleFailure(ApiError error) {
+        publishError(error);
+        if (error.isNotFound()) {
+            getSchedulesFromServer();
+        }
+    }
+
+    private void publishError(ApiError error) {
+        errorEvent.setValue(new Event<>(error.getMessage()));
+    }
+
+    // LiveData가 들고 있는 리스트를 직접 고치면 관찰자가 변경을 놓칠 수 있어 항상 복사본을 고친다.
+    private List<Schedule> copyOfSchedules() {
+        List<Schedule> current = allSchedules.getValue();
+        return current == null ? new ArrayList<>() : new ArrayList<>(current);
     }
 }

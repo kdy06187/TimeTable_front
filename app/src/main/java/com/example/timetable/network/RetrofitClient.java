@@ -1,5 +1,7 @@
 package com.example.timetable.network;
 
+import com.example.timetable.BuildConfig;
+
 import okhttp3.OkHttpClient;
 import okhttp3.logging.HttpLoggingInterceptor;
 import retrofit2.Retrofit;
@@ -10,12 +12,8 @@ public class RetrofitClient {
 
     public static Retrofit getInstance(){
         if (retrofit == null) {
-            HttpLoggingInterceptor logging = new HttpLoggingInterceptor();
-            logging.setLevel(HttpLoggingInterceptor.Level.BODY);
-
-            // 🌟 2. OkHttp 클라이언트에 장착
             OkHttpClient client = new OkHttpClient.Builder()
-                    .addInterceptor(logging)
+                    .addInterceptor(createLogging())
                     .build();
             retrofit = new Retrofit.Builder()
                     .baseUrl("http://10.0.2.2:8080/") // 서버 주소로 변경
@@ -26,5 +24,14 @@ public class RetrofitClient {
         return retrofit;
     }
 
-
+    // 요청·응답 본문에는 개인 정보가 담길 수 있어 디버그 빌드에서만 로그로 남긴다.
+    private static HttpLoggingInterceptor createLogging() {
+        HttpLoggingInterceptor logging = new HttpLoggingInterceptor();
+        if (BuildConfig.DEBUG) {
+            logging.setLevel(HttpLoggingInterceptor.Level.BODY);
+        } else {
+            logging.setLevel(HttpLoggingInterceptor.Level.NONE);
+        }
+        return logging;
+    }
 }

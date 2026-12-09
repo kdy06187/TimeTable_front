@@ -5,6 +5,7 @@ import android.os.Bundle;
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.fragment.app.Fragment;
+import androidx.lifecycle.ViewModelProvider;
 
 import com.example.timetable.R;
 import com.example.timetable.ui.fragment.CalendarFragment;
@@ -23,7 +24,8 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.main);
         BottomNavigationView bottomNav = findViewById(R.id.bottom_navigation);
 
-        CourseViewModel viewModel = new CourseViewModel();
+        // Activity 범위로 만들어 두면 탭(프래그먼트)들이 같은 과목 목록을 함께 쓴다.
+        new ViewModelProvider(this).get(CourseViewModel.class);
         // 1. 앱 켜지면 처음에 시간표 보여주기
         if (savedInstanceState == null) {
             getSupportFragmentManager().beginTransaction()
