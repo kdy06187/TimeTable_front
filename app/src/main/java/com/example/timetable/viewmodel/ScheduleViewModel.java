@@ -44,11 +44,18 @@ public class ScheduleViewModel extends ViewModel {
     }
 
     public void requestCreateSchedule(ScheduleCreateRequestDto requestdto) {
+        requestCreateSchedule(requestdto, null);
+    }
+
+    // 목록을 바꾸기 전에 알려 주어, 달력이 다시 그려질 때 성공 후 처리(예: 색 저장)가 이미 끝나 있게 한다.
+    public void requestCreateSchedule(ScheduleCreateRequestDto requestdto, SuccessListener<Schedule> onCreated) {
         repository.createSchedule(requestdto, new ScheduleRepository.DataCallback<ScheduleResponseDto>() {
             @Override
             public void onSuccess(ScheduleResponseDto dto) {
+                Schedule created = ScheduleMapper.toEntity(dto);
+                if (onCreated != null) onCreated.onSuccess(created);
                 List<Schedule> newList = copyOfSchedules();
-                newList.add(ScheduleMapper.toEntity(dto));
+                newList.add(created);
                 allSchedules.setValue(newList);
             }
 
@@ -75,10 +82,15 @@ public class ScheduleViewModel extends ViewModel {
     }
 
     public void requestUpdateSchedule(Long id, ScheduleCreateRequestDto dto){
+        requestUpdateSchedule(id, dto, null);
+    }
+
+    public void requestUpdateSchedule(Long id, ScheduleCreateRequestDto dto, SuccessListener<Long> onUpdated){
         Schedule updated = ScheduleMapper.toEntity(id, dto);
         repository.updateSchedule(id, dto, new ScheduleRepository.ActionCallback(){
             @Override
             public void onSuccess(){
+                if (onUpdated != null) onUpdated.onSuccess(id);
                 List<Schedule> newList = copyOfSchedules();
                 for (int i = 0; i < newList.size(); i++) {
                     if (newList.get(i).getId().equals(id)) {
@@ -97,9 +109,14 @@ public class ScheduleViewModel extends ViewModel {
     }
 
     public void requestDeleteSchedule(Long id){
+        requestDeleteSchedule(id, null);
+    }
+
+    public void requestDeleteSchedule(Long id, SuccessListener<Long> onDeleted){
         repository.deleteSchedule(id, new ScheduleRepository.ActionCallback(){
             @Override
             public void onSuccess(){
+                if (onDeleted != null) onDeleted.onSuccess(id);
                 List<Schedule> newList = copyOfSchedules();
                 if (newList.removeIf(s -> s.getId().equals(id))) {
                     allSchedules.setValue(newList);

@@ -46,6 +46,7 @@ public class CourseMapper {
                 course.getProfessor(),
                 course.getRoom(),
                 course.isOnline(),
+                course.getCredit(),
                 times
         );
     }

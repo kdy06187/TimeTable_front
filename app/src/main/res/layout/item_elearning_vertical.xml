@@ -1,14 +1,57 @@
 <?xml version="1.0" encoding="utf-8"?>
-<TextView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/tv_elearning_item_title"
+<!-- 온라인 과목 한 줄: 왼쪽 색 띠(과목 색) + 과목명 + 교수명 -->
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:minHeight="@dimen/touch_min"
-    android:gravity="center_vertical"
-    android:background="?attr/selectableItemBackground"
+    android:layout_marginTop="@dimen/space_s"
     android:clickable="true"
     android:focusable="true"
-    android:paddingHorizontal="@dimen/space_s"
-    android:paddingVertical="@dimen/space_m"
-    android:textColor="?attr/colorOnSurface"
-    android:textSize="@dimen/text_body" />
+    app:cardCornerRadius="@dimen/radius_block"
+    app:cardElevation="0dp"
+    app:strokeWidth="1dp"
+    app:strokeColor="?attr/colorOutlineVariant"
+    app:cardBackgroundColor="?attr/colorSurface">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="@dimen/list_row_height"
+        android:orientation="horizontal">
+
+        <View
+            android:id="@+id/view_elearning_color"
+            android:layout_width="6dp"
+            android:layout_height="match_parent"
+            android:background="@color/course_none" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_gravity="center_vertical"
+            android:orientation="vertical"
+            android:paddingHorizontal="@dimen/space_m"
+            android:paddingVertical="@dimen/space_s">
+
+            <TextView
+                android:id="@+id/tv_elearning_item_title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:textColor="?attr/colorOnSurface"
+                android:textSize="@dimen/text_body" />
+
+            <TextView
+                android:id="@+id/tv_elearning_item_professor"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:textSize="@dimen/text_caption"
+                android:visibility="gone" />
+        </LinearLayout>
+    </LinearLayout>
+</com.google.android.material.card.MaterialCardView>

@@ -19,6 +19,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.timetable.adapter.ScheduleAdapter;
 import com.example.timetable.entity.Schedule;
+import com.example.timetable.utils.ColorStore;
 import com.example.timetable.utils.CustomCalendarView;
 
 import com.example.timetable.viewmodel.ScheduleViewModel;
@@ -33,8 +34,10 @@ import com.example.timetable.R;
 import org.threeten.bp.LocalDate;
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 
 public class CalendarFragment extends Fragment {
     private MaterialCalendarView calendarView;
@@ -44,11 +47,14 @@ public class CalendarFragment extends Fragment {
 
 
     private List<Schedule> currentSchedules = new ArrayList<>();
+    private Map<Long, Integer> scheduleColors = new HashMap<>();
+    private ColorStore colorStore;
 
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
         View view = inflater.inflate(R.layout.fragment_calendar, container, false);
+        colorStore = new ColorStore(requireContext());
 
         //============================ViewModel 설정 ===================
         scheduleViewModel = new ViewModelProvider(requireActivity()).get(ScheduleViewModel.class);
@@ -56,6 +62,8 @@ public class CalendarFragment extends Fragment {
         scheduleViewModel.getAllSchedules().observe(getViewLifecycleOwner(),schedules ->{
             if(schedules == null || schedules.isEmpty()) return;
             currentSchedules = schedules;
+            scheduleColors = ensureScheduleColors(schedules);
+            customCalendarView.setScheduleColors(scheduleColors);
             customCalendarView.setSchedules(schedules);
 
         });
@@ -160,7 +168,7 @@ public class CalendarFragment extends Fragment {
         rvSchedules.setLayoutManager(new LinearLayoutManager(requireContext()));
 
         // 🌟 수석님께서 원래 사용하시던 리사이클러뷰 어댑터를 여기에 연결하시면 됩니다!
-         ScheduleAdapter adapter = new ScheduleAdapter(dailySchedules, targetDate, schedule ->{
+         ScheduleAdapter adapter = new ScheduleAdapter(dailySchedules, targetDate, scheduleColors, schedule ->{
              bottomSheetDialog.dismiss();
              // 일정 클릭 시 로직(추후 구현)
              ScheduleAddFragment addFragment = ScheduleAddFragment.newInstanceForEdit(schedule.getId());
@@ -178,6 +186,16 @@ public class CalendarFragment extends Fragment {
         // 5. 화면에 띄우기!
         bottomSheetDialog.show();
     }
+    /** 일정마다 저장된 색을 읽고, 색이 없는 일정은 기본 색(마지막 색의 다음)으로 배정·저장한다. */
+    private Map<Long, Integer> ensureScheduleColors(List<Schedule> schedules) {
+        Map<Long, Integer> colors = new HashMap<>();
+        for (Schedule schedule : schedules) {
+            if (schedule.getId() == null) continue;
+            colors.put(schedule.getId(), colorStore.ensureScheduleColor(schedule.getId()));
+        }
+        return colors;
+    }
+
     private void updateMonthText() {
         int year = customCalendarView.getCurrentYear();
         int month = customCalendarView.getCurrentMonth();

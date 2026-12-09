@@ -35,12 +35,18 @@ import com.example.timetable.repository.CourseRepository;
 import com.example.timetable.ui.dialog.CourseBottomSheet;
 import com.example.timetable.ui.dialog.CourseEditBottomSheet;
 import com.example.timetable.ui.dialog.PeriodTimeBottomSheet;
+import com.example.timetable.utils.ColorPalette;
+import com.example.timetable.utils.ColorStore;
+import com.example.timetable.utils.PaletteColors;
 import com.example.timetable.utils.PeriodTimeCalculator;
 import com.example.timetable.utils.PeriodTimeStore;
 import com.example.timetable.viewmodel.CourseViewModel;
+import com.google.android.material.card.MaterialCardView;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class TimetableFragment extends Fragment {
     private List<Course> courseList = new ArrayList<>();
@@ -50,9 +56,11 @@ public class TimetableFragment extends Fragment {
     private CourseViewModel sharedViewModel;
     private String CURRENT_SEMESTER = "1학년 1학기"; // 현재 학기 고정
     private Spinner spinnerSemester;
+    private ColorStore colorStore;
 
     private RelativeLayout blockLayer; // 시간표 블록을 담을 레이아웃
     private LinearLayout layoutElearning; // 이러닝 과목을 담을 레이아웃
+    private TextView tvElearningHeader;
     private LinearLayout layoutPeriodRows; // 1~10교시 줄을 담을 레이아웃
 
     // 1. 화면 그리기 (onCreateView)
@@ -68,6 +76,7 @@ public class TimetableFragment extends Fragment {
         super.onViewCreated(view, savedInstanceState);
         CourseApiService apiService = RetrofitClient.getInstance().create(CourseApiService.class);
         repository = new CourseRepository(apiService);
+        colorStore = new ColorStore(requireContext());
 
         // ViewModel 초기화 (공유된 뷰모델)
         sharedViewModel = new ViewModelProvider(requireActivity()).get(CourseViewModel.class);
@@ -95,8 +104,8 @@ public class TimetableFragment extends Fragment {
             // 1. 바텀 시트 객체 생성
             CourseEditBottomSheet bottomSheet = CourseEditBottomSheet.newInstance(CURRENT_SEMESTER);
             // 2. 수정 완료 콜백 설정 (새 과목이니까 courseId
-            bottomSheet.setSetupData(null,(request,courseId)->{
-                sharedViewModel.requestCreateCourse(request);
+            bottomSheet.setSetupData(null,(request,courseId,colorNumber)->{
+                sharedViewModel.requestCreateCourse(request, this::assignColorToNewCourse);
             });
             bottomSheet.show(getChildFragmentManager(), "CourseEditBottomSheet");
         });
@@ -126,6 +135,7 @@ public class TimetableFragment extends Fragment {
         });
         // 이러닝 과목 리스트
         layoutElearning = view.findViewById(R.id.layout_elearning_list);
+        tvElearningHeader = view.findViewById(R.id.tv_elearning_header);
 
 
     }
@@ -133,7 +143,7 @@ public class TimetableFragment extends Fragment {
     // =========================================================================
     // 일정 추가
     // =========================================================================
-    private void addSchedule(Course course,RelativeLayout blockLayer){
+    private void addSchedule(Course course,RelativeLayout blockLayer,int colorNumber){
         // 격자 줄(item_period_row)과 같은 dimen 값을 써야 블록이 칸에 맞는다.
         int timeColumnWidth = getResources().getDimensionPixelSize(R.dimen.timetable_label_width);
         int screenWidth = getResources().getDisplayMetrics().widthPixels;
@@ -147,6 +157,7 @@ public class TimetableFragment extends Fragment {
             TextView tvprofessor = block.findViewById(R.id.tv_block_professor);
             tvTitle.setText(course.getTitle());
             tvprofessor.setText(course.getProfessor());
+            applyBlockColor(block, tvTitle, tvprofessor, colorNumber);
 
             int marginLeft = timeColumnWidth + (time.getDayOfWeek() * dayWidth);
             int marginTop = (time.getStartTime() - 1) * timeHeight;
@@ -215,32 +226,45 @@ public class TimetableFragment extends Fragment {
             if (c.isOnline()) elearningCourses.add(c);
             else gridCourses.add(c);
         }
+        Map<Long, Integer> colors = ensureCourseColors(courseList);
         // 🎨 1. 기존에 그려진 블록들 제거 (깨끗이 청소)
         blockLayer.removeAllViews();
         // 🎨 2. 업데이트된 리스트(localCourseList)를 보고 처음부터 다시 예쁘게 그리기
         for (Course c : gridCourses) {
-            addSchedule(c, blockLayer);
+            Integer colorNumber = colors.get(c.getId());
+            addSchedule(c, blockLayer, colorNumber != null ? colorNumber : ColorPalette.NONE);
         }
-        if (elearningCourses.isEmpty()) {
-            layoutElearning.setVisibility(View.GONE);
-        } else {
-            layoutElearning.setVisibility(View.VISIBLE);
-            // 이러닝 과목 리스트 초기화
-            layoutElearning.removeAllViews();
-            for (Course c : elearningCourses) {
-                TextView itemView = (TextView) getLayoutInflater().inflate(R.layout.item_elearning_vertical, layoutElearning, false);
-                // 텍스트 세팅
-                itemView.setText(c.getTitle());
+        showElearningList(elearningCourses, colors);
+    }
 
-                itemView.setOnClickListener(v->{
-                    showCourseBottomSheet(c);
-                });
-
-                layoutElearning.addView(itemView);
-
-            }
+    private void showElearningList(List<Course> elearningCourses, Map<Long, Integer> colors) {
+        layoutElearning.removeAllViews();
+        int visibility = elearningCourses.isEmpty() ? View.GONE : View.VISIBLE;
+        tvElearningHeader.setVisibility(visibility);
+        layoutElearning.setVisibility(visibility);
+        for (Course c : elearningCourses) {
+            Integer colorNumber = colors.get(c.getId());
+            layoutElearning.addView(createElearningItem(c, colorNumber != null ? colorNumber : ColorPalette.NONE));
         }
     }
+
+    private View createElearningItem(Course course, int colorNumber) {
+        View item = getLayoutInflater().inflate(R.layout.item_elearning_vertical, layoutElearning, false);
+        View colorBar = item.findViewById(R.id.view_elearning_color);
+        TextView tvTitle = item.findViewById(R.id.tv_elearning_item_title);
+        TextView tvProfessor = item.findViewById(R.id.tv_elearning_item_professor);
+
+        colorBar.setBackgroundColor(PaletteColors.background(requireContext(), colorNumber));
+        tvTitle.setText(course.getTitle());
+        String professor = course.getProfessor();
+        if (professor != null && !professor.trim().isEmpty()) {
+            tvProfessor.setText(professor);
+            tvProfessor.setVisibility(View.VISIBLE);
+        }
+        item.setOnClickListener(v -> showCourseBottomSheet(course));
+        return item;
+    }
+
     // =========================================================================
     // 📋 과목 클릭 시 -> 상세 정보 + 수정/삭제 선택지 바텀 시트로 띄우기
     // =========================================================================
@@ -252,20 +276,59 @@ public class TimetableFragment extends Fragment {
             @Override
             public void onEditClick(Course course) {
                 CourseEditBottomSheet editBottomSheet = CourseEditBottomSheet.newInstance(CURRENT_SEMESTER);
-                editBottomSheet.setSetupData(course,(request,courseId)->{
-                    sharedViewModel.requestUpdateCourse(courseId, request);
+                editBottomSheet.setCurrentColor(colorStore.getCourseColor(course.getId()));
+                editBottomSheet.setSetupData(course,(request,courseId,colorNumber)->{
+                    sharedViewModel.requestUpdateCourse(courseId, request,
+                            id -> colorStore.setCourseColor(id, colorNumber));
                 });
                 editBottomSheet.show(getChildFragmentManager(), "CourseEditBottomSheet");
             }
             @Override
             public void onDeleteClick(Course course) {
                 // 서버로 삭제 요청 보내기 (DELETE API)
-                sharedViewModel.requestDeleteCourse(course.getId());
+                sharedViewModel.requestDeleteCourse(course.getId(), colorStore::removeCourseColor);
             }
         });
 
         // 프래그먼트 매니저를 통해 화면에 띄웁니다!
         bottomSheet.show(getChildFragmentManager(), "CourseBottomSheet");
+    }
+
+    // =========================================================================
+    // 과목 색
+    // =========================================================================
+    /** 학기 과목들의 저장된 색을 읽고, 색이 없는 과목은 이 학기에서 덜 쓴 색으로 배정·저장한다. */
+    private Map<Long, Integer> ensureCourseColors(List<Course> courses) {
+        List<Long> ids = new ArrayList<>();
+        Map<Long, Integer> colors = new HashMap<>();
+        for (Course c : courses) {
+            if (c.getId() == null) continue;
+            ids.add(c.getId());
+            colors.put(c.getId(), colorStore.getCourseColor(c.getId()));
+        }
+        Map<Long, Integer> assigned = ColorPalette.assignMissingCourseColors(ids, colors);
+        for (Map.Entry<Long, Integer> entry : assigned.entrySet()) {
+            colorStore.setCourseColor(entry.getKey(), entry.getValue());
+            colors.put(entry.getKey(), entry.getValue());
+        }
+        return colors;
+    }
+
+    // 새 과목은 아직 목록에 들어가기 전이라, 같은 학기 기존 과목들의 색만 보고 고른다.
+    private void assignColorToNewCourse(Course created) {
+        if (created.getId() == null) return;
+        List<Integer> used = new ArrayList<>();
+        for (Course c : sharedViewModel.getCoursesBySemester(created.getSemester())) {
+            if (c.getId() != null) used.add(colorStore.getCourseColor(c.getId()));
+        }
+        colorStore.setCourseColor(created.getId(), ColorPalette.pickForCourse(used));
+    }
+
+    private void applyBlockColor(View block, TextView tvTitle, TextView tvProfessor, int colorNumber) {
+        ((MaterialCardView) block).setCardBackgroundColor(PaletteColors.background(requireContext(), colorNumber));
+        int textColor = PaletteColors.text(requireContext(), colorNumber);
+        tvTitle.setTextColor(textColor);
+        tvProfessor.setTextColor(textColor);
     }
 
     // 🪄 DP 단위를 실제 픽셀(PX)로 변환해 주는 마법의 함수

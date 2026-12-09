@@ -44,6 +44,32 @@
                     android:inputType="text" />
             </com.google.android.material.textfield.TextInputLayout>
 
+            <TextView
+                android:id="@+id/tv_credit_label"
+                style="@style/Widget.TimeTable.FieldLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_m"
+                android:layout_marginBottom="@dimen/space_xs"
+                android:labelFor="@id/spinner_credit"
+                android:text="학점 (필수)" />
+
+            <Spinner
+                android:id="@+id/spinner_credit"
+                style="@style/Widget.TimeTable.SpinnerField"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/touch_min" />
+
+            <!-- liveRegion: 오류가 나타나면 스크린 리더가 바로 읽는다 -->
+            <TextView
+                android:id="@+id/tv_credit_error"
+                style="@style/Widget.TimeTable.ErrorText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_xs"
+                android:accessibilityLiveRegion="polite"
+                android:visibility="gone" />
+
             <com.google.android.material.textfield.TextInputLayout
                 style="@style/Widget.TimeTable.TextField"
                 android:layout_width="match_parent"
@@ -93,20 +119,51 @@
                 android:textSize="@dimen/text_body"
                 android:text="온라인" />
 
+            <!-- 온라인 과목이면 시간 입력 전체를 숨긴다 -->
             <LinearLayout
-                android:id="@+id/layout_schedule_container"
+                android:id="@+id/layout_time_section"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:id="@+id/layout_schedule_container"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_m"
+                    android:orientation="vertical" />
+
+                <Button
+                    android:id="@+id/btn_add_time"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_s"
+                    android:text="+ 시간 추가" />
+            </LinearLayout>
+
+            <!-- 수정 모드에서만 보인다 -->
+            <LinearLayout
+                android:id="@+id/layout_color_section"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_m"
-                android:orientation="vertical" />
+                android:orientation="vertical"
+                android:visibility="gone">
 
-            <Button
-                android:id="@+id/btn_add_time"
-                style="@style/Widget.Material3.Button.TextButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/space_s"
-                android:text="+ 시간 추가" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="@dimen/space_s"
+                    android:text="색"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    android:textSize="@dimen/text_label" />
+
+                <com.example.timetable.ui.widget.ColorPickerView
+                    android:id="@+id/color_picker_course"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" />
+            </LinearLayout>
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 

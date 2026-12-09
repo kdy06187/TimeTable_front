@@ -46,6 +46,8 @@ public class CustomCalendarView extends View {
     private Calendar calendar = Calendar.getInstance();
     // 일정 데이터를 저장할 리스트
     private List<Schedule> scheduleList = new ArrayList<>();
+    // 일정 id → 색 번호(1~8). 없으면 색 없음으로 그린다.
+    private Map<Long, Integer> scheduleColors = new HashMap<>();
 
     private final String[] WEEK_DAYS = {"일", "월", "화", "수", "목", "금", "토"};
 
@@ -115,6 +117,11 @@ public class CustomCalendarView extends View {
     public void setSchedules(List<Schedule> schedules){
         this.scheduleList = schedules;
         invalidate(); // 데이터 변경 시 화면 갱신
+    }
+
+    public void setScheduleColors(Map<Long, Integer> colors){
+        this.scheduleColors = colors != null ? colors : new HashMap<>();
+        invalidate();
     }
 
     // =====================월 변경======================================
@@ -225,6 +232,14 @@ public class CustomCalendarView extends View {
             canvas.drawText(String.valueOf(day), x, y, textPaint);
         }
     }
+    // 색 자원은 그릴 때마다 읽어서 라이트·다크 전환을 그대로 따른다.
+    private void applyScheduleColor(Schedule schedule){
+        Integer number = scheduleColors.get(schedule.getId());
+        int colorNumber = number != null ? number : ColorPalette.NONE;
+        barPaint.setColor(PaletteColors.background(getContext(), colorNumber));
+        barTextPaint.setColor(PaletteColors.text(getContext(), colorNumber));
+    }
+
     // 일정 바 그리기
     private void drawSchedules(Canvas canvas){
         if (scheduleList == null || scheduleList.isEmpty()) return;
@@ -277,6 +292,7 @@ public class CustomCalendarView extends View {
                         currentLevel = dailyLevels[d];
                     }
                 }
+                applyScheduleColor(schedule);
                 // 🌟 2. 층수를 반영하여 Y좌표(Top) 오프셋을 동적으로 계산!
                 // 0층이면 80f, 1층이면 80f + 48f, 2층이면 80f + 96f... 밑으로 내려갑니다.
                 float dynamicTopOffset = baseTopOffset + (currentLevel * (barHeight + barSpacing));

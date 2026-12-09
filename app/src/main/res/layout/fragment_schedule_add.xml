@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
@@ -27,143 +28,171 @@
             android:layout_centerInParent="true"
             android:text="새 일정" />
 
-        <!-- 삭제는 error 색, 저장은 진한 글자색으로 두 버튼을 구분한다 -->
-        <Button
-            android:id="@+id/btn_delete_schedule"
-            style="@style/Widget.Material3.Button.TextButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_centerVertical="true"
-            android:layout_toStartOf="@+id/btn_save_schedule"
-            android:text="삭제"
-            android:textSize="@dimen/text_body"
-            android:textStyle="bold"
-            android:textColor="?attr/colorError" />
-
-        <Button
-            android:id="@+id/btn_save_schedule"
-            style="@style/Widget.Material3.Button.TextButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_alignParentEnd="true"
-            android:layout_centerVertical="true"
-            android:text="저장"
-            android:textSize="@dimen/text_body"
-            android:textStyle="bold"
-            android:textColor="?attr/colorOnSurface" />
     </RelativeLayout>
 
     <View style="@style/Widget.TimeTable.Divider" />
 
-    <LinearLayout
+    <!-- 높이 0 + weight: 아래 버튼 영역을 뺀 나머지만 스크롤된다 -->
+    <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="vertical"
-        android:padding="@dimen/space_l">
-
-        <EditText
-            android:id="@+id/et_schedule_title"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:hint="일정 제목"
-            android:inputType="text"
-            android:textSize="@dimen/text_title"
-            android:textColor="?attr/colorOnSurface"
-            android:textColorHint="?attr/colorOnSurfaceVariant"
-            android:layout_marginBottom="@dimen/space_xl" />
+        android:layout_height="0dp"
+        android:layout_weight="1">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:layout_marginBottom="@dimen/space_xl">
+            android:padding="@dimen/space_l">
+
+            <EditText
+                android:id="@+id/et_schedule_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="일정 제목"
+                android:inputType="text"
+                android:textSize="@dimen/text_title"
+                android:textColor="?attr/colorOnSurface"
+                android:textColorHint="?attr/colorOnSurfaceVariant"
+                android:layout_marginBottom="@dimen/space_xl" />
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:layout_marginBottom="@dimen/space_m">
+                android:orientation="vertical"
+                android:layout_marginBottom="@dimen/space_xl">
 
-                <TextView
-                    android:layout_width="40dp"
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="시작"
-                    android:textSize="@dimen/text_label"
-                    android:textColor="?attr/colorOnSurfaceVariant" />
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:layout_marginBottom="@dimen/space_m">
 
-                <!-- 날짜·시간은 눌러서 고르는 칸이라 연한 톤 알약 버튼으로 보인다 -->
-                <Button
-                    android:id="@+id/tv_start_date"
-                    style="@style/Widget.Material3.Button.TonalButton"
-                    android:layout_width="0dp"
-                    android:layout_height="@dimen/touch_min"
-                    android:layout_weight="1"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:text="2026. 3. 25. (수)"
-                    android:textSize="@dimen/text_body" />
+                    <TextView
+                        android:layout_width="40dp"
+                        android:layout_height="wrap_content"
+                        android:text="시작"
+                        android:textSize="@dimen/text_label"
+                        android:textColor="?attr/colorOnSurfaceVariant" />
 
-                <Button
-                    android:id="@+id/tv_start_time"
-                    style="@style/Widget.Material3.Button.TonalButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="@dimen/touch_min"
-                    android:layout_marginStart="@dimen/space_s"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:text="오전 9:00"
-                    android:textSize="@dimen/text_body" />
+                    <!-- 날짜·시간은 눌러서 고르는 칸이라 연한 톤 알약 버튼으로 보인다 -->
+                    <Button
+                        android:id="@+id/tv_start_date"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="0dp"
+                        android:layout_height="@dimen/touch_min"
+                        android:layout_weight="1"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:text="2026. 3. 25. (수)"
+                        android:textSize="@dimen/text_body" />
+
+                    <Button
+                        android:id="@+id/tv_start_time"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="@dimen/touch_min"
+                        android:layout_marginStart="@dimen/space_s"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:text="오전 9:00"
+                        android:textSize="@dimen/text_body" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+
+                    <TextView
+                        android:layout_width="40dp"
+                        android:layout_height="wrap_content"
+                        android:text="종료"
+                        android:textSize="@dimen/text_label"
+                        android:textColor="?attr/colorOnSurfaceVariant" />
+
+                    <Button
+                        android:id="@+id/tv_end_date"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="0dp"
+                        android:layout_height="@dimen/touch_min"
+                        android:layout_weight="1"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:text="2026. 3. 25. (수)"
+                        android:textSize="@dimen/text_body" />
+
+                    <Button
+                        android:id="@+id/tv_end_time"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="@dimen/touch_min"
+                        android:layout_marginStart="@dimen/space_s"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:text="오전 10:00"
+                        android:textSize="@dimen/text_body" />
+                </LinearLayout>
             </LinearLayout>
 
-            <LinearLayout
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/space_s"
+                android:text="색"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:textSize="@dimen/text_label" />
+
+            <com.example.timetable.ui.widget.ColorPickerView
+                android:id="@+id/color_picker_schedule"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/space_xl" />
+
+            <EditText
+                android:id="@+id/et_schedule_memo"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical">
-
-                <TextView
-                    android:layout_width="40dp"
-                    android:layout_height="wrap_content"
-                    android:text="종료"
-                    android:textSize="@dimen/text_label"
-                    android:textColor="?attr/colorOnSurfaceVariant" />
-
-                <Button
-                    android:id="@+id/tv_end_date"
-                    style="@style/Widget.Material3.Button.TonalButton"
-                    android:layout_width="0dp"
-                    android:layout_height="@dimen/touch_min"
-                    android:layout_weight="1"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:text="2026. 3. 25. (수)"
-                    android:textSize="@dimen/text_body" />
-
-                <Button
-                    android:id="@+id/tv_end_time"
-                    style="@style/Widget.Material3.Button.TonalButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="@dimen/touch_min"
-                    android:layout_marginStart="@dimen/space_s"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:text="오전 10:00"
-                    android:textSize="@dimen/text_body" />
-            </LinearLayout>
+                android:hint="메모 추가"
+                android:inputType="textMultiLine"
+                android:lines="5"
+                android:gravity="top"
+                android:padding="@dimen/space_m"
+                android:textColor="?attr/colorOnSurface"
+                android:textColorHint="?attr/colorOnSurfaceVariant"
+                android:background="@drawable/bg_field_outline" />
         </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
 
-        <EditText
-            android:id="@+id/et_schedule_memo"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:hint="메모 추가"
-            android:inputType="textMultiLine"
-            android:lines="5"
-            android:gravity="top"
-            android:padding="@dimen/space_m"
-            android:textColor="?attr/colorOnSurface"
-            android:textColorHint="?attr/colorOnSurfaceVariant"
-            android:background="@drawable/bg_field_outline" />
+    <LinearLayout
+        android:id="@+id/layout_schedule_actions"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:paddingHorizontal="@dimen/space_xl"
+        android:paddingTop="@dimen/space_s"
+        android:paddingBottom="@dimen/space_l">
+
+        <!-- 수정 모드에서만 보인다 -->
+        <Button
+            android:id="@+id/btn_delete_schedule"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/list_row_height"
+            android:layout_marginEnd="@dimen/space_s"
+            android:minWidth="@dimen/touch_min"
+            android:text="삭제"
+            android:textColor="?attr/colorError"
+            android:visibility="gone"
+            app:strokeColor="?attr/colorError" />
+
+        <Button
+            android:id="@+id/btn_save_schedule"
+            style="@style/Widget.Material3.Button"
+            android:layout_width="0dp"
+            android:layout_height="@dimen/list_row_height"
+            android:layout_weight="1"
+            android:text="저장" />
     </LinearLayout>
 </LinearLayout>

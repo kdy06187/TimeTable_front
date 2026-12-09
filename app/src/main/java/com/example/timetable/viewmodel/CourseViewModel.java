@@ -59,11 +59,18 @@ public class CourseViewModel extends ViewModel {
     }
 
     public void requestCreateCourse(CourseCreateRequestDto request) {
+        requestCreateCourse(request, null);
+    }
+
+    // 목록을 바꾸기 전에 알려 주어, 화면이 다시 그려질 때 성공 후 처리(예: 색 저장)가 이미 끝나 있게 한다.
+    public void requestCreateCourse(CourseCreateRequestDto request, SuccessListener<Course> onCreated) {
         repository.createCourse(request, new CourseRepository.DataCallback<CourseResponseDto>() {
             @Override
             public void onSuccess(CourseResponseDto dto) {
+                Course created = CourseMapper.toEntity(dto);
+                if (onCreated != null) onCreated.onSuccess(created);
                 List<Course> newList = copyOfCourses();
-                newList.add(CourseMapper.toEntity(dto));
+                newList.add(created);
                 allCourses.setValue(newList);
             }
 
@@ -75,9 +82,14 @@ public class CourseViewModel extends ViewModel {
     }
 
     public void requestUpdateCourse(Long courseId, CourseCreateRequestDto request) {
+        requestUpdateCourse(courseId, request, null);
+    }
+
+    public void requestUpdateCourse(Long courseId, CourseCreateRequestDto request, SuccessListener<Long> onUpdated) {
         repository.updateCourse(courseId, request, new CourseRepository.DataCallback<CourseResponseDto>() {
             @Override
             public void onSuccess(CourseResponseDto dto) {
+                if (onUpdated != null) onUpdated.onSuccess(courseId);
                 allCourses.setValue(replaceCourse(copyOfCourses(), CourseMapper.toEntity(dto)));
             }
 
@@ -104,9 +116,14 @@ public class CourseViewModel extends ViewModel {
     }
 
     public void requestDeleteCourse(Long courseId){
+        requestDeleteCourse(courseId, null);
+    }
+
+    public void requestDeleteCourse(Long courseId, SuccessListener<Long> onDeleted){
         repository.deleteCourse(courseId, new CourseRepository.ActionCallback(){
             @Override
             public void onSuccess() {
+                if (onDeleted != null) onDeleted.onSuccess(courseId);
                 List<Course> newList = copyOfCourses();
                 newList.removeIf(c -> c.getId().equals(courseId));
                 allCourses.setValue(newList);

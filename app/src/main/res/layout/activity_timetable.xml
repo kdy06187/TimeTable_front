@@ -91,6 +91,17 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical" />
 
+                <TextView
+                    android:id="@+id/tv_elearning_header"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_l"
+                    android:paddingHorizontal="@dimen/space_s"
+                    android:text="온라인 강의"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    android:textSize="@dimen/text_label"
+                    android:visibility="gone" />
+
                 <LinearLayout
                     android:id="@+id/layout_elearning_list"
                     android:layout_width="match_parent"

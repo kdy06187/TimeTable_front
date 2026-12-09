@@ -10,14 +10,19 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.timetable.R;
 import com.example.timetable.entity.Schedule;
+import com.example.timetable.utils.ColorPalette;
+import com.example.timetable.utils.PaletteColors;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 public class ScheduleAdapter extends RecyclerView.Adapter<ScheduleAdapter.ViewHolder> {
     // 일정 리스트
     List<Schedule> schedules;
     private final String targetDate;
+    // 일정 id → 색 번호(1~8). 없으면 색 없음으로 그린다.
+    private final Map<Long, Integer> colorNumbers;
 
     // 클릭 리스너 인터페이스
     public interface OnItemClickListener{
@@ -26,9 +31,10 @@ public class ScheduleAdapter extends RecyclerView.Adapter<ScheduleAdapter.ViewHo
     private final OnItemClickListener listener;
 
     // 생성자
-    public ScheduleAdapter(List<Schedule> lists, String targetDate,OnItemClickListener listener){
+    public ScheduleAdapter(List<Schedule> lists, String targetDate, Map<Long, Integer> colorNumbers, OnItemClickListener listener){
         this.schedules = lists;
         this.targetDate = targetDate;
+        this.colorNumbers = colorNumbers;
         this.listener = listener;
     }
     // setter
@@ -58,6 +64,8 @@ public class ScheduleAdapter extends RecyclerView.Adapter<ScheduleAdapter.ViewHo
 
         // 일정 제목 설정
         holder.tvTitle.setText(schedule.getTitle());
+        holder.colorMark.setBackgroundColor(
+                PaletteColors.background(holder.itemView.getContext(), colorNumberOf(schedule)));
         // 일정 시간 파싱 및 설정
         if(startDate.equals(endDate)){
             holder.tvTime.setText(startTime + " ~ " + endTime);
@@ -79,6 +87,11 @@ public class ScheduleAdapter extends RecyclerView.Adapter<ScheduleAdapter.ViewHo
         });
     }
 
+    private int colorNumberOf(Schedule schedule) {
+        Integer number = colorNumbers.get(schedule.getId());
+        return number != null ? number : ColorPalette.NONE;
+    }
+
     // RecyclerView.Adapter 메서드
     @Override
     public int getItemCount(){
@@ -89,8 +102,10 @@ public class ScheduleAdapter extends RecyclerView.Adapter<ScheduleAdapter.ViewHo
     static class ViewHolder extends RecyclerView.ViewHolder{
         TextView tvTitle;
         TextView tvTime;
+        View colorMark;
         public ViewHolder(@NonNull View itemView){
             super(itemView);
+            colorMark = itemView.findViewById(R.id.view_item_schedule_color);
             tvTitle = itemView.findViewById(R.id.tv_item_schedule_title);
             tvTime = itemView.findViewById(R.id.tv_item_schedule_time);
         }

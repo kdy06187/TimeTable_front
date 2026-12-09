@@ -4,6 +4,7 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
@@ -22,6 +23,9 @@ import com.example.timetable.dto.CourseTimeDto;
 import com.example.timetable.entity.Course;
 import com.example.timetable.entity.CourseTime;
 import com.example.timetable.mapper.CourseMapper;
+import com.example.timetable.ui.widget.ColorPickerView;
+import com.example.timetable.utils.ColorPalette;
+import com.example.timetable.utils.CreditChoice;
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
 
 import java.util.ArrayList;
@@ -33,6 +37,10 @@ public class CourseEditBottomSheet extends BottomSheetDialogFragment {
     private Course course;
     private OnSaveListener saveListener;
     private LinearLayout scheduleContainer;
+    private View timeSection;
+    private Spinner spCredit;
+    private TextView tvCreditError;
+    private int currentColor = ColorPalette.NONE;
 
     public static CourseEditBottomSheet newInstance(String semester) {
         CourseEditBottomSheet bottomSheet = new CourseEditBottomSheet();
@@ -47,11 +55,16 @@ public class CourseEditBottomSheet extends BottomSheetDialogFragment {
         // Required empty public constructor
     }
     public interface OnSaveListener {
-        void onSave(CourseCreateRequestDto request, Long courseId);
+        // colorNumber: 수정 모드에서 고른 색(1~8). 새 과목이면 0.
+        void onSave(CourseCreateRequestDto request, Long courseId, int colorNumber);
     }
     public void setSetupData(Course course, OnSaveListener saveListener) {
         this.course = course;
         this.saveListener = saveListener;
+    }
+
+    public void setCurrentColor(int colorNumber) {
+        this.currentColor = colorNumber;
     }
 
     @Override
@@ -77,9 +90,15 @@ public class CourseEditBottomSheet extends BottomSheetDialogFragment {
         EditText etProfessor = view.findViewById(R.id.et_professor);
         EditText etRoom = view.findViewById(R.id.et_room);
         scheduleContainer = view.findViewById(R.id.layout_schedule_container);
+        timeSection = view.findViewById(R.id.layout_time_section);
+        spCredit = view.findViewById(R.id.spinner_credit);
+        tvCreditError = view.findViewById(R.id.tv_credit_error);
         Button btnAddTime = view.findViewById(R.id.btn_add_time);
         Button btnSave = view.findViewById(R.id.btn_save_course);
         CheckBox cbIsOnline = view.findViewById(R.id.cb_isOnline);
+        View colorSection = view.findViewById(R.id.layout_color_section);
+        ColorPickerView colorPicker = view.findViewById(R.id.color_picker_course);
+        setupCreditSpinner();
         //=====================수정모드에 따라 텍스트 수정=============================================
         if(course != null) {
             if (tvHeader != null) tvHeader.setText("수업 수정");
@@ -89,6 +108,9 @@ public class CourseEditBottomSheet extends BottomSheetDialogFragment {
             etProfessor.setText(course.getProfessor());
             etRoom.setText(course.getRoom());
             cbIsOnline.setChecked(course.isOnline());
+            spCredit.setSelection(CreditChoice.positionOf(course.getCredit()));
+            colorSection.setVisibility(View.VISIBLE);
+            colorPicker.setSelectedNumber(currentColor);
 
             if (course.getTimes() != null) {
                 for (CourseTime time : course.getTimes()) {
@@ -100,58 +122,98 @@ public class CourseEditBottomSheet extends BottomSheetDialogFragment {
             if(tvHeader != null) tvHeader.setText("새 수업 추가");
             addScheduleInputRow(null);
         }
+        timeSection.setVisibility(cbIsOnline.isChecked() ? View.GONE : View.VISIBLE);
+        cbIsOnline.setOnCheckedChangeListener((button, checked) -> showTimeSection(!checked));
         //==================================각 버튼 리스너 설정=========================================
         btnAddTime.setOnClickListener(v-> addScheduleInputRow(null));
 
         btnSave.setOnClickListener(v ->{
-            // 입력값 가져오기
             String title = etTitle.getText().toString().trim();
             String professor = etProfessor.getText().toString().trim();
             String room = etRoom.getText().toString().trim();
             boolean isOnline = cbIsOnline.isChecked();
-            // 일정 정보는 여러 개일 수 있으므로 -> List로 묶어서 DTO에 담기
-            List<CourseTimeDto> times = new ArrayList<>();
-            // scheduleContainer 안에 있는 모든 행을 순회하면서 ->
-            // 각 행의 스피너에서 선택된 값을 읽어서 ->
-            // CourseTimeDto 객체로 만들어서 리스트에 추가
-            for(int i = 0; i<scheduleContainer.getChildCount();i++){
-                View rowView = scheduleContainer.getChildAt(i);
-                Spinner spDay = rowView.findViewById(R.id.spinner_day);
-                Spinner spStart = rowView.findViewById(R.id.spinner_start_period);
-                Spinner spEnd = rowView.findViewById(R.id.spinner_end_period);
+            Integer credit = CreditChoice.creditAt(spCredit.getSelectedItemPosition());
 
-                int day = spDay.getSelectedItemPosition();
-                int start = spStart.getSelectedItemPosition() + 1;
-                int end = spEnd.getSelectedItemPosition() + 1;
-
-                if(end < start) {
-                    // 종료 교시가 시작 교시보다 빠르면 -> 오류 메시지 띄우고 저장 중단
-                    Toast.makeText(requireContext(), "종료 교시는 시작 교시보다 빠를 수 없습니다.", Toast.LENGTH_SHORT).show();
-                    return;
-                }
-
-                int count = end - start + 1;
-                times.add(new CourseTimeDto(day, start, count));
-            }
-            // 필수 입력값 체크
             if (title.isEmpty()) {
                 Toast.makeText(getActivity(), "과목명은 필수입니다.", Toast.LENGTH_SHORT).show();
                 return;
             }
-            //dto 만들어서 리스너에 전달
+            // 수정 모드에서 학점이 비어 있으면 null로 보내 서버 값을 그대로 둔다.
+            if (course == null && credit == null) {
+                showCreditError("학점을 선택해 주세요.");
+                return;
+            }
+
+            List<CourseTimeDto> times = isOnline ? new ArrayList<>() : readTimes();
+            if (times == null) return;
+
             CourseCreateRequestDto request = new CourseCreateRequestDto(
                     CURRENT_SEMESTER,
                     title,
                     professor,
                     room,
                     isOnline,
+                    credit,
                     times);
 
             Long updateId = course != null ? course.getId() : null;
-            if (saveListener != null) saveListener.onSave(request, updateId);
+            int colorNumber = course != null ? colorPicker.getSelectedNumber() : ColorPalette.NONE;
+            if (saveListener != null) saveListener.onSave(request, updateId, colorNumber);
             dismiss();
         });
 
+    }
+
+    private void setupCreditSpinner() {
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(requireContext(),
+                android.R.layout.simple_spinner_dropdown_item, CreditChoice.labels());
+        spCredit.setAdapter(adapter);
+        spCredit.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                if (position != CreditChoice.NOT_SELECTED) tvCreditError.setVisibility(View.GONE);
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {
+            }
+        });
+    }
+
+    private void showCreditError(String message) {
+        tvCreditError.setText(message);
+        tvCreditError.setVisibility(View.VISIBLE);
+        // 스피너는 터치 모드에서 포커스를 받지 않아 오류 칸이 보이도록 스크롤만 맞춘다.
+        spCredit.getParent().requestChildFocus(spCredit, spCredit);
+    }
+
+    private void showTimeSection(boolean visible) {
+        timeSection.setVisibility(visible ? View.VISIBLE : View.GONE);
+        if (visible && scheduleContainer.getChildCount() == 0) addScheduleInputRow(null);
+    }
+
+    /** 시간 줄들을 읽는다. 종료 교시가 시작보다 빠른 줄이 있으면 안내하고 null을 돌려준다. */
+    @Nullable
+    private List<CourseTimeDto> readTimes() {
+        List<CourseTimeDto> times = new ArrayList<>();
+        for (int i = 0; i < scheduleContainer.getChildCount(); i++) {
+            View rowView = scheduleContainer.getChildAt(i);
+            Spinner spDay = rowView.findViewById(R.id.spinner_day);
+            Spinner spStart = rowView.findViewById(R.id.spinner_start_period);
+            Spinner spEnd = rowView.findViewById(R.id.spinner_end_period);
+
+            int day = spDay.getSelectedItemPosition();
+            int start = spStart.getSelectedItemPosition() + 1;
+            int end = spEnd.getSelectedItemPosition() + 1;
+
+            if (end < start) {
+                Toast.makeText(requireContext(), "종료 교시는 시작 교시보다 빠를 수 없습니다.", Toast.LENGTH_SHORT).show();
+                return null;
+            }
+            // 서버 형식은 (요일, 시작 교시, 교시 수)다.
+            times.add(new CourseTimeDto(day, start, end - start + 1));
+        }
+        return times;
     }
 
     private void addScheduleInputRow(@Nullable CourseTime time) {

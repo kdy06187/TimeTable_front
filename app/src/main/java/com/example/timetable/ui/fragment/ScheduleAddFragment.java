@@ -13,6 +13,9 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.Nullable;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 
@@ -23,6 +26,8 @@ import com.example.timetable.entity.Schedule;
 import com.example.timetable.network.RetrofitClient;
 import com.example.timetable.network.ScheduleApiService;
 import com.example.timetable.repository.ScheduleRepository;
+import com.example.timetable.ui.widget.ColorPickerView;
+import com.example.timetable.utils.ColorStore;
 import com.example.timetable.viewmodel.CourseViewModel;
 import com.example.timetable.viewmodel.ScheduleViewModel;
 
@@ -47,6 +52,8 @@ public class ScheduleAddFragment extends Fragment {
     private Calendar startCalendar, endCalendar;
 
     private ScheduleViewModel scheduleViewModel;
+    private ColorStore colorStore;
+    private ColorPickerView colorPicker;
     // 🌟 2. 아키텍트의 화면 진입점 (생성 모드)
     public static ScheduleAddFragment newInstanceForCreate(String date) {
         ScheduleAddFragment fragment = new ScheduleAddFragment();
@@ -87,6 +94,8 @@ public class ScheduleAddFragment extends Fragment {
         tvTopTitle = view.findViewById(R.id.tv_top_title);
         etTitle = view.findViewById(R.id.et_schedule_title);
         etMemo = view.findViewById(R.id.et_schedule_memo);
+        colorPicker = view.findViewById(R.id.color_picker_schedule);
+        colorStore = new ColorStore(requireContext());
 
         tvStartDate = view.findViewById(R.id.tv_start_date);
         tvStartTime = view.findViewById(R.id.tv_start_time);
@@ -104,6 +113,8 @@ public class ScheduleAddFragment extends Fragment {
         endCalendar.add(Calendar.HOUR_OF_DAY, 1); // 종료 시간은 시작 시간보다 1시간 뒤로 설정
 
         setupInitialData();
+        btnDelete.setVisibility(currentScheduleId != null ? View.VISIBLE : View.GONE);
+        keepAboveSystemBars(view.findViewById(R.id.layout_schedule_actions));
         // 리스너 설정
         tvStartDate.setOnClickListener(v-> showDatePicker(startCalendar,true));
         tvEndDate.setOnClickListener(v-> showDatePicker(endCalendar,false));
@@ -128,17 +139,21 @@ public class ScheduleAddFragment extends Fragment {
             SimpleDateFormat isoFormat = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.KOREAN);
             String startDateTime = isoFormat.format(startCalendar.getTime());
             String endDateTime = isoFormat.format(endCalendar.getTime());
+            int colorNumber = colorPicker.getSelectedNumber();
 
             if (currentScheduleId == null) {
                 // [생성 모드]
                 ScheduleCreateRequestDto requestdto = new ScheduleCreateRequestDto(title, memo, startDateTime, endDateTime);
-                scheduleViewModel.requestCreateSchedule(requestdto);
+                scheduleViewModel.requestCreateSchedule(requestdto, created -> {
+                    if (created.getId() != null) colorStore.setScheduleColor(created.getId(), colorNumber);
+                });
                 Toast.makeText(requireContext(), "새 일정을 저장했습니다.", Toast.LENGTH_SHORT).show();
             }
             else {
                 // [수정 모드] (DTO 이름은 프로젝트에 맞게 수정하세요)
                 ScheduleCreateRequestDto requestdto = new ScheduleCreateRequestDto(title, memo, startDateTime, endDateTime);
-                scheduleViewModel.requestUpdateSchedule(currentScheduleId, requestdto);
+                scheduleViewModel.requestUpdateSchedule(currentScheduleId, requestdto,
+                        id -> colorStore.setScheduleColor(id, colorNumber));
                 Toast.makeText(requireContext(), "일정을 수정했습니다.", Toast.LENGTH_SHORT).show();
             }
 
@@ -147,7 +162,7 @@ public class ScheduleAddFragment extends Fragment {
 
         btnDelete.setOnClickListener(v -> {
             if(currentScheduleId != null){
-                scheduleViewModel.requestDeleteSchedule(currentScheduleId);
+                scheduleViewModel.requestDeleteSchedule(currentScheduleId, colorStore::removeScheduleColor);
                 requireActivity().getSupportFragmentManager().popBackStack();
             }
         });
@@ -163,6 +178,18 @@ public class ScheduleAddFragment extends Fragment {
         super.onViewCreated(view, savedInstanceState);
     }
 
+    // 전체 화면 위에 그려지므로 내비게이션 바·키보드 높이만큼 아래 여백을 더한다.
+    private void keepAboveSystemBars(View bottomBar) {
+        int basePaddingBottom = bottomBar.getPaddingBottom();
+        ViewCompat.setOnApplyWindowInsetsListener(bottomBar, (v, windowInsets) -> {
+            int types = WindowInsetsCompat.Type.navigationBars() | WindowInsetsCompat.Type.ime();
+            Insets insets = windowInsets.getInsets(types);
+            v.setPadding(v.getPaddingLeft(), v.getPaddingTop(), v.getPaddingRight(),
+                    basePaddingBottom + insets.bottom);
+            return windowInsets;
+        });
+    }
+
     // 🌟 초기 데이터 세팅 함수
     private void setupInitialData() {
         if (getArguments() != null && getArguments().containsKey(ARG_ID)) {
@@ -172,6 +199,7 @@ public class ScheduleAddFragment extends Fragment {
             if (tvTopTitle != null) tvTopTitle.setText("일정 수정");
             etTitle.setText(schedule.getTitle());
             etMemo.setText(schedule.getMemo());
+            colorPicker.setSelectedNumber(colorStore.ensureScheduleColor(currentScheduleId));
 
             // 서버에서 온 원본 날짜를 캘린더 객체에 주입
             try {
@@ -184,6 +212,7 @@ public class ScheduleAddFragment extends Fragment {
         } else {
             // [생성 모드]
             if (tvTopTitle != null) tvTopTitle.setText("새 일정");
+            colorPicker.setSelectedNumber(colorStore.nextScheduleColor());
             String selectedDate = getArguments().getString(ARG_SELECTED_DATE);
             // 만약 특정 날짜(selectedDate)를 넘겨받았다면 해당 날짜로 세팅하는 로직 (선택사항)
             if (selectedDate != null) {
