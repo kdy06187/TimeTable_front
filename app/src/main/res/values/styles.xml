@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 여러 화면이 함께 쓰는 모양. 색은 모두 테마 속성(?attr)에서 읽는다. -->
+<resources>
+
+    <style name="Widget.TimeTable.SheetTitle" parent="">
+        <item name="android:textSize">@dimen/text_title</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+    </style>
+
+    <style name="Widget.TimeTable.FieldLabel" parent="">
+        <item name="android:textSize">@dimen/text_caption</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+    </style>
+
+    <style name="Widget.TimeTable.IconButton" parent="">
+        <item name="android:layout_width">@dimen/touch_min</item>
+        <item name="android:layout_height">@dimen/touch_min</item>
+        <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
+        <item name="android:scaleType">center</item>
+        <item name="tint">?attr/colorOnSurface</item>
+    </style>
+
+    <style name="Widget.TimeTable.TextField" parent="Widget.Material3.TextInputLayout.OutlinedBox">
+        <item name="boxCornerRadiusTopStart">@dimen/radius_field</item>
+        <item name="boxCornerRadiusTopEnd">@dimen/radius_field</item>
+        <item name="boxCornerRadiusBottomStart">@dimen/radius_field</item>
+        <item name="boxCornerRadiusBottomEnd">@dimen/radius_field</item>
+    </style>
+
+    <!-- 눌러서 고르는 칸임을 보이도록 외곽선 + ▾ -->
+    <style name="Widget.TimeTable.SpinnerField" parent="">
+        <item name="android:background">@drawable/bg_spinner_field</item>
+        <item name="android:minHeight">@dimen/touch_min</item>
+        <item name="android:paddingEnd">28dp</item>
+    </style>
+
+    <style name="Widget.TimeTable.Divider" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">@dimen/divider</item>
+        <item name="android:background">?attr/colorOutlineVariant</item>
+    </style>
+
+    <!-- 아이콘 + 글자로 된 목록 줄 (시트 안 "수정", "삭제") -->
+    <style name="Widget.TimeTable.ListAction" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">@dimen/list_row_height</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:drawablePadding">@dimen/space_l</item>
+        <item name="android:textSize">@dimen/text_body</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="drawableTint">?attr/colorOnSurface</item>
+        <item name="android:background">?attr/selectableItemBackground</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <style name="Widget.TimeTable.ErrorText" parent="">
+        <item name="android:textSize">@dimen/text_caption</item>
+        <item name="android:textColor">?attr/colorError</item>
+        <item name="drawableStartCompat">@drawable/ic_error_small</item>
+        <item name="android:drawablePadding">@dimen/space_xs</item>
+        <item name="drawableTint">?attr/colorError</item>
+        <item name="android:gravity">center_vertical</item>
+    </style>
+</resources>

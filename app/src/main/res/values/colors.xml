@@ -1,5 +1,47 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 라이트 테마 색. 다크 값은 values-night/colors.xml 에 같은 이름으로 있다. -->
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+
+    <!-- 기본 색 (무채색, 빨강은 오류·삭제에만) -->
+    <color name="color_bg">#FFFFFF</color>
+    <color name="color_surface">#F4F5F7</color>
+    <color name="color_text">#1B1D22</color>
+    <color name="color_text_sub">#5F6368</color>
+    <color name="color_divider">#E3E5E8</color>
+    <color name="color_field_border">#8A8F98</color>
+    <color name="color_accent">#202124</color>
+    <color name="color_on_accent">#FFFFFF</color>
+    <color name="color_accent_tonal">#ECEEF1</color>
+    <color name="color_bar">#3C4043</color>
+    <color name="color_error">#C62828</color>
+    <color name="color_snackbar_bg">#2F3136</color>
+    <color name="color_snackbar_text">#F1F3F4</color>
+    <color name="color_snackbar_action">#F1F3F4</color>
+    <color name="color_scrim">#73000000</color>
+    <color name="color_cal_sun">@color/color_text</color>
+    <color name="color_cal_sat">@color/color_text</color>
+
+    <!-- 과목 블록 팔레트 8색 (배경 / 글자) -->
+    <color name="course_1">#F28B82</color>
+    <color name="course_1_on">#202124</color>
+    <color name="course_2">#FFF475</color>
+    <color name="course_2_on">#202124</color>
+    <color name="course_3">#8AB4F8</color>
+    <color name="course_3_on">#202124</color>
+    <color name="course_4">#FDCFE8</color>
+    <color name="course_4_on">#202124</color>
+    <color name="course_5">#81C995</color>
+    <color name="course_5_on">#202124</color>
+    <color name="course_6">#C58AF9</color>
+    <color name="course_6_on">#202124</color>
+    <color name="course_7">#FBBC04</color>
+    <color name="course_7_on">#202124</color>
+    <color name="course_8">#78D9EC</color>
+    <color name="course_8_on">#202124</color>
+    <!-- 색이 정해지지 않은 과목 -->
+    <color name="course_none">#E3F2FD</color>
+    <color name="course_none_on">#1565C0</color>
+    <color name="course_block_stroke">#1F000000</color>
 </resources>

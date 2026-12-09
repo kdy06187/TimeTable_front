@@ -1,45 +1,62 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 입력 영역만 스크롤하고 "완료"는 맨 아래에 고정한다 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:padding="24dp"
     android:background="@drawable/bg_bottom_sheet">
 
+    <com.google.android.material.bottomsheet.BottomSheetDragHandleView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
     <TextView
+        android:id="@+id/tv_dialog_header"
+        style="@style/Widget.TimeTable.SheetTitle"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:id="@+id/tv_dialog_header"
-        android:text="새 과목 추가"
-        android:textSize="20sp"
-        android:textStyle="bold"
-        android:textColor="#333333"
-        android:layout_marginBottom="16dp"/>
+        android:layout_marginHorizontal="@dimen/space_xl"
+        android:layout_marginBottom="@dimen/space_l"
+        android:text="새 과목 추가" />
 
-    <com.google.android.material.textfield.TextInputLayout
+    <!-- 높이 0 + weight: 내용이 넘칠 때만 이 칸이 줄어들어 스크롤된다 -->
+    <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:hint="과목명 (예: 알고리즘)">
+        android:layout_height="0dp"
+        android:layout_weight="1">
 
-        <com.google.android.material.textfield.TextInputEditText
-            android:id="@+id/et_course_title"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:inputType="text"/>
-    </com.google.android.material.textfield.TextInputLayout>
+            android:orientation="vertical"
+            android:paddingHorizontal="@dimen/space_xl">
 
-    <com.google.android.material.textfield.TextInputLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:hint="교수님 성함">
+            <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.TimeTable.TextField"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="과목명 (예: 알고리즘)">
 
-        <com.google.android.material.textfield.TextInputEditText
-            android:id="@+id/et_professor"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:inputType="text"/>
-    </com.google.android.material.textfield.TextInputLayout>
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/et_course_title"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="text" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.TimeTable.TextField"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_m"
+                android:hint="교수님 성함">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/et_professor"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="text" />
+            </com.google.android.material.textfield.TextInputLayout>
 
 <!--    <com.google.android.material.textfield.TextInputLayout-->
 <!--        android:layout_width="match_parent"-->
@@ -53,48 +70,53 @@
 <!--            android:layout_height="wrap_content"-->
 <!--            android:inputType="number"/>-->
 <!--    </com.google.android.material.textfield.TextInputLayout>-->
-    <com.google.android.material.textfield.TextInputLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:hint="강의실 (예: 공학관 301호)">
-        <com.google.android.material.textfield.TextInputEditText
-            android:id="@+id/et_room"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:inputType="text"/>
-    </com.google.android.material.textfield.TextInputLayout>
+            <com.google.android.material.textfield.TextInputLayout
+                style="@style/Widget.TimeTable.TextField"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_m"
+                android:hint="강의실 (예: 공학관 301호)">
 
-    <CheckBox
-        android:id="@+id/cb_isOnline"
-        android:layout_marginTop="12dp"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="온라인" />
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/et_room"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="text" />
+            </com.google.android.material.textfield.TextInputLayout>
 
-    <LinearLayout
-        android:id="@+id/layout_schedule_container"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:layout_marginTop="12dp">
+            <CheckBox
+                android:id="@+id/cb_isOnline"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_m"
+                android:minHeight="@dimen/touch_min"
+                android:textSize="@dimen/text_body"
+                android:text="온라인" />
 
-    </LinearLayout>
+            <LinearLayout
+                android:id="@+id/layout_schedule_container"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_m"
+                android:orientation="vertical" />
 
-    <Button
-        android:id="@+id/btn_add_time"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="+ 시간 추가"
-        android:layout_marginTop="8dp"
-        style="?android:attr/borderlessButtonStyle"
-        android:textColor="#3F51B5"/>
+            <Button
+                android:id="@+id/btn_add_time"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_s"
+                android:text="+ 시간 추가" />
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+
     <Button
         android:id="@+id/btn_save_course"
+        style="@style/Widget.Material3.Button"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="완료"
-        android:layout_marginTop="8dp"
-        style="?android:attr/borderlessButtonStyle"
-        android:textColor="#3F51B5"/>
+        android:layout_height="@dimen/list_row_height"
+        android:layout_marginHorizontal="@dimen/space_xl"
+        android:layout_marginTop="@dimen/space_s"
+        android:layout_marginBottom="@dimen/space_l"
+        android:text="완료" />
 </LinearLayout>

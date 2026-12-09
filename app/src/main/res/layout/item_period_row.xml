@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 시간표 한 교시 줄: 왼쪽 교시 번호·시작 시각 + 요일 5칸 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="@dimen/timetable_row_height"
+    android:orientation="horizontal">
+
+    <LinearLayout style="@style/TimeLabelStyle">
+
+        <TextView
+            android:id="@+id/tv_period_number"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textSize="@dimen/text_grid"
+            android:textStyle="bold"
+            android:textColor="?attr/colorOnSurface"
+            tools:text="1" />
+
+        <TextView
+            android:id="@+id/tv_period_start"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:maxLines="1"
+            android:textSize="@dimen/text_grid_small"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            tools:text="09:30" />
+    </LinearLayout>
+
+    <View android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_grid_cell" />
+    <View android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_grid_cell" />
+    <View android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_grid_cell" />
+    <View android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_grid_cell" />
+    <View android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_grid_cell" />
+</LinearLayout>

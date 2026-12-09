@@ -3,30 +3,29 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="horizontal"
-    android:layout_marginTop="8dp"
+    android:layout_marginTop="@dimen/space_s"
     android:gravity="center_vertical">
 
     <Spinner android:id="@+id/spinner_day"
-        android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1"
-        android:background="?attr/selectableItemBackground"/>
+        style="@style/Widget.TimeTable.SpinnerField"
+        android:layout_width="0dp" android:layout_height="@dimen/touch_min" android:layout_weight="1" />
 
     <Spinner android:id="@+id/spinner_start_period"
-        android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1"
-        android:layout_marginStart="4dp"
-        android:background="?attr/selectableItemBackground"/>
+        style="@style/Widget.TimeTable.SpinnerField"
+        android:layout_width="0dp" android:layout_height="@dimen/touch_min" android:layout_weight="1"
+        android:layout_marginStart="@dimen/space_s" />
 
     <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:text="~" android:layout_marginHorizontal="4dp"/>
+        android:text="~" android:layout_marginHorizontal="@dimen/space_xs"
+        android:textColor="?attr/colorOnSurfaceVariant" />
 
     <Spinner android:id="@+id/spinner_end_period"
-        android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1"
-        android:background="?attr/selectableItemBackground"/>
+        style="@style/Widget.TimeTable.SpinnerField"
+        android:layout_width="0dp" android:layout_height="@dimen/touch_min" android:layout_weight="1" />
 
     <ImageButton
         android:id="@+id/btn_remove_schedule"
-        android:layout_width="32dp"
-        android:layout_height="32dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        android:src="@android:drawable/ic_menu_close_clear_cancel"
-        android:layout_marginStart="4dp"/>
+        style="@style/Widget.TimeTable.IconButton"
+        android:src="@drawable/ic_close"
+        android:contentDescription="시간 삭제" />
 </LinearLayout>

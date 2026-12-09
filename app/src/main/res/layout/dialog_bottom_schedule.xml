@@ -1,38 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:padding="24dp"
+    android:paddingStart="@dimen/space_xl"
+    android:paddingEnd="@dimen/space_s"
+    android:paddingBottom="@dimen/space_xl"
     android:background="@drawable/bg_bottom_sheet">
 
+    <com.google.android.material.bottomsheet.BottomSheetDragHandleView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="horizontal">
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
 
         <TextView
             android:id="@+id/tv_bottom_sheet_date"
-            android:layout_width="match_parent"
+            style="@style/Widget.TimeTable.SheetTitle"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="2026년 3월 15일 일정"
-            android:textColor="#000000"
-            android:textSize="20sp"
-            android:textStyle="bold" />
+            android:text="2026년 3월 15일 일정" />
 
         <ImageButton
             android:id="@+id/btn_add_schedule"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_weight="5"
-            app:srcCompat="@android:drawable/ic_input_add" />
+            style="@style/Widget.TimeTable.IconButton"
+            android:src="@drawable/ic_add"
+            android:contentDescription="일정 추가" />
     </LinearLayout>
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/rv_bottom_sheet_schedules"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:minHeight="150dp" /> </LinearLayout>
+        android:layout_marginEnd="@dimen/space_l"
+        android:minHeight="150dp" />
+</LinearLayout>

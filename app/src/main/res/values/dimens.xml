@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 글자 크기 -->
+    <dimen name="text_display">32sp</dimen>
+    <dimen name="text_title">20sp</dimen>
+    <dimen name="text_body">16sp</dimen>
+    <dimen name="text_label">14sp</dimen>
+    <dimen name="text_caption">12sp</dimen>
+    <dimen name="text_grid">12sp</dimen>
+    <dimen name="text_grid_small">11sp</dimen>
+
+    <!-- 간격 (4dp 단위) -->
+    <dimen name="space_xs">4dp</dimen>
+    <dimen name="space_s">8dp</dimen>
+    <dimen name="space_m">12dp</dimen>
+    <dimen name="space_l">16dp</dimen>
+    <dimen name="space_xl">24dp</dimen>
+
+    <!-- 모서리 -->
+    <dimen name="radius_block">8dp</dimen>
+    <dimen name="radius_field">12dp</dimen>
+    <dimen name="radius_card">16dp</dimen>
+    <dimen name="radius_sheet">28dp</dimen>
+
+    <!-- 크기 -->
+    <dimen name="touch_min">48dp</dimen>
+    <dimen name="list_row_height">56dp</dimen>
+    <dimen name="top_bar_height">56dp</dimen>
+    <dimen name="divider">1dp</dimen>
+
+    <!-- 시간표 격자: 블록 위치 계산도 이 값을 쓴다 -->
+    <dimen name="timetable_row_height">52dp</dimen>
+    <dimen name="timetable_label_width">38dp</dimen>
+    <dimen name="timetable_day_header_height">32dp</dimen>
+
+    <!-- 학점 화면 과목 줄의 열 폭 (열 이름 줄과 맞춘다) -->
+    <dimen name="gpa_spinner_width">72dp</dimen>
+    <dimen name="gpa_major_width">80dp</dimen>
+</resources>

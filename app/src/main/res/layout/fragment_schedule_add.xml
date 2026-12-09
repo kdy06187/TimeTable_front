@@ -3,71 +3,63 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="@color/white"
+    android:background="?android:attr/colorBackground"
     android:clickable="true"
     android:focusable="true">
 
     <RelativeLayout
         android:layout_width="match_parent"
-        android:layout_height="?attr/actionBarSize"
-        android:paddingHorizontal="16dp"
-        android:elevation="4dp"
-        android:background="@color/white">
+        android:layout_height="@dimen/top_bar_height"
+        android:paddingHorizontal="@dimen/space_xs">
 
         <ImageButton
             android:id="@+id/btn_back_calendar"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            style="@style/Widget.TimeTable.IconButton"
             android:layout_centerVertical="true"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:src="@android:drawable/ic_menu_close_clear_cancel" />
+            android:src="@drawable/ic_close"
+            android:contentDescription="닫기" />
 
         <TextView
             android:id="@+id/tv_top_title"
+            style="@style/Widget.TimeTable.SheetTitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_centerInParent="true"
-            android:text="새 일정"
-            android:textSize="18sp"
-            android:textStyle="bold"
-            android:textColor="#333333" />
+            android:text="새 일정" />
 
-        <TextView
+        <!-- 삭제는 error 색, 저장은 진한 글자색으로 두 버튼을 구분한다 -->
+        <Button
             android:id="@+id/btn_delete_schedule"
+            style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_alignParentTop="true"
-            android:layout_alignParentBottom="true"
-            android:layout_marginTop="10dp"
-            android:layout_marginEnd="14dp"
-            android:layout_marginBottom="10dp"
+            android:layout_centerVertical="true"
             android:layout_toStartOf="@+id/btn_save_schedule"
-            android:padding="8dp"
             android:text="삭제"
-            android:textColor="#FF5252"
-            android:textSize="16sp"
-            android:textStyle="bold" />
+            android:textSize="@dimen/text_body"
+            android:textStyle="bold"
+            android:textColor="?attr/colorError" />
 
-        <TextView
+        <Button
             android:id="@+id/btn_save_schedule"
+            style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_alignParentEnd="true"
             android:layout_centerVertical="true"
             android:text="저장"
-            android:textSize="16sp"
+            android:textSize="@dimen/text_body"
             android:textStyle="bold"
-            android:textColor="#FF5252"
-            android:padding="8dp"/>
+            android:textColor="?attr/colorOnSurface" />
     </RelativeLayout>
 
-    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="#EEEEEE" />
+    <View style="@style/Widget.TimeTable.Divider" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
-        android:padding="20dp">
+        android:padding="@dimen/space_l">
 
         <EditText
             android:id="@+id/et_schedule_title"
@@ -75,49 +67,53 @@
             android:layout_height="wrap_content"
             android:hint="일정 제목"
             android:inputType="text"
-            android:textSize="20sp"
-            android:layout_marginBottom="20dp"/>
+            android:textSize="@dimen/text_title"
+            android:textColor="?attr/colorOnSurface"
+            android:textColorHint="?attr/colorOnSurfaceVariant"
+            android:layout_marginBottom="@dimen/space_xl" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:layout_marginBottom="24dp">
+            android:layout_marginBottom="@dimen/space_xl">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
                 android:gravity="center_vertical"
-                android:layout_marginBottom="16dp">
+                android:layout_marginBottom="@dimen/space_m">
 
                 <TextView
                     android:layout_width="40dp"
                     android:layout_height="wrap_content"
                     android:text="시작"
-                    android:textColor="#888888"
-                    android:textStyle="bold" />
+                    android:textSize="@dimen/text_label"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
 
-                <TextView
+                <!-- 날짜·시간은 눌러서 고르는 칸이라 연한 톤 알약 버튼으로 보인다 -->
+                <Button
                     android:id="@+id/tv_start_date"
+                    style="@style/Widget.Material3.Button.TonalButton"
                     android:layout_width="0dp"
-                    android:layout_height="wrap_content"
+                    android:layout_height="@dimen/touch_min"
                     android:layout_weight="1"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:text="2026. 3. 25. (수)"
-                    android:textSize="16sp"
-                    android:textColor="#333333"
-                    android:background="?attr/selectableItemBackground"
-                    android:padding="8dp"/>
+                    android:textSize="@dimen/text_body" />
 
-                <TextView
+                <Button
                     android:id="@+id/tv_start_time"
+                    style="@style/Widget.Material3.Button.TonalButton"
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
+                    android:layout_height="@dimen/touch_min"
+                    android:layout_marginStart="@dimen/space_s"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:text="오전 9:00"
-                    android:textSize="16sp"
-                    android:textColor="#333333"
-                    android:background="?attr/selectableItemBackground"
-                    android:padding="8dp"/>
+                    android:textSize="@dimen/text_body" />
             </LinearLayout>
 
             <LinearLayout
@@ -130,31 +126,33 @@
                     android:layout_width="40dp"
                     android:layout_height="wrap_content"
                     android:text="종료"
-                    android:textColor="#888888"
-                    android:textStyle="bold" />
+                    android:textSize="@dimen/text_label"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
 
-                <TextView
+                <Button
                     android:id="@+id/tv_end_date"
+                    style="@style/Widget.Material3.Button.TonalButton"
                     android:layout_width="0dp"
-                    android:layout_height="wrap_content"
+                    android:layout_height="@dimen/touch_min"
                     android:layout_weight="1"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:text="2026. 3. 25. (수)"
-                    android:textSize="16sp"
-                    android:textColor="#333333"
-                    android:background="?attr/selectableItemBackground"
-                    android:padding="8dp"/>
+                    android:textSize="@dimen/text_body" />
 
-                <TextView
+                <Button
                     android:id="@+id/tv_end_time"
+                    style="@style/Widget.Material3.Button.TonalButton"
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
+                    android:layout_height="@dimen/touch_min"
+                    android:layout_marginStart="@dimen/space_s"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:text="오전 10:00"
-                    android:textSize="16sp"
-                    android:textColor="#333333"
-                    android:background="?attr/selectableItemBackground"
-                    android:padding="8dp"/>
+                    android:textSize="@dimen/text_body" />
             </LinearLayout>
         </LinearLayout>
+
         <EditText
             android:id="@+id/et_schedule_memo"
             android:layout_width="match_parent"
@@ -163,6 +161,9 @@
             android:inputType="textMultiLine"
             android:lines="5"
             android:gravity="top"
-            android:background="@null"/>
+            android:padding="@dimen/space_m"
+            android:textColor="?attr/colorOnSurface"
+            android:textColorHint="?attr/colorOnSurfaceVariant"
+            android:background="@drawable/bg_field_outline" />
     </LinearLayout>
 </LinearLayout>

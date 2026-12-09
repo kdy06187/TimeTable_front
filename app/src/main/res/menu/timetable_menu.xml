@@ -13,4 +13,9 @@
         android:icon="@android:drawable/ic_input_add"
         android:title="과목 추가"
         app:showAsAction="always" />
+
+    <item
+        android:id="@+id/action_period_time"
+        android:title="교시 시각 설정"
+        app:showAsAction="never" />
 </menu>

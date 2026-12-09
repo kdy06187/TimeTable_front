@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 교시 시각 설정 시트. 입력 영역만 스크롤하고 아래 두 버튼은 고정한다. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:background="@drawable/bg_bottom_sheet">
+
+    <com.google.android.material.bottomsheet.BottomSheetDragHandleView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <TextView
+        style="@style/Widget.TimeTable.SheetTitle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="@dimen/space_xl"
+        android:layout_marginBottom="@dimen/space_l"
+        android:text="교시 시각 설정" />
+
+    <androidx.core.widget.NestedScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="@dimen/space_xl">
+
+            <TextView
+                style="@style/Widget.TimeTable.FieldLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/space_xs"
+                android:text="1교시 시작 시각" />
+
+            <Button
+                android:id="@+id/btn_first_start"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/touch_min"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:textSize="@dimen/text_body"
+                tools:text="09:30" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_l"
+                android:orientation="horizontal"
+                android:baselineAligned="false">
+
+                <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/til_class_minutes"
+                    style="@style/Widget.TimeTable.TextField"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:hint="수업 시간(분)">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/et_class_minutes"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="number"
+                        android:maxLength="3" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/til_break_minutes"
+                    style="@style/Widget.TimeTable.TextField"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="@dimen/space_m"
+                    android:hint="쉬는 시간(분)">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/et_break_minutes"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="number"
+                        android:maxLength="3" />
+                </com.google.android.material.textfield.TextInputLayout>
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tv_midnight_error"
+                style="@style/Widget.TimeTable.ErrorText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_s"
+                android:text="10교시가 자정을 넘습니다. 시작 시각이나 수업·쉬는 시간을 줄여 주세요."
+                android:visibility="gone" />
+
+            <TextView
+                style="@style/Widget.TimeTable.FieldLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_l"
+                android:layout_marginBottom="@dimen/space_xs"
+                android:text="미리보기 (자동 계산, 수정 불가)" />
+
+            <TextView
+                android:id="@+id/tv_preview_empty"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingVertical="@dimen/space_s"
+                android:text="입력을 고치면 미리보기가 나타납니다."
+                android:textSize="@dimen/text_label"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:visibility="gone" />
+
+            <!-- 1~5교시 / 6~10교시 두 열. 읽기 전용 -->
+            <LinearLayout
+                android:id="@+id/layout_preview"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:baselineAligned="false">
+
+                <TextView
+                    android:id="@+id/tv_preview_left"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:lineSpacingExtra="@dimen/space_xs"
+                    android:textSize="@dimen/text_label"
+                    android:textColor="?attr/colorOnSurface"
+                    tools:text="1교시 09:30~10:20" />
+
+                <TextView
+                    android:id="@+id/tv_preview_right"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:lineSpacingExtra="@dimen/space_xs"
+                    android:textSize="@dimen/text_label"
+                    android:textColor="?attr/colorOnSurface"
+                    tools:text="6교시 14:30~15:20" />
+            </LinearLayout>
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+
+    <Button
+        android:id="@+id/btn_reset_period_time"
+        style="@style/Widget.Material3.Button.TextButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="@dimen/space_s"
+        android:textColor="?attr/colorOnSurface"
+        android:text="기본값으로 되돌리기" />
+
+    <Button
+        android:id="@+id/btn_save_period_time"
+        style="@style/Widget.Material3.Button"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/list_row_height"
+        android:layout_marginHorizontal="@dimen/space_xl"
+        android:layout_marginBottom="@dimen/space_l"
+        android:text="저장" />
+</LinearLayout>

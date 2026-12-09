@@ -5,274 +5,320 @@
     android:layout_height="match_parent"
     xmlns:tools="http://schemas.android.com/tools"
     android:orientation="vertical"
-    android:background="#FFFFFF">
+    android:background="?android:attr/colorBackground">
 
     <RelativeLayout
         android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:paddingHorizontal="16dp">
+        android:layout_height="@dimen/top_bar_height"
+        android:paddingHorizontal="@dimen/space_l">
         <TextView
+            style="@style/Widget.TimeTable.SheetTitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_centerInParent="true"
-            android:text="학점계산기"
-            android:textSize="18sp"
-            android:textStyle="bold"
-            android:textColor="#333333"/>
+            android:text="학점계산기" />
 
     </RelativeLayout>
-    <LinearLayout
+
+    <com.google.android.material.card.MaterialCardView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:paddingHorizontal="20dp"
-        android:paddingVertical="24dp"
-        android:baselineAligned="false"
-        android:weightSum="3"
-        android:background="#FFFFFF">
+        android:layout_marginHorizontal="@dimen/space_l"
+        android:layout_marginBottom="@dimen/space_s"
+        app:cardCornerRadius="@dimen/radius_card"
+        app:cardElevation="0dp"
+        app:strokeWidth="0dp"
+        app:cardBackgroundColor="?attr/colorSurfaceContainer">
 
         <LinearLayout
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="전체 평점"
-                android:textSize="13sp"
-                android:textColor="#757575"/>
+            android:orientation="horizontal"
+            android:paddingStart="@dimen/space_l"
+            android:paddingEnd="@dimen/space_xs"
+            android:paddingVertical="@dimen/space_l"
+            android:baselineAligned="false"
+            android:weightSum="3">
 
             <LinearLayout
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="bottom"
-                android:layout_marginTop="2dp">
+                android:layout_weight="1"
+                android:orientation="vertical">
 
                 <TextView
-                    android:id="@+id/tv_total_gpa"
+                    style="@style/Widget.TimeTable.FieldLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="@dimen/touch_min"
+                    android:gravity="center_vertical"
+                    android:text="전체 평점" />
+
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="2.92"
-                    android:textSize="36sp"
-                    android:textStyle="bold"
-                    android:textColor="#E53935"/> <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text=" / 4.5"
-                android:textSize="16sp"
-                android:textColor="#BDBDBD"
-                android:layout_marginBottom="6dp"/>
+                    android:orientation="horizontal"
+                    android:gravity="bottom">
+
+                    <TextView
+                        android:id="@+id/tv_total_gpa"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="2.92"
+                        android:textSize="@dimen/text_display"
+                        android:textStyle="bold"
+                        android:textColor="?attr/colorOnSurface" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text=" / 4.5"
+                        android:textSize="@dimen/text_label"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:layout_marginBottom="6dp" />
+                </LinearLayout>
+
             </LinearLayout>
-
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="전공 평점"
-                android:textSize="13sp"
-                android:textColor="#757575"/>
 
             <LinearLayout
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="bottom"
-                android:layout_marginTop="2dp">
+                android:layout_weight="1"
+                android:orientation="vertical">
 
                 <TextView
-                    android:id="@+id/tv_major_gpa"
+                    style="@style/Widget.TimeTable.FieldLabel"
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="2.5"
-                    android:textSize="36sp"
-                    android:textStyle="bold"
-                    android:textColor="#E53935"/>
+                    android:layout_height="@dimen/touch_min"
+                    android:gravity="center_vertical"
+                    android:text="전공 평점" />
 
-                <TextView
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text=" / 4.5"
-                    android:textSize="16sp"
-                    android:textColor="#BDBDBD"
-                    android:layout_marginBottom="6dp"/>
+                    android:orientation="horizontal"
+                    android:gravity="bottom">
+
+                    <TextView
+                        android:id="@+id/tv_major_gpa"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="2.5"
+                        android:textSize="@dimen/text_display"
+                        android:textStyle="bold"
+                        android:textColor="?attr/colorOnSurface" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text=" / 4.5"
+                        android:textSize="@dimen/text_label"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:layout_marginBottom="6dp" />
+                </LinearLayout>
             </LinearLayout>
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="취득 학점"
-                android:textSize="13sp"
-                android:textColor="#757575"/>
 
             <LinearLayout
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="bottom"
-                android:layout_marginTop="2dp">
+                android:layout_weight="1"
+                android:orientation="vertical">
 
-                <TextView
-                    android:id="@+id/tv_acquired_credits"
+                <!-- 톱니는 라벨 줄 오른쪽 끝에 두어 세 칸의 숫자 높이를 맞춘다 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="@dimen/touch_min"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+
+                    <TextView
+                        style="@style/Widget.TimeTable.FieldLabel"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="취득 학점" />
+
+                    <ImageView
+                        android:id="@+id/btn_gpa_settings"
+                        android:layout_width="@dimen/touch_min"
+                        android:layout_height="@dimen/touch_min"
+                        android:padding="@dimen/space_m"
+                        android:src="@android:drawable/ic_menu_manage"
+                        app:tint="?attr/colorOnSurface"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:contentDescription="학점 계산기 설정" />
+                </LinearLayout>
+
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="40"
-                    android:textSize="36sp"
-                    android:textStyle="bold"
-                    android:textColor="#E53935"/>
+                    android:orientation="horizontal"
+                    android:gravity="bottom">
 
-                <TextView
-                    android:id="@+id/tv_target_credits"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text=" / 130"
-                    android:textSize="16sp"
-                    android:textColor="#BDBDBD"
-                    android:layout_marginBottom="6dp"/>
+                    <TextView
+                        android:id="@+id/tv_acquired_credits"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="40"
+                        android:textSize="@dimen/text_display"
+                        android:textStyle="bold"
+                        android:textColor="?attr/colorOnSurface" />
 
-                <ImageView
-                    android:id="@+id/btn_gpa_settings"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:padding ="16dp"
-                    android:layout_marginStart="-12dp"
-                    android:layout_marginBottom="-4dp"
-                    android:src="@android:drawable/ic_menu_manage"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:contentDescription="학점 계산기 설정"
-                    />
+                    <TextView
+                        android:id="@+id/tv_target_credits"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text=" / 130"
+                        android:textSize="@dimen/text_label"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:layout_marginBottom="6dp" />
+                </LinearLayout>
             </LinearLayout>
         </LinearLayout>
-    </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
 
     <com.google.android.material.tabs.TabLayout
         android:id="@+id/tab_layout_semesters"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         app:tabMode="scrollable"
-        app:tabIndicatorColor="#333333"
         app:tabIndicatorHeight="2dp"
-        app:tabSelectedTextColor="#333333"
-        app:tabTextColor="#999999"
-        android:contentDescription="학기 선택 탭"/>
+        android:contentDescription="학기 선택 탭" />
+
+    <View style="@style/Widget.TimeTable.Divider" />
 
     <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
-      >
+        android:layout_weight="1">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingHorizontal="16dp"
-            android:paddingTop="20dp"
+            android:paddingHorizontal="@dimen/space_l"
+            android:paddingTop="@dimen/space_xl"
             android:paddingBottom="40dp">
 
             <RelativeLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="24dp">
+                android:layout_marginBottom="@dimen/space_l">
 
                 <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_centerVertical="true"
+                    android:layout_toStartOf="@+id/btn_load_timetable"
+                    android:layout_alignParentStart="true"
                     android:orientation="vertical">
 
                     <TextView
                         android:id="@+id/tv_current_semester_title"
+                        style="@style/Widget.TimeTable.SheetTitle"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="2학년 2학기"
-                        android:textSize="22sp"
-                        android:textStyle="bold"
-                        android:textColor="#333333"/>
+                        android:text="2학년 2학기" />
 
                     <LinearLayout
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:orientation="horizontal"
-                        android:layout_marginTop="4dp">
+                        android:layout_marginTop="@dimen/space_xs">
                         <TextView
+                            style="@style/Widget.TimeTable.FieldLabel"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="평점 "
-                            android:textSize="12sp"
-                            android:textColor="#757575"/>
+                            android:text="평점 " />
                         <TextView
                             android:id="@+id/tv_summary_gpa"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="0"
-                            android:textSize="12sp"
-                            android:textColor="#C62828"
+                            android:textSize="@dimen/text_caption"
+                            android:textColor="?attr/colorOnSurface"
                             android:textStyle="bold"
-                            android:layout_marginEnd="8dp"/>
+                            android:layout_marginEnd="@dimen/space_s" />
                         <TextView
+                            style="@style/Widget.TimeTable.FieldLabel"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="전공 "
-                            android:textSize="12sp"
-                            android:textColor="#757575"/>
+                            android:text="전공 " />
                         <TextView
                             android:id="@+id/tv_summary_major"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="0"
-                            android:textSize="12sp"
-                            android:textColor="#C62828"
+                            android:textSize="@dimen/text_caption"
+                            android:textColor="?attr/colorOnSurface"
                             android:textStyle="bold"
-                            android:layout_marginEnd="8dp"/>
+                            android:layout_marginEnd="@dimen/space_s" />
                         <TextView
+                            style="@style/Widget.TimeTable.FieldLabel"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="취득 "
-                            android:textSize="12sp"
-                            android:textColor="#757575"/>
+                            android:text="취득 " />
                         <TextView
                             android:id="@+id/tv_summary_credits"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="0"
-                            android:textSize="12sp"
-                            android:textColor="#C62828"
-                            android:textStyle="bold"/>
+                            android:textSize="@dimen/text_caption"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textStyle="bold" />
                     </LinearLayout>
                 </LinearLayout>
 
-                <TextView
+                <Button
                     android:id="@+id/btn_load_timetable"
+                    style="@style/Widget.Material3.Button.TonalButton"
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
+                    android:layout_height="@dimen/touch_min"
                     android:layout_alignParentEnd="true"
                     android:layout_centerVertical="true"
-                    android:background="#3F51B5"
-                    android:paddingHorizontal="12dp"
-                    android:paddingVertical="8dp"
-                    android:text="시간표 불러오기"
-                    android:textColor="#FFFFFF"
-                    android:textSize="13sp"
-                    android:textStyle="bold"/>
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="시간표 불러오기" />
             </RelativeLayout>
+
+            <!-- 과목 줄의 열 이름 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:paddingHorizontal="@dimen/space_xs"
+                android:paddingBottom="@dimen/space_s">
+
+                <TextView
+                    style="@style/Widget.TimeTable.FieldLabel"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="과목" />
+                <TextView
+                    style="@style/Widget.TimeTable.FieldLabel"
+                    android:layout_width="@dimen/gpa_spinner_width"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/space_xs"
+                    android:gravity="center"
+                    android:text="학점" />
+                <TextView
+                    style="@style/Widget.TimeTable.FieldLabel"
+                    android:layout_width="@dimen/gpa_spinner_width"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/space_xs"
+                    android:gravity="center"
+                    android:text="성적" />
+                <TextView
+                    style="@style/Widget.TimeTable.FieldLabel"
+                    android:layout_width="@dimen/gpa_major_width"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:text="전공" />
+            </LinearLayout>
+
+            <View style="@style/Widget.TimeTable.Divider" />
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/rv_courses"
@@ -281,7 +327,7 @@
                 android:nestedScrollingEnabled="false"
                 android:clipToPadding="false"
                 android:paddingBottom="80dp"
-                tools:listitem="@layout/item_gpa_course"/>
+                tools:listitem="@layout/item_gpa_course" />
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 </LinearLayout>

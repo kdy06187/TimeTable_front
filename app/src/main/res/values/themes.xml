@@ -1,8 +1,38 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
+    <!-- Base application theme. 색 값은 colors.xml(라이트)·values-night/colors.xml(다크)에서 고른다. -->
     <style name="Base.Theme.TimeTable" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your light theme here. -->
-        <!-- <item name="colorPrimary">@color/my_light_primary</item> -->
+        <item name="colorPrimary">@color/color_accent</item>
+        <item name="colorOnPrimary">@color/color_on_accent</item>
+        <item name="colorPrimaryContainer">@color/color_accent_tonal</item>
+        <item name="colorOnPrimaryContainer">@color/color_text</item>
+        <item name="colorSecondary">@color/color_accent</item>
+        <item name="colorOnSecondary">@color/color_on_accent</item>
+        <!-- 하단 탭 활성 알약·연한 톤 버튼 면 -->
+        <item name="colorSecondaryContainer">@color/color_accent_tonal</item>
+        <item name="colorOnSecondaryContainer">@color/color_text</item>
+        <item name="colorTertiary">@color/color_accent</item>
+        <item name="colorOnTertiary">@color/color_on_accent</item>
+
+        <item name="android:colorBackground">@color/color_bg</item>
+        <item name="colorOnBackground">@color/color_text</item>
+        <item name="colorSurface">@color/color_bg</item>
+        <item name="colorOnSurface">@color/color_text</item>
+        <item name="colorSurfaceVariant">@color/color_surface</item>
+        <item name="colorOnSurfaceVariant">@color/color_text_sub</item>
+        <item name="colorSurfaceContainerLowest">@color/color_bg</item>
+        <item name="colorSurfaceContainerLow">@color/color_surface</item>
+        <item name="colorSurfaceContainer">@color/color_surface</item>
+        <item name="colorSurfaceContainerHigh">@color/color_surface</item>
+        <item name="colorSurfaceContainerHighest">@color/color_accent_tonal</item>
+        <item name="colorOutline">@color/color_field_border</item>
+        <item name="colorOutlineVariant">@color/color_divider</item>
+        <item name="colorError">@color/color_error</item>
+        <item name="colorOnError">@color/color_on_accent</item>
+
+        <!-- 스낵바는 반전색을 쓴다 -->
+        <item name="colorSurfaceInverse">@color/color_snackbar_bg</item>
+        <item name="colorOnSurfaceInverse">@color/color_snackbar_text</item>
+        <item name="colorPrimaryInverse">@color/color_snackbar_action</item>
     </style>
 
     <style name="Theme.TimeTable" parent="Base.Theme.TimeTable" />
@@ -11,15 +41,15 @@
         <item name="android:layout_width">0dp</item>
         <item name="android:layout_height">match_parent</item>
         <item name="android:layout_weight">1</item> <item name="android:gravity">center</item>
-        <item name="android:textSize">14sp</item>
-        <item name="android:textStyle">bold</item>
-        <item name="android:textColor">#333333</item>
+        <item name="android:textSize">@dimen/text_label</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
     </style>
 
     <style name="TimeLabelStyle">
-        <item name="android:layout_width">50dp</item> <item name="android:layout_height">60dp</item> <item name="android:gravity">top|center_horizontal</item>
+        <item name="android:layout_width">@dimen/timetable_label_width</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:gravity">top|center_horizontal</item>
         <item name="android:paddingTop">4dp</item>
-        <item name="android:textSize">12sp</item>
-        <item name="android:textColor">#999999</item>
     </style>
 </resources>

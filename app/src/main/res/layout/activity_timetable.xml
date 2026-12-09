@@ -1,26 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#FFFFFF">
+    android:background="?android:attr/colorBackground">
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="?attr/actionBarSize"
+        android:layout_height="@dimen/top_bar_height"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:paddingHorizontal="16dp"
-        android:background="@color/white"
-        android:elevation="4dp">
+        android:paddingStart="@dimen/space_l"
+        android:paddingEnd="@dimen/space_xs">
+
         <Spinner
-        android:id="@+id/spinner_semester"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:background="?android:attr/selectableItemBackground"
-        android:spinnerMode="dropdown"
-        android:overlapAnchor="false" />
+            android:id="@+id/spinner_semester"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/touch_min"
+            android:background="@drawable/bg_spinner_plain"
+            android:paddingStart="0dp"
+            android:paddingEnd="24dp"
+            android:spinnerMode="dropdown"
+            android:overlapAnchor="false" />
 
         <View
             android:layout_width="0dp"
@@ -29,11 +30,18 @@
 
         <ImageButton
             android:id="@+id/btn_add_course"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:src="@android:drawable/ic_input_add" />
+            style="@style/Widget.TimeTable.IconButton"
+            android:src="@drawable/ic_add"
+            android:contentDescription="과목 추가" />
+
+        <ImageButton
+            android:id="@+id/btn_timetable_more"
+            style="@style/Widget.TimeTable.IconButton"
+            android:src="@drawable/ic_more_vert"
+            android:contentDescription="더보기" />
     </LinearLayout>
+
+    <View style="@style/Widget.TimeTable.Divider" />
 <!--    <androidx.appcompat.widget.Toolbar-->
 <!--        android:id="@+id/toolbar"-->
 <!--        android:layout_width="match_parent"-->
@@ -44,47 +52,21 @@
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="40dp"
-        android:orientation="horizontal"
-        android:background="#F8F9FA"
-        android:elevation="4dp">
+        android:layout_height="@dimen/timetable_day_header_height"
+        android:orientation="horizontal">
+
         <View
-            android:layout_width="50dp"
+            android:layout_width="@dimen/timetable_label_width"
             android:layout_height="match_parent" />
 
-        <TextView
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:text="월"
-            android:gravity="center"
-            android:textColor="#333"
-            android:textStyle="bold" />
-        <TextView
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1" android:text="화"
-            android:gravity="center" android:textColor="#333"
-            android:textStyle="bold" />
-        <TextView
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1" android:text="수"
-            android:gravity="center" android:textColor="#333"
-            android:textStyle="bold" />
-        <TextView
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1" android:text="목"
-            android:gravity="center" android:textColor="#333"
-            android:textStyle="bold" />
-        <TextView
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1" android:text="금"
-            android:gravity="center" android:textColor="#333"
-            android:textStyle="bold" />
+        <TextView style="@style/DayHeaderStyle" android:text="월" />
+        <TextView style="@style/DayHeaderStyle" android:text="화" />
+        <TextView style="@style/DayHeaderStyle" android:text="수" />
+        <TextView style="@style/DayHeaderStyle" android:text="목" />
+        <TextView style="@style/DayHeaderStyle" android:text="금" />
     </LinearLayout>
+
+    <View style="@style/Widget.TimeTable.Divider" />
 
     <ScrollView
         android:layout_width="match_parent"
@@ -93,7 +75,8 @@
 
         <RelativeLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content">
+            android:layout_height="wrap_content"
+            android:paddingBottom="@dimen/space_l">
 
             <LinearLayout
                 android:id="@+id/layer_background"
@@ -101,303 +84,19 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
 
-                <RelativeLayout
+                <!-- 1~10교시 줄은 코드가 item_period_row 로 채운다 -->
+                <LinearLayout
+                    android:id="@+id/layout_period_rows"
                     android:layout_width="match_parent"
-                    android:layout_height="60dp">
-
-                    <LinearLayout
-                        android:id="@+id/label_period_1"
-                        android:layout_width="50dp"
-                        android:layout_height="match_parent"
-                        android:orientation="vertical"
-                        android:gravity="center"
-                        android:paddingTop="4sp">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="1교시"
-                            android:textColor="#333333"
-                            android:textStyle="bold"
-                            android:textSize="12sp"/>
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="09:30\n~10:20"
-                            android:gravity="center"
-                            android:textColor="#999999"
-                            android:textSize="10sp"
-                            android:layout_marginTop="2dp"/>
-                    </LinearLayout>
-
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_toEndOf="@id/label_period_1"
-                        android:layout_alignParentBottom="true"
-                        android:background="#EEEEEE" />
-                </RelativeLayout>
-
-                <RelativeLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="60dp">
-                    <LinearLayout
-                        android:id="@+id/label_period_2"
-                        android:layout_width="50dp"
-                        android:layout_height="match_parent"
-                        android:orientation="vertical"
-                        android:gravity="center"
-                        android:paddingTop="4dp">
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="2교시"
-                            android:textStyle="bold"
-                            android:textSize="12sp"/>
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="10:30\n~11:20"
-                            android:gravity="center"
-                            android:textSize="10sp"
-                            android:layout_marginTop="2dp"/>
-                    </LinearLayout>
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_toEndOf="@id/label_period_2"
-                        android:layout_alignParentBottom="true"
-                        android:background="#EEEEEE" />
-                </RelativeLayout>
-
-                <RelativeLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="60dp">
-                    <LinearLayout
-                        android:id="@+id/label_period_3"
-                        android:layout_width="50dp"
-                        android:layout_height="match_parent"
-                        android:orientation="vertical"
-                        android:gravity="center"
-                        android:paddingTop="4dp">
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="3교시"
-                            android:textStyle="bold"
-                            android:textSize="12sp"/>
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="11:30\n~12:20"
-                            android:gravity="center"
-                            android:textSize="10sp"
-                            android:layout_marginTop="2dp"/>
-                    </LinearLayout>
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_toEndOf="@id/label_period_3"
-                        android:layout_alignParentBottom="true"
-                        android:background="#EEEEEE" />
-                </RelativeLayout>
-
-                <RelativeLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="60dp">
-                    <LinearLayout
-                        android:id="@+id/label_period_4"
-                        android:layout_width="50dp"
-                        android:layout_height="match_parent"
-                        android:orientation="vertical"
-                        android:gravity="center"
-                        android:paddingTop="4dp">
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="4교시"
-                            android:textStyle="bold"
-                            android:textSize="12sp"/>
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="12:30\n~13:20"
-                            android:gravity="center"
-                            android:textSize="10sp"
-                            android:layout_marginTop="2dp"/>
-                    </LinearLayout>
-                    <View android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_toEndOf="@id/label_period_4"
-                        android:layout_alignParentBottom="true"
-                        android:background="#EEEEEE" />
-                </RelativeLayout>
-
-                <RelativeLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="60dp">
-                    <LinearLayout
-                        android:id="@+id/label_period_5"
-                        android:layout_width="50dp"
-                        android:layout_height="match_parent"
-                        android:orientation="vertical"
-                        android:gravity="center"
-                        android:paddingTop="4dp">
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="5교시"
-                            android:textStyle="bold"
-                            android:textSize="12sp"/>
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="13:30\n~14:20"
-                            android:gravity="center"
-                            android:textSize="10sp"
-                            android:layout_marginTop="2dp"/>
-                    </LinearLayout>
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_toEndOf="@id/label_period_5"
-                        android:layout_alignParentBottom="true"
-                        android:background="#EEEEEE" />
-                </RelativeLayout>
-
-                <RelativeLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="60dp">
-                    <LinearLayout
-                        android:id="@+id/label_period_6"
-                        android:layout_width="50dp"
-                        android:layout_height="match_parent"
-                        android:orientation="vertical"
-                        android:gravity="center"
-                        android:paddingTop="4dp">
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="6교시"
-                            android:textStyle="bold"
-                            android:textSize="12sp"/>
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="14:30\n~15:20"
-                            android:gravity="center"
-                            android:textSize="10sp"
-                            android:layout_marginTop="2dp"/>
-                    </LinearLayout>
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_toEndOf="@id/label_period_6"
-                        android:layout_alignParentBottom="true"
-                        android:background="#EEEEEE" />
-                </RelativeLayout>
-
-                <RelativeLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="60dp">
-                    <LinearLayout
-                        android:id="@+id/label_period_7"
-                        android:layout_width="50dp"
-                        android:layout_height="match_parent"
-                        android:orientation="vertical"
-                        android:gravity="center"
-                        android:paddingTop="4dp">
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="7교시"
-                            android:textStyle="bold"
-                            android:textSize="12sp"/>
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="15:30\n~16:20"
-                            android:gravity="center"
-                            android:textSize="10sp"
-                            android:layout_marginTop="2dp"/>
-                    </LinearLayout>
-
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_alignParentBottom="true"
-                        android:layout_toEndOf="@id/label_period_7"
-                        android:background="#EEEEEE" />
-                </RelativeLayout>
-                <RelativeLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="60dp">
-                    <LinearLayout
-                        android:id="@+id/label_period_8"
-                        android:layout_width="50dp"
-                        android:layout_height="match_parent"
-                        android:orientation="vertical"
-                        android:gravity="center"
-                        android:paddingTop="4dp">
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="8교시"
-                            android:textStyle="bold"
-                            android:textSize="12sp"/>
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="16:30\n~17:20"
-                            android:gravity="center"
-                            android:textSize="10sp"
-                            android:layout_marginTop="2dp"/>
-                    </LinearLayout>
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_toEndOf="@id/label_period_8"
-                        android:layout_alignParentBottom="true"
-                        android:background="#EEEEEE" />
-                </RelativeLayout>
-
-                <RelativeLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="60dp">
-                    <LinearLayout
-                        android:id="@+id/label_period_9"
-                        android:layout_width="50dp"
-                        android:layout_height="match_parent"
-                        android:orientation="vertical"
-                        android:gravity="center"
-                        android:paddingTop="4dp">
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="9교시"
-                            android:textStyle="bold"
-                            android:textSize="12sp"/>
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="17:30\n~18:20"
-                            android:gravity="center"
-                            android:textSize="10sp"
-                            android:layout_marginTop="2dp"/>
-                    </LinearLayout>
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_toEndOf="@id/label_period_9"
-                        android:layout_alignParentBottom="true"
-                        android:background="#EEEEEE" />
-                </RelativeLayout>
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
 
                 <LinearLayout
                     android:id="@+id/layout_elearning_list"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="@dimen/space_s"
+                    android:paddingHorizontal="@dimen/space_s"
                     android:orientation="vertical" />
 
             </LinearLayout>
@@ -407,9 +106,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent" />
 
-
         </RelativeLayout>
-
 
     </ScrollView>
 </LinearLayout>

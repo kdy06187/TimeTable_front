@@ -1,14 +1,18 @@
 package com.example.timetable.utils;
 
 import android.content.Context;
+import android.content.res.Configuration;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.util.AttributeSet;
 import android.util.Log;
 import android.view.MotionEvent;
 import android.view.View;
+
+import androidx.core.content.ContextCompat;
+
+import com.example.timetable.R;
 
 import com.example.timetable.dto.ScheduleResponseDto;
 import com.example.timetable.entity.Schedule;
@@ -29,6 +33,11 @@ public class CustomCalendarView extends View {
     private Paint weekdayTextPaint; // 요일 텍스트
     private Paint barPaint; // 일정 바
     private Paint barTextPaint; // 일정 텍스트
+
+    // 테마(라이트/다크)에 따라 바뀌는 색. loadColors()가 채운다.
+    private int textColor;
+    private int sundayColor;
+    private int saturdayColor;
 
     private float cellWidth;
     private float cellHeight;
@@ -53,15 +62,14 @@ public class CustomCalendarView extends View {
     public CustomCalendarView(Context context, AttributeSet attrs){
         super(context,attrs);
         initPaints();
+        loadColors();
     }
     // ===========================페인트 초기화========================
     private void initPaints(){
         linePaint = new Paint();
-        linePaint.setColor(Color.parseColor("#E0E0E0"));
         linePaint.setStrokeWidth(2f);
 
         textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        textPaint.setColor(Color.BLACK);
         textPaint.setTextSize(40f);
         textPaint.setTextAlign(Paint.Align.CENTER);
 
@@ -71,13 +79,31 @@ public class CustomCalendarView extends View {
         weekdayTextPaint.setTextAlign(Paint.Align.CENTER);
 
         barPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        barPaint.setColor(Color.parseColor("#FF5252")); // 에브리타임 스타일 붉은색
 
         barTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        barTextPaint.setColor(Color.WHITE);
         barTextPaint.setTextSize(26f);
         barTextPaint.setTextAlign(Paint.Align.LEFT);
     }
+    // 색 자원은 values / values-night 에서 테마에 맞는 값이 골라진다.
+    private void loadColors(){
+        Context context = getContext();
+        textColor = ContextCompat.getColor(context, R.color.color_text);
+        sundayColor = ContextCompat.getColor(context, R.color.color_cal_sun);
+        saturdayColor = ContextCompat.getColor(context, R.color.color_cal_sat);
+
+        linePaint.setColor(ContextCompat.getColor(context, R.color.color_divider));
+        barPaint.setColor(ContextCompat.getColor(context, R.color.color_bar));
+        barTextPaint.setColor(ContextCompat.getColor(context, R.color.color_on_accent));
+    }
+
+    // 액티비티를 다시 만들지 않고 다크 모드가 바뀌는 경우에도 색을 새로 읽는다.
+    @Override
+    protected void onConfigurationChanged(Configuration newConfig){
+        super.onConfigurationChanged(newConfig);
+        loadColors();
+        invalidate();
+    }
+
     //========================= 화면 크기 계산====================
     @Override
     protected void onSizeChanged(int w,int h,int oldw,int oldh){
@@ -167,15 +193,19 @@ public class CustomCalendarView extends View {
     // 요일 텍스트 그리기
     private void drawWeekDays(Canvas canvas) {
         for (int i = 0; i < 7; i++) {
-            // 주말 색상 디테일! (일요일=빨강, 토요일=파랑)
-            if (i == 0) weekdayTextPaint.setColor(Color.RED);
-            else if (i == 6) weekdayTextPaint.setColor(Color.BLUE);
-            else weekdayTextPaint.setColor(Color.BLACK);
+            weekdayTextPaint.setColor(colorForColumn(i));
 
             float x = (i * cellWidth) + (cellWidth / 2f);
             float y = (cellHeight / 2f) + 15f; // 첫 번째 칸 정중앙에 배치
             canvas.drawText(WEEK_DAYS[i], x, y, weekdayTextPaint);
         }
+    }
+
+    // 0열 = 일요일, 6열 = 토요일
+    private int colorForColumn(int column) {
+        if (column == 0) return sundayColor;
+        if (column == 6) return saturdayColor;
+        return textColor;
     }
 
     //날짜 텍스트 그리기
@@ -188,10 +218,7 @@ public class CustomCalendarView extends View {
             int column = (day + offset - 1) % 7;
             int row = (day + offset - 1) / 7 + 1;
 
-            // 주말 색상 디테일 (날짜도 일요일은 빨강, 토요일은 파랑)
-            if (column == 0) textPaint.setColor(Color.RED);
-            else if (column == 6) textPaint.setColor(Color.BLUE);
-            else textPaint.setColor(Color.BLACK);
+            textPaint.setColor(colorForColumn(column));
 
             float x = (column * cellWidth) + (cellWidth / 2f);
             float y = (row * cellHeight) + 60f; // 숫자는 칸의 위쪽에!

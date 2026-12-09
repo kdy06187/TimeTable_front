@@ -1,7 +1,7 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
-    <style name="Base.Theme.TimeTable" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your dark theme here. -->
-        <!-- <item name="colorPrimary">@color/my_dark_primary</item> -->
-    </style>
+    <!--
+        다크 테마는 따로 정의하지 않는다.
+        values/themes.xml 의 테마가 @color 이름만 가리키고,
+        다크 모드에서는 values-night/colors.xml 의 같은 이름 색이 자동으로 쓰인다.
+    -->
 </resources>

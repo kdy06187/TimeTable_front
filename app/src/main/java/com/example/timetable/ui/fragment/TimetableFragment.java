@@ -17,6 +17,7 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.widget.PopupMenu;
 import androidx.appcompat.widget.Toolbar;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
@@ -33,6 +34,9 @@ import com.example.timetable.network.RetrofitClient;
 import com.example.timetable.repository.CourseRepository;
 import com.example.timetable.ui.dialog.CourseBottomSheet;
 import com.example.timetable.ui.dialog.CourseEditBottomSheet;
+import com.example.timetable.ui.dialog.PeriodTimeBottomSheet;
+import com.example.timetable.utils.PeriodTimeCalculator;
+import com.example.timetable.utils.PeriodTimeStore;
 import com.example.timetable.viewmodel.CourseViewModel;
 
 import java.util.ArrayList;
@@ -49,6 +53,7 @@ public class TimetableFragment extends Fragment {
 
     private RelativeLayout blockLayer; // 시간표 블록을 담을 레이아웃
     private LinearLayout layoutElearning; // 이러닝 과목을 담을 레이아웃
+    private LinearLayout layoutPeriodRows; // 1~10교시 줄을 담을 레이아웃
 
     // 1. 화면 그리기 (onCreateView)
     @Nullable
@@ -74,6 +79,16 @@ public class TimetableFragment extends Fragment {
         });
         // 시간표 블록을 담을 레이아웃 참조
         blockLayer = view.findViewById(R.id.layer_blocks);
+
+        layoutPeriodRows = view.findViewById(R.id.layout_period_rows);
+        createPeriodRows();
+        updatePeriodLabels();
+        // 교시 시각 설정 시트에서 저장하면 왼쪽 열 시각을 바로 바꾼다.
+        getChildFragmentManager().setFragmentResultListener(PeriodTimeBottomSheet.RESULT_KEY,
+                getViewLifecycleOwner(), (key, result) -> updatePeriodLabels());
+
+        View btnMore = view.findViewById(R.id.btn_timetable_more);
+        btnMore.setOnClickListener(this::showMoreMenu);
 
         ImageButton btnAddCourse = view.findViewById(R.id.btn_add_course);
         btnAddCourse.setOnClickListener(v -> {
@@ -119,10 +134,11 @@ public class TimetableFragment extends Fragment {
     // 일정 추가
     // =========================================================================
     private void addSchedule(Course course,RelativeLayout blockLayer){
-        int timeColumnWidth = dpToPx(50);
+        // 격자 줄(item_period_row)과 같은 dimen 값을 써야 블록이 칸에 맞는다.
+        int timeColumnWidth = getResources().getDimensionPixelSize(R.dimen.timetable_label_width);
         int screenWidth = getResources().getDisplayMetrics().widthPixels;
         int dayWidth = (screenWidth - timeColumnWidth) / 5; // 5일 기준
-        int timeHeight = dpToPx(60); // 1시간 블록 높이 (예시)
+        int timeHeight = getResources().getDimensionPixelSize(R.dimen.timetable_row_height); // 한 교시 줄 높이
 
         for(CourseTime time : course.getTimes()) {
             View block = getLayoutInflater().inflate(R.layout.item_course_block, blockLayer, false);
@@ -149,6 +165,45 @@ public class TimetableFragment extends Fragment {
             blockLayer.addView(block);
         }
     }
+    // =========================================================================
+    // 교시 줄 (왼쪽 열: 교시 번호 + 시작 시각)
+    // =========================================================================
+    private void createPeriodRows() {
+        LayoutInflater inflater = getLayoutInflater();
+        for (int period = 1; period <= PeriodTimeCalculator.PERIOD_COUNT; period++) {
+            View row = inflater.inflate(R.layout.item_period_row, layoutPeriodRows, false);
+            TextView tvNumber = row.findViewById(R.id.tv_period_number);
+            tvNumber.setText(String.valueOf(period));
+            layoutPeriodRows.addView(row);
+        }
+    }
+
+    /** 저장된 교시 시각 설정으로 각 줄의 시작 시각을 다시 쓴다. */
+    private void updatePeriodLabels() {
+        List<Integer> startMinutes =
+                PeriodTimeCalculator.startMinutes(new PeriodTimeStore(requireContext()).load());
+        for (int i = 0; i < layoutPeriodRows.getChildCount(); i++) {
+            TextView tvStart = layoutPeriodRows.getChildAt(i).findViewById(R.id.tv_period_start);
+            tvStart.setText(PeriodTimeCalculator.formatTime(startMinutes.get(i)));
+        }
+    }
+
+    private void showMoreMenu(View anchor) {
+        PopupMenu popup = new PopupMenu(requireContext(), anchor);
+        popup.inflate(R.menu.timetable_menu);
+        // 학기 변경·과목 추가는 상단 바의 학기 선택과 "+" 버튼이 이미 맡고 있다.
+        popup.getMenu().findItem(R.id.action_change_semester).setVisible(false);
+        popup.getMenu().findItem(R.id.action_add_course).setVisible(false);
+        popup.setOnMenuItemClickListener(item -> {
+            if (item.getItemId() == R.id.action_period_time) {
+                new PeriodTimeBottomSheet().show(getChildFragmentManager(), "PeriodTimeBottomSheet");
+                return true;
+            }
+            return false;
+        });
+        popup.show();
+    }
+
     // =========================================================================
     // UI 새로고침 함수 (과목 추가/수정/삭제 후 호출)
     // =========================================================================
