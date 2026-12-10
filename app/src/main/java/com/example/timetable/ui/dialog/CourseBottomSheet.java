@@ -4,16 +4,20 @@ import android.os.Bundle;
 import android.view.View;
 import android.widget.TextView;
 
+import androidx.appcompat.app.AlertDialog;
+
 import com.example.timetable.R;
 import com.example.timetable.entity.Course;
 import com.example.timetable.entity.CourseTime;
 import com.example.timetable.ui.ErrorMessageHost;
 import com.example.timetable.ui.ErrorSnackbar;
+import com.example.timetable.utils.DeleteConfirmText;
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
 
 public class CourseBottomSheet extends BottomSheetDialogFragment implements ErrorMessageHost {
     private Course course;
     private CourseActionListener listener;
+    private AlertDialog confirmDialog;
 
     public interface CourseActionListener{
         void onEditClick(Course course);
@@ -53,12 +57,37 @@ public class CourseBottomSheet extends BottomSheetDialogFragment implements Erro
                 dismiss();
                 return;
             }
-            // 응답이 올 때까지 다시 누를 수 없게 잠근다.
-            btnDelete.setEnabled(false);
-            listener.onDeleteClick(course, this::closeAfterDelete, () -> {
-                if (getView() != null) btnDelete.setEnabled(true);
-            });
+            // 연타해도 확인 창이 겹쳐 뜨지 않게 한다.
+            if (isConfirmShowing()) return;
+            confirmDialog = DeleteConfirmDialog.show(requireContext(),
+                    DeleteConfirmText.courseTitle(),
+                    DeleteConfirmText.courseMessage(course.getTitle()),
+                    () -> deleteCourse(btnDelete));
         });
+    }
+
+    private void deleteCourse(View btnDelete) {
+        // 확인 창이 떠 있는 사이 시트가 닫혔을 수 있다.
+        if (getView() == null || listener == null || course == null) return;
+        // 이미 요청 중이면 다시 보내지 않는다.
+        if (!btnDelete.isEnabled()) return;
+        // 응답이 올 때까지 다시 누를 수 없게 잠근다.
+        btnDelete.setEnabled(false);
+        listener.onDeleteClick(course, this::closeAfterDelete, () -> {
+            if (getView() != null) btnDelete.setEnabled(true);
+        });
+    }
+
+    private boolean isConfirmShowing() {
+        return confirmDialog != null && confirmDialog.isShowing();
+    }
+
+    // 시트가 먼저 사라지면 확인 창이 혼자 남아 창 누수가 생긴다.
+    @Override
+    public void onDestroyView() {
+        if (isConfirmShowing()) confirmDialog.dismiss();
+        confirmDialog = null;
+        super.onDestroyView();
     }
 
     @Override

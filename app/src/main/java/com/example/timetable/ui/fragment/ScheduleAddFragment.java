@@ -13,6 +13,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -31,8 +32,10 @@ import com.example.timetable.network.ScheduleApiService;
 import com.example.timetable.repository.ScheduleRepository;
 import com.example.timetable.ui.ErrorMessageHost;
 import com.example.timetable.ui.ErrorSnackbar;
+import com.example.timetable.ui.dialog.DeleteConfirmDialog;
 import com.example.timetable.ui.widget.ColorPickerView;
 import com.example.timetable.utils.ColorStore;
+import com.example.timetable.utils.DeleteConfirmText;
 import com.example.timetable.viewmodel.CourseViewModel;
 import com.example.timetable.viewmodel.ScheduleViewModel;
 
@@ -62,6 +65,7 @@ public class ScheduleAddFragment extends Fragment implements ErrorMessageHost {
     private TextView btnSave, btnDelete;
     private CharSequence saveButtonLabel;
     private View actionBar;
+    private AlertDialog confirmDialog;
     // 🌟 2. 아키텍트의 화면 진입점 (생성 모드)
     public static ScheduleAddFragment newInstanceForCreate(String date) {
         ScheduleAddFragment fragment = new ScheduleAddFragment();
@@ -169,13 +173,12 @@ public class ScheduleAddFragment extends Fragment implements ErrorMessageHost {
         });
 
         btnDelete.setOnClickListener(v -> {
-            if(currentScheduleId != null){
-                lockButtons(true);
-                scheduleViewModel.requestDeleteSchedule(currentScheduleId, id -> {
-                    colorStore.removeScheduleColor(id);
-                    closeWithMessage(null);
-                }, this::onRequestFailed);
-            }
+            // 연타해도 확인 창이 겹쳐 뜨지 않게 한다.
+            if (currentScheduleId == null || isConfirmShowing()) return;
+            confirmDialog = DeleteConfirmDialog.show(requireContext(),
+                    DeleteConfirmText.scheduleTitle(),
+                    DeleteConfirmText.scheduleMessage(savedScheduleTitle()),
+                    this::deleteSchedule);
         });
 
         // 뒤로가기 버튼 클릭 리스너
@@ -194,6 +197,38 @@ public class ScheduleAddFragment extends Fragment implements ErrorMessageHost {
         View view = getView();
         if (view == null) return;
         ErrorSnackbar.show(view, message, actionBar);
+    }
+
+    private void deleteSchedule() {
+        // 확인 창이 떠 있는 사이 화면이 닫혔을 수 있다.
+        if (getView() == null || currentScheduleId == null) return;
+        // 이미 저장·삭제 요청 중이면 다시 보내지 않는다.
+        if (!btnDelete.isEnabled()) return;
+        lockButtons(true);
+        scheduleViewModel.requestDeleteSchedule(currentScheduleId, id -> {
+            colorStore.removeScheduleColor(id);
+            closeWithMessage(null);
+        }, this::onRequestFailed);
+    }
+
+    private boolean isConfirmShowing() {
+        return confirmDialog != null && confirmDialog.isShowing();
+    }
+
+    // 화면이 먼저 닫히면(일정 없음으로 닫힘·회전) 확인 창이 혼자 남아 창 누수가 생긴다.
+    @Override
+    public void onDestroyView() {
+        if (isConfirmShowing()) confirmDialog.dismiss();
+        confirmDialog = null;
+        super.onDestroyView();
+    }
+
+    // 지우는 대상은 저장된 일정이므로 입력 칸이 아니라 저장된 제목을 쓴다.
+    // 목록을 불러오기 전이면 null이고, 확인 창은 "이 일정이"로 대신 보여 준다.
+    @Nullable
+    private String savedScheduleTitle() {
+        Schedule saved = scheduleViewModel.getScheduleById(currentScheduleId);
+        return saved != null ? saved.getTitle() : null;
     }
 
     // 응답이 올 때까지 저장·삭제를 다시 누를 수 없게 잠가 같은 요청이 두 번 가지 않게 한다.
