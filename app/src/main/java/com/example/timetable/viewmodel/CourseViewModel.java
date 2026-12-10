@@ -1,5 +1,6 @@
 package com.example.timetable.viewmodel;
 
+import androidx.annotation.Nullable;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.ViewModel;
@@ -14,14 +15,26 @@ import com.example.timetable.network.ApiError;
 import com.example.timetable.repository.CourseRepository;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 public class CourseViewModel extends ViewModel {
+    public static final String DEFAULT_SEMESTER = "1학년 1학기";
+    // 시간표 스피너와 학점 탭이 같은 순서로 보여 준다.
+    public static final List<String> SEMESTERS = Collections.unmodifiableList(Arrays.asList(
+            "1학년 1학기", "1학년 2학기",
+            "2학년 1학기", "2학년 2학기",
+            "3학년 1학기", "3학년 2학기",
+            "4학년 1학기", "4학년 2학기"));
+
     private final MutableLiveData<List<Course>> allCourses = new MutableLiveData<>(new ArrayList<>());
     private final MutableLiveData<Event<String>> errorEvent = new MutableLiveData<>();
     // 목록이 처음부터 빈 리스트라서, "아직 못 불러옴"과 "불러왔는데 0개"를 이 값으로 구분한다.
     private final MutableLiveData<Boolean> hasLoaded = new MutableLiveData<>(false);
     private final CourseRepository repository;
+    // 시간표·학점 탭이 함께 보는 학기. 탭을 바꿔 화면이 새로 만들어져도 유지된다.
+    private String selectedSemester = DEFAULT_SEMESTER;
 
     // ViewModelProvider 기본 팩토리가 부르는 생성자
     public CourseViewModel() {
@@ -44,6 +57,33 @@ public class CourseViewModel extends ViewModel {
 
     public LiveData<Boolean> getHasLoaded() {
         return hasLoaded;
+    }
+
+    public String getSelectedSemester() {
+        return selectedSemester;
+    }
+
+    public void setSelectedSemester(String semester) {
+        if (semester != null) selectedSemester = semester;
+    }
+
+    // 목록에 없는 학기면 첫 학기 위치를 돌려준다.
+    public static int semesterIndex(String semester) {
+        return Math.max(SEMESTERS.indexOf(semester), 0);
+    }
+
+    public int getSelectedSemesterIndex() {
+        return semesterIndex(selectedSemester);
+    }
+
+    @Nullable
+    public Course getCourseById(Long id) {
+        List<Course> list = allCourses.getValue();
+        if (list == null || id == null) return null;
+        for (Course c : list) {
+            if (id.equals(c.getId())) return c;
+        }
+        return null;
     }
 
     public void setAllCourses(List<Course> courses){

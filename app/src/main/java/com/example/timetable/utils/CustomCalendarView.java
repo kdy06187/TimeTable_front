@@ -135,6 +135,12 @@ public class CustomCalendarView extends View {
         invalidate();
     }
 
+    /** month는 1~12. 일을 1일로 함께 맞춰야 31일에 2월을 고를 때 3월로 넘어가지 않는다. */
+    public void setYearMonth(int year, int month) {
+        calendar.set(year, month - 1, 1);
+        invalidate();
+    }
+
     public int getCurrentYear() {
         return calendar.get(Calendar.YEAR);
     }

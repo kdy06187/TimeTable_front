@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
@@ -17,13 +18,13 @@
         style="@style/Widget.TimeTable.SheetTitle"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="자료구조" />
+        tools:text="자료구조" />
 
     <TextView
         android:id="@+id/tv_bs_time_room"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="월 1~2교시, 수 3교시 | 공학관 301호"
+        tools:text="월 1~2교시, 수 3교시 | 공학관 301호"
         android:textSize="@dimen/text_label"
         android:textColor="?attr/colorOnSurfaceVariant"
         android:layout_marginTop="@dimen/space_s"

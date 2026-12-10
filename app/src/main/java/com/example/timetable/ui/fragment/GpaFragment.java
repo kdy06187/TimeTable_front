@@ -82,9 +82,6 @@ public class GpaFragment extends Fragment {
         layoutColumnHeader = view.findViewById(R.id.layout_gpa_column_header);
         dividerColumnHeader = view.findViewById(R.id.divider_gpa_column_header);
         tvEmpty = view.findViewById(R.id.tv_gpa_empty);
-        String[] semesters = {"1학년 1학기", "1학년 2학기", "2학년 1학기", "2학년 2학기",
-                "3학년 1학기", "3학년 2학기", "4학년 1학기", "4학년 2학기"
-        };
 
         //리사이클러뷰
         RecyclerView rvCourses = view.findViewById(R.id.rv_courses);
@@ -94,13 +91,20 @@ public class GpaFragment extends Fragment {
 
 
         // 3. 🌟 반복문을 돌면서 탭을 하나씩 동적으로 생성해서 끼워 넣기
-        for (String semester : semesters) {
+        for (String semester : CourseViewModel.SEMESTERS) {
             tabLayout.addTab(tabLayout.newTab().setText(semester));
         }
+        // 리스너보다 먼저 맞춰야 첫 탭 선택 알림이 시간표에서 고른 학기를 덮어쓰지 않는다.
+        int savedIndex = sharedViewModel.getSelectedSemesterIndex();
+        tabLayout.selectTab(tabLayout.getTabAt(savedIndex));
+        // 탭 줄은 그려진 뒤에야 고른 탭 위치로 스크롤할 수 있다.
+        tabLayout.post(() -> tabLayout.setScrollPosition(savedIndex, 0f, true));
         tabLayout.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener(){
             @Override
             public void onTabSelected(TabLayout.Tab tab) {
-                showSemester(tab.getText().toString());
+                String semester = tab.getText().toString();
+                sharedViewModel.setSelectedSemester(semester);
+                showSemester(semester);
             }
             @Override
             public void onTabUnselected(TabLayout.Tab tab) {

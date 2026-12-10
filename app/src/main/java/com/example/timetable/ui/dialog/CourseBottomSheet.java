@@ -5,28 +5,44 @@ import android.view.View;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
+import androidx.lifecycle.ViewModelProvider;
 
 import com.example.timetable.R;
 import com.example.timetable.entity.Course;
 import com.example.timetable.entity.CourseTime;
 import com.example.timetable.ui.ErrorMessageHost;
 import com.example.timetable.ui.ErrorSnackbar;
+import com.example.timetable.utils.ColorStore;
 import com.example.timetable.utils.DeleteConfirmText;
+import com.example.timetable.viewmodel.CourseViewModel;
+import com.example.timetable.viewmodel.RequestStateViewModel;
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
 
 public class CourseBottomSheet extends BottomSheetDialogFragment implements ErrorMessageHost {
+    private static final String ARG_COURSE_ID = "course_id";
+
+    private Long courseId;
     private Course course;
-    private CourseActionListener listener;
+    private CourseViewModel viewModel;
+    private RequestStateViewModel deleteState;
+    private ColorStore colorStore;
     private AlertDialog confirmDialog;
 
-    public interface CourseActionListener{
-        void onEditClick(Course course);
-        // 서버 응답 뒤 성공이면 onDeleted, 실패면 onFailed를 불러야 시트가 닫히거나 버튼이 다시 켜진다.
-        void onDeleteClick(Course course, Runnable onDeleted, Runnable onFailed);
+    // 과목 객체 대신 id만 넘겨야 화면이 다시 만들어진 뒤에도 같은 과목을 찾을 수 있다.
+    public static CourseBottomSheet newInstance(Long courseId) {
+        CourseBottomSheet sheet = new CourseBottomSheet();
+        Bundle args = new Bundle();
+        // id가 없으면 넣지 않는다. 그러면 과목을 찾지 못해 조회가 끝난 뒤 시트가 닫힌다.
+        if (courseId != null) args.putLong(ARG_COURSE_ID, courseId);
+        sheet.setArguments(args);
+        return sheet;
     }
-    public void setCourseData(Course course, CourseActionListener listener){
-        this.course = course;
-        this.listener = listener;
+
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        Bundle args = getArguments();
+        if (args != null && args.containsKey(ARG_COURSE_ID)) courseId = args.getLong(ARG_COURSE_ID);
     }
     @Override
     public View onCreateView(android.view.LayoutInflater inflater, android.view.ViewGroup container, android.os.Bundle savedInstanceState) {
@@ -36,24 +52,35 @@ public class CourseBottomSheet extends BottomSheetDialogFragment implements Erro
     public void onViewCreated(View view, Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
+        viewModel = new ViewModelProvider(requireActivity()).get(CourseViewModel.class);
+        colorStore = new ColorStore(requireContext());
         TextView tvTitle = view.findViewById(R.id.tv_bs_title);
         TextView tvTimeRoom = view.findViewById(R.id.tv_bs_time_room);
 
-        if(course != null){
-            tvTitle.setText(course.getTitle());
+        // 목록이 바뀔 때마다 과목을 다시 찾는다. 다 불러왔는데도 없으면(지워짐 등) 빈 시트 대신 닫는다.
+        viewModel.getAllCourses().observe(getViewLifecycleOwner(), courses -> {
+            course = viewModel.getCourseById(courseId);
+            if (course != null) {
+                tvTitle.setText(course.getTitle());
+                tvTimeRoom.setText(formatScheduleString(course) + " | " + course.getRoom());
+            } else if (Boolean.TRUE.equals(viewModel.getHasLoaded().getValue())) {
+                closeSheet();
+            }
+        });
 
-            String scheduleText = formatScheduleString(course) + " | " + course.getRoom();
-            tvTimeRoom.setText(scheduleText);
-        }
         view.findViewById(R.id.btn_bs_edit).setOnClickListener(v->{
-            if(listener != null && course != null){
-                listener.onEditClick(course);
+            if (course != null) {
+                // 수정 시트도 시간표 화면 아래에 붙여야 오류 알림이 그 시트 위에 뜬다.
+                CourseEditBottomSheet.newInstanceForEdit(course.getSemester(), course.getId())
+                        .show(getParentFragmentManager(), "CourseEditBottomSheet");
             }
             dismiss();
         });
         View btnDelete = view.findViewById(R.id.btn_bs_delete);
+        deleteState = new ViewModelProvider(this).get(RequestStateViewModel.class);
+        deleteState.getState().observe(getViewLifecycleOwner(), state -> applyDeleteState(state, btnDelete));
         btnDelete.setOnClickListener(v->{
-            if(listener == null || course == null){
+            if(course == null){
                 dismiss();
                 return;
             }
@@ -62,20 +89,41 @@ public class CourseBottomSheet extends BottomSheetDialogFragment implements Erro
             confirmDialog = DeleteConfirmDialog.show(requireContext(),
                     DeleteConfirmText.courseTitle(),
                     DeleteConfirmText.courseMessage(course.getTitle()),
-                    () -> deleteCourse(btnDelete));
+                    this::deleteCourse);
         });
     }
 
-    private void deleteCourse(View btnDelete) {
+    // 응답은 이 시트가 아니라 진행 상태에 기록한다. 그 사이 시트가 다시 만들어져도 새 시트가 받아 닫는다.
+    private void deleteCourse() {
         // 확인 창이 떠 있는 사이 시트가 닫혔을 수 있다.
-        if (getView() == null || listener == null || course == null) return;
+        if (getView() == null || course == null) return;
         // 이미 요청 중이면 다시 보내지 않는다.
-        if (!btnDelete.isEnabled()) return;
-        // 응답이 올 때까지 다시 누를 수 없게 잠근다.
-        btnDelete.setEnabled(false);
-        listener.onDeleteClick(course, this::closeAfterDelete, () -> {
-            if (getView() != null) btnDelete.setEnabled(true);
-        });
+        if (deleteState.isRunning()) return;
+        deleteState.start();
+        ColorStore store = colorStore;
+        RequestStateViewModel state = deleteState;
+        viewModel.requestDeleteCourse(course.getId(), deletedId -> {
+            store.removeCourseColor(deletedId);
+            state.succeed(null);
+        }, state::fail);
+    }
+
+    // 요청 중에는 삭제 버튼을 잠가 같은 요청이 두 번 가지 않게 한다. 실패 알림은 오류 이벤트로 따로 뜬다.
+    private void applyDeleteState(RequestStateViewModel.State state, View btnDelete) {
+        switch (state) {
+            case RUNNING:
+                btnDelete.setEnabled(false);
+                break;
+            case SUCCEEDED:
+                closeSheet();
+                break;
+            case FAILED:
+                btnDelete.setEnabled(true);
+                deleteState.reset();
+                break;
+            default:
+                btnDelete.setEnabled(true);
+        }
     }
 
     private boolean isConfirmShowing() {
@@ -97,8 +145,9 @@ public class CourseBottomSheet extends BottomSheetDialogFragment implements Erro
         ErrorSnackbar.show(view, message, null);
     }
 
-    // 응답이 왔을 때 앱이 백그라운드일 수 있어 상태 저장 뒤에도 닫히는 방법을 쓴다.
-    private void closeAfterDelete() {
+    // 응답·목록 갱신이 왔을 때 앱이 백그라운드일 수 있어 상태 저장 뒤에도 닫히는 방법을 쓴다.
+    // 이미 닫는 중이면 다시 불려도 아무 일도 하지 않는다.
+    private void closeSheet() {
         if (isAdded()) dismissAllowingStateLoss();
     }
     private String formatScheduleString(Course course) {

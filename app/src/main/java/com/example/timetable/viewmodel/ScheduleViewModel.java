@@ -12,7 +12,10 @@ import com.example.timetable.mapper.ScheduleMapper;
 import com.example.timetable.network.ApiError;
 import com.example.timetable.repository.ScheduleRepository;
 
+import com.example.timetable.utils.CalendarMonth;
+
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.List;
 
 public class ScheduleViewModel extends ViewModel {
@@ -21,6 +24,8 @@ public class ScheduleViewModel extends ViewModel {
     // 목록이 처음부터 빈 리스트라서, "아직 못 불러옴"과 "불러왔는데 0개"를 이 값으로 구분한다.
     private final MutableLiveData<Boolean> hasLoaded = new MutableLiveData<>(false);
     private final ScheduleRepository repository;
+    // 캘린더 탭에 보이던 달. 탭을 바꿔 화면이 새로 만들어져도 유지된다.
+    private CalendarMonth displayedMonth = currentMonth();
 
     // ViewModelProvider 기본 팩토리가 부르는 생성자
     public ScheduleViewModel() {
@@ -48,6 +53,19 @@ public class ScheduleViewModel extends ViewModel {
     // 수정하려던 일정이 목록에 없을 때(이미 지워짐 등) 화면에 알린다.
     public void notifyScheduleNotFound() {
         errorEvent.setValue(new Event<>("일정을 찾을 수 없습니다."));
+    }
+
+    public CalendarMonth getDisplayedMonth() {
+        return displayedMonth;
+    }
+
+    public void setDisplayedMonth(CalendarMonth month) {
+        if (month != null) displayedMonth = month;
+    }
+
+    private static CalendarMonth currentMonth() {
+        Calendar today = Calendar.getInstance();
+        return new CalendarMonth(today.get(Calendar.YEAR), today.get(Calendar.MONTH) + 1);
     }
 
     public void setAllSchedules(List<Schedule> schedules){

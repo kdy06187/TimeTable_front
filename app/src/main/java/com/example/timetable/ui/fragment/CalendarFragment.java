@@ -21,6 +21,7 @@ import com.example.timetable.adapter.ScheduleAdapter;
 import com.example.timetable.entity.Schedule;
 import com.example.timetable.ui.ErrorMessageHost;
 import com.example.timetable.ui.ErrorSnackbar;
+import com.example.timetable.utils.CalendarMonth;
 import com.example.timetable.utils.ColorStore;
 import com.example.timetable.utils.CustomCalendarView;
 import com.example.timetable.utils.EmptyState;
@@ -53,6 +54,7 @@ public class CalendarFragment extends Fragment {
     private Map<Long, Integer> scheduleColors = new HashMap<>();
     private ColorStore colorStore;
     private FloatingActionButton fabAddSchedule;
+    private BottomSheetDialog dateSheetDialog;
 
     @Nullable
     @Override
@@ -70,9 +72,8 @@ public class CalendarFragment extends Fragment {
         ImageButton btnPrevMonth = view.findViewById(R.id.btn_prev_month);
         ImageButton btnNextMonth = view.findViewById(R.id.btn_next_month);
 
-        //앱 실행 시 오늘 날짜로 초기화
-        CalendarDay today = CalendarDay.today();
-        updateMonthText();
+        // 탭을 다시 열면 마지막에 보던 달을 보여 준다(처음이면 이번 달).
+        showMonth(scheduleViewModel.getDisplayedMonth());
 
         //===================================리스너 설정==========================================
         //터치 리스너
@@ -81,15 +82,8 @@ public class CalendarFragment extends Fragment {
         });
 
         // 🌟 3. 이전 달 / 다음 달 버튼 클릭 이벤트
-        btnPrevMonth.setOnClickListener(v -> {
-            customCalendarView.goToPreviousMonth();
-            updateMonthText(); // 텍스트도 이전 달로 변경!
-        });
-
-        btnNextMonth.setOnClickListener(v -> {
-            customCalendarView.goToNextMonth();
-            updateMonthText(); // 텍스트도 다음 달로 변경!
-        });
+        btnPrevMonth.setOnClickListener(v -> moveMonth(scheduleViewModel.getDisplayedMonth().previous()));
+        btnNextMonth.setOnClickListener(v -> moveMonth(scheduleViewModel.getDisplayedMonth().next()));
 
         //======================================================================================
         fabAddSchedule = view.findViewById(R.id.fab_add_schedule);
@@ -143,7 +137,10 @@ public class CalendarFragment extends Fragment {
     }
     // 바텀 시트 호출
     private void showBottomSheetDialog(int year,int month,int day){
+        // 날짜를 연달아 누르면 창이 겹치고, 먼저 연 창은 참조를 잃어 나중에 닫을 수 없게 된다.
+        closeDateSheet();
         BottomSheetDialog bottomSheetDialog = new BottomSheetDialog(requireContext());
+        dateSheetDialog = bottomSheetDialog;
         View bottomSheetView = getLayoutInflater().inflate(R.layout.dialog_bottom_schedule, null);
         bottomSheetDialog.setContentView(bottomSheetView);
 
@@ -215,10 +212,26 @@ public class CalendarFragment extends Fragment {
         return colors;
     }
 
-    private void updateMonthText() {
-        int year = customCalendarView.getCurrentYear();
-        int month = customCalendarView.getCurrentMonth();
-        tvCurrentMonth.setText(year + "년 " + month + "월");
+    private void moveMonth(CalendarMonth month) {
+        scheduleViewModel.setDisplayedMonth(month);
+        showMonth(month);
+    }
+
+    private void showMonth(CalendarMonth month) {
+        customCalendarView.setYearMonth(month.getYear(), month.getMonth());
+        tvCurrentMonth.setText(month.getYear() + "년 " + month.getMonth() + "월");
+    }
+
+    // 이 창은 화면 회전·다크 모드 전환 뒤 되살아나지 않는다. 화면보다 오래 남으면 창 누수가 나므로 함께 닫는다.
+    @Override
+    public void onDestroyView() {
+        closeDateSheet();
+        super.onDestroyView();
+    }
+
+    private void closeDateSheet() {
+        if (dateSheetDialog != null && dateSheetDialog.isShowing()) dateSheetDialog.dismiss();
+        dateSheetDialog = null;
     }
 }
 

@@ -57,7 +57,6 @@ public class TimetableFragment extends Fragment {
     private CourseRepository repository;
     private CourseMapper mapper = new CourseMapper();
     private CourseViewModel sharedViewModel;
-    private String CURRENT_SEMESTER = "1학년 1학기"; // 현재 학기 고정
     private Spinner spinnerSemester;
     private ColorStore colorStore;
 
@@ -100,35 +99,24 @@ public class TimetableFragment extends Fragment {
 
         ImageButton btnAddCourse = view.findViewById(R.id.btn_add_course);
         btnAddCourse.setOnClickListener(v -> {
-            // 1. 바텀 시트 객체 생성
-            CourseEditBottomSheet bottomSheet = CourseEditBottomSheet.newInstance(CURRENT_SEMESTER);
-            // 2. 수정 완료 콜백 설정 (새 과목이니까 courseId
-            bottomSheet.setSetupData(null,(request,courseId,colorNumber,onSaved,onFailed)->{
-                sharedViewModel.requestCreateCourse(request, created -> {
-                    assignColorToNewCourse(created);
-                    onSaved.run();
-                }, onFailed);
-            });
+            CourseEditBottomSheet bottomSheet = CourseEditBottomSheet.newInstance(sharedViewModel.getSelectedSemester());
             bottomSheet.show(getChildFragmentManager(), "CourseEditBottomSheet");
         });
 
         spinnerSemester = view.findViewById(R.id.spinner_semester);
-        // 🌟 1. 스피너에 넣을 학기 목록 만들기
-        String[] semesters = {
-                "1학년 1학기", "1학년 2학기",
-                "2학년 1학기", "2학년 2학기",
-                "3학년 1학기", "3학년 2학기",
-                "4학년 1학기", "4학년 2학기"
-        };
+        // 🌟 1. 스피너에 학기 목록 넣기
+        List<String> semesters = CourseViewModel.SEMESTERS;
         ArrayAdapter<String> adapter = new ArrayAdapter<>(requireContext(), android.R.layout.simple_spinner_dropdown_item, semesters);
         spinnerSemester.setAdapter(adapter);
+        // 리스너보다 먼저 맞춰야 첫 선택 알림이 저장된 학기를 1학년 1학기로 되돌리지 않는다.
+        spinnerSemester.setSelection(sharedViewModel.getSelectedSemesterIndex(), false);
 
         // 🌟 2. 스피너 선택 이벤트 리스너 달기 (학기를 바꿀 때마다 실행됨!)
         spinnerSemester.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                CURRENT_SEMESTER = semesters[position];
-                courseList = sharedViewModel.getCoursesBySemester(CURRENT_SEMESTER); // 선택된 학기에 해당하는 과목 리스트로 업데이트
+                sharedViewModel.setSelectedSemester(semesters.get(position));
+                courseList = sharedViewModel.getCoursesBySemester(semesters.get(position)); // 선택된 학기에 해당하는 과목 리스트로 업데이트
                 // 선택된 학기가 바뀌었으니, 시간표 엔진 가동!
                 refreshTimetableUI();
             }
@@ -142,7 +130,7 @@ public class TimetableFragment extends Fragment {
         // 뷰를 모두 찾은 뒤에 관찰을 시작해야 첫 알림에서 빈 뷰를 건드리지 않는다.
         // 목록이 0개가 되어도 다시 그려야 마지막으로 지운 과목이 화면에 남지 않는다.
         sharedViewModel.getAllCourses().observe(getViewLifecycleOwner(), courses -> {
-            courseList = sharedViewModel.getCoursesBySemester(CURRENT_SEMESTER);
+            courseList = sharedViewModel.getCoursesBySemester(sharedViewModel.getSelectedSemester());
             refreshTimetableUI();
         });
         sharedViewModel.getErrorEvent().observe(getViewLifecycleOwner(), event -> {
@@ -282,34 +270,9 @@ public class TimetableFragment extends Fragment {
     // =========================================================================
     // 📋 과목 클릭 시 -> 상세 정보 + 수정/삭제 선택지 바텀 시트로 띄우기
     // =========================================================================
+    // 시트에는 과목 id만 넘긴다. 화면이 다시 만들어져도 시트가 공유 ViewModel에서 과목을 다시 찾는다.
     private void showCourseBottomSheet(Course course) {
-        // 1. 바텀 시트 객체 생성
-        CourseBottomSheet bottomSheet = new CourseBottomSheet();
-        // 2. 과목 데이터와 클릭 리스너 설정
-        bottomSheet.setCourseData(course, new CourseBottomSheet.CourseActionListener() {
-            @Override
-            public void onEditClick(Course course) {
-                CourseEditBottomSheet editBottomSheet = CourseEditBottomSheet.newInstance(CURRENT_SEMESTER);
-                editBottomSheet.setCurrentColor(colorStore.getCourseColor(course.getId()));
-                editBottomSheet.setSetupData(course,(request,courseId,colorNumber,onSaved,onFailed)->{
-                    sharedViewModel.requestUpdateCourse(courseId, request, id -> {
-                        colorStore.setCourseColor(id, colorNumber);
-                        onSaved.run();
-                    }, onFailed);
-                });
-                editBottomSheet.show(getChildFragmentManager(), "CourseEditBottomSheet");
-            }
-            @Override
-            public void onDeleteClick(Course course, Runnable onDeleted, Runnable onFailed) {
-                sharedViewModel.requestDeleteCourse(course.getId(), id -> {
-                    colorStore.removeCourseColor(id);
-                    onDeleted.run();
-                }, onFailed);
-            }
-        });
-
-        // 프래그먼트 매니저를 통해 화면에 띄웁니다!
-        bottomSheet.show(getChildFragmentManager(), "CourseBottomSheet");
+        CourseBottomSheet.newInstance(course.getId()).show(getChildFragmentManager(), "CourseBottomSheet");
     }
 
     // =========================================================================
@@ -356,16 +319,6 @@ public class TimetableFragment extends Fragment {
             colors.put(entry.getKey(), entry.getValue());
         }
         return colors;
-    }
-
-    // 새 과목은 아직 목록에 들어가기 전이라, 같은 학기 기존 과목들의 색만 보고 고른다.
-    private void assignColorToNewCourse(Course created) {
-        if (created.getId() == null) return;
-        List<Integer> used = new ArrayList<>();
-        for (Course c : sharedViewModel.getCoursesBySemester(created.getSemester())) {
-            if (c.getId() != null) used.add(colorStore.getCourseColor(c.getId()));
-        }
-        colorStore.setCourseColor(created.getId(), ColorPalette.pickForCourse(used));
     }
 
     private void applyBlockColor(View block, TextView tvTitle, TextView tvProfessor, int colorNumber) {

@@ -16,18 +16,23 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.lifecycle.LiveData;
+import androidx.lifecycle.Observer;
+import androidx.lifecycle.ViewModelProvider;
 
 import com.example.timetable.R;
 import com.example.timetable.dto.CourseCreateRequestDto;
 import com.example.timetable.dto.CourseTimeDto;
 import com.example.timetable.entity.Course;
 import com.example.timetable.entity.CourseTime;
-import com.example.timetable.mapper.CourseMapper;
 import com.example.timetable.ui.ErrorMessageHost;
 import com.example.timetable.ui.ErrorSnackbar;
 import com.example.timetable.ui.widget.ColorPickerView;
 import com.example.timetable.utils.ColorPalette;
+import com.example.timetable.utils.ColorStore;
 import com.example.timetable.utils.CreditChoice;
+import com.example.timetable.viewmodel.CourseViewModel;
+import com.example.timetable.viewmodel.RequestStateViewModel;
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
 import com.google.android.material.textfield.TextInputLayout;
 
@@ -35,52 +40,60 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class CourseEditBottomSheet extends BottomSheetDialogFragment implements ErrorMessageHost {
-    private CourseMapper mapper = new CourseMapper();
-    private String CURRENT_SEMESTER = "1학년 1학기"; // 현재 학기 고정
-    private Course course;
-    private OnSaveListener saveListener;
+    private static final String ARG_SEMESTER = "semester";
+    private static final String ARG_COURSE_ID = "course_id";
+    private static final String STATE_COLOR = "selected_color";
+    private static final String STATE_ROW_DAYS = "row_days";
+    private static final String STATE_ROW_STARTS = "row_starts";
+    private static final String STATE_ROW_ENDS = "row_ends";
+
+    private String semester = CourseViewModel.DEFAULT_SEMESTER;
+    // null이면 새 과목 추가, 값이 있으면 그 과목 수정
+    private Long courseId;
+    private CourseViewModel viewModel;
+    private RequestStateViewModel requestState;
+    private ColorStore colorStore;
+    private ColorPickerView colorPicker;
     private LinearLayout scheduleContainer;
     private View timeSection;
     private Spinner spCredit;
     private TextView tvCreditError;
-    private int currentColor = ColorPalette.NONE;
     private Button btnSave;
     private CharSequence saveButtonLabel;
 
+    /** 새 과목 추가 시트 */
     public static CourseEditBottomSheet newInstance(String semester) {
         CourseEditBottomSheet bottomSheet = new CourseEditBottomSheet();
-
         Bundle args = new Bundle();
-        args.putString("semester", semester);
+        args.putString(ARG_SEMESTER, semester);
         bottomSheet.setArguments(args);
-
         return bottomSheet;
     }
-    public CourseEditBottomSheet() {
-        // Required empty public constructor
-    }
-    public interface OnSaveListener {
-        // colorNumber: 수정 모드에서 고른 색(1~8). 새 과목이면 0.
-        // 서버 응답 뒤 성공이면 onSaved, 실패면 onFailed 중 하나를 꼭 불러야 시트가 닫히거나 버튼이 다시 켜진다.
-        void onSave(CourseCreateRequestDto request, Long courseId, int colorNumber,
-                    Runnable onSaved, Runnable onFailed);
-    }
-    public void setSetupData(Course course, OnSaveListener saveListener) {
-        this.course = course;
-        this.saveListener = saveListener;
+
+    /** 과목 수정 시트. 과목은 id로만 받아, 화면이 다시 만들어져도 저장이 같은 과목으로 간다. */
+    public static CourseEditBottomSheet newInstanceForEdit(String semester, Long courseId) {
+        CourseEditBottomSheet bottomSheet = newInstance(semester);
+        if (courseId != null) bottomSheet.requireArguments().putLong(ARG_COURSE_ID, courseId);
+        return bottomSheet;
     }
 
-    public void setCurrentColor(int colorNumber) {
-        this.currentColor = colorNumber;
+    public CourseEditBottomSheet() {
+        // Required empty public constructor
     }
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        // 인자로 받은 학기 정보는 필요에 따라 활용 가능 (예: 드롭다운 초기값 설정)
-        if (getArguments() != null) {
-            CURRENT_SEMESTER = getArguments().getString("semester");
+        Bundle args = getArguments();
+        if (args != null) {
+            String argSemester = args.getString(ARG_SEMESTER);
+            if (argSemester != null) semester = argSemester;
+            if (args.containsKey(ARG_COURSE_ID)) courseId = args.getLong(ARG_COURSE_ID);
         }
+    }
+
+    private boolean isEditMode() {
+        return courseId != null;
     }
     @Nullable
     @Override
@@ -105,32 +118,47 @@ public class CourseEditBottomSheet extends BottomSheetDialogFragment implements 
         TextInputLayout tilTitle = view.findViewById(R.id.til_course_title);
         CheckBox cbIsOnline = view.findViewById(R.id.cb_isOnline);
         View colorSection = view.findViewById(R.id.layout_color_section);
-        ColorPickerView colorPicker = view.findViewById(R.id.color_picker_course);
+        colorPicker = view.findViewById(R.id.color_picker_course);
+        viewModel = new ViewModelProvider(requireActivity()).get(CourseViewModel.class);
+        colorStore = new ColorStore(requireContext());
         setupCreditSpinner();
         //=====================수정모드에 따라 텍스트 수정=============================================
-        if(course != null) {
+        if (isEditMode()) {
             if (tvHeader != null) tvHeader.setText("수업 수정");
             btnSave.setText("수정 완료");
+            colorSection.setVisibility(View.VISIBLE);
+        } else if (tvHeader != null) {
+            tvHeader.setText("새 수업 추가");
+        }
 
+        if (savedInstanceState != null) {
+            // 글자 칸·체크박스·학점은 같은 id라 안드로이드가 스스로 되살린다. 시간 줄과 색만 직접 되살린다.
+            restoreRowsAndColor(savedInstanceState);
+            if (isEditMode()) closeIfCourseMissingWhenLoaded();
+        } else if (isEditMode()) {
+            Course course = viewModel.getCourseById(courseId);
+            if (course == null) {
+                // 열려는 사이 과목이 사라졌다. 빈 칸으로 저장하지 않게 닫는다.
+                view.post(this::closeAfterSave);
+                return;
+            }
             etTitle.setText(course.getTitle());
             etProfessor.setText(course.getProfessor());
             etRoom.setText(course.getRoom());
             cbIsOnline.setChecked(course.isOnline());
             spCredit.setSelection(CreditChoice.positionOf(course.getCredit()));
-            colorSection.setVisibility(View.VISIBLE);
-            colorPicker.setSelectedNumber(currentColor);
-
+            colorPicker.setSelectedNumber(colorStore.getCourseColor(courseId));
             if (course.getTimes() != null) {
                 for (CourseTime time : course.getTimes()) {
                     addScheduleInputRow(time);
                 }
             }
-        }
-        else{
-            if(tvHeader != null) tvHeader.setText("새 수업 추가");
+        } else {
             addScheduleInputRow(null);
         }
         saveButtonLabel = btnSave.getText();
+        requestState = new ViewModelProvider(this).get(RequestStateViewModel.class);
+        requestState.getState().observe(getViewLifecycleOwner(), this::applyRequestState);
         timeSection.setVisibility(cbIsOnline.isChecked() ? View.GONE : View.VISIBLE);
         cbIsOnline.setOnCheckedChangeListener((button, checked) -> showTimeSection(!checked));
         //==================================각 버튼 리스너 설정=========================================
@@ -150,7 +178,7 @@ public class CourseEditBottomSheet extends BottomSheetDialogFragment implements 
             }
             tilTitle.setError(null);
             // 수정 모드에서 학점이 비어 있으면 null로 보내 서버 값을 그대로 둔다.
-            if (course == null && credit == null) {
+            if (!isEditMode() && credit == null) {
                 showCreditError("학점을 선택해 주세요.");
                 return;
             }
@@ -159,7 +187,7 @@ public class CourseEditBottomSheet extends BottomSheetDialogFragment implements 
             if (times == null) return;
 
             CourseCreateRequestDto request = new CourseCreateRequestDto(
-                    CURRENT_SEMESTER,
+                    semester,
                     title,
                     professor,
                     room,
@@ -167,17 +195,107 @@ public class CourseEditBottomSheet extends BottomSheetDialogFragment implements 
                     credit,
                     times);
 
-            Long updateId = course != null ? course.getId() : null;
-            int colorNumber = course != null ? colorPicker.getSelectedNumber() : ColorPalette.NONE;
-            // 화면 회전 뒤 다시 만들어진 시트는 저장 리스너가 없어 보낼 곳이 없으므로 닫기만 한다.
-            if (saveListener == null) {
-                dismiss();
-                return;
+            if (requestState.isRunning()) return;
+            requestState.start();
+            if (isEditMode()) {
+                requestUpdate(request, colorPicker.getSelectedNumber());
+            } else {
+                requestCreate(request);
             }
-            showSaving(true);
-            saveListener.onSave(request, updateId, colorNumber, this::closeAfterSave, this::onSaveFailed);
         });
 
+    }
+
+    // 응답은 이 시트가 아니라 진행 상태에 기록한다. 그 사이 시트가 다시 만들어져도 새 시트가 받아 처리한다.
+    private void requestCreate(CourseCreateRequestDto request) {
+        ColorStore store = colorStore;
+        CourseViewModel vm = viewModel;
+        RequestStateViewModel state = requestState;
+        vm.requestCreateCourse(request, created -> {
+            assignColorToNewCourse(vm, store, created);
+            state.succeed(null);
+        }, state::fail);
+    }
+
+    private void requestUpdate(CourseCreateRequestDto request, int colorNumber) {
+        ColorStore store = colorStore;
+        RequestStateViewModel state = requestState;
+        viewModel.requestUpdateCourse(courseId, request, id -> {
+            store.setCourseColor(id, colorNumber);
+            state.succeed(null);
+        }, state::fail);
+    }
+
+    // 실패 알림은 오류 이벤트로 따로 뜨므로 여기서는 버튼만 다시 켠다.
+    private void applyRequestState(RequestStateViewModel.State state) {
+        switch (state) {
+            case RUNNING:
+                showSaving(true);
+                break;
+            case SUCCEEDED:
+                closeAfterSave();
+                break;
+            case FAILED:
+                showSaving(false);
+                requestState.reset();
+                break;
+            default:
+                showSaving(false);
+        }
+    }
+
+    // 다시 만들어진 시트는 입력을 되살리느라 과목을 읽지 않으므로, 조회가 끝난 뒤 과목이 아직 있는지만 확인한다.
+    private void closeIfCourseMissingWhenLoaded() {
+        LiveData<Boolean> hasLoaded = viewModel.getHasLoaded();
+        hasLoaded.observe(getViewLifecycleOwner(), new Observer<Boolean>() {
+            @Override
+            public void onChanged(Boolean loaded) {
+                if (!Boolean.TRUE.equals(loaded)) return;
+                hasLoaded.removeObserver(this);
+                if (viewModel.getCourseById(courseId) == null) closeAfterSave();
+            }
+        });
+    }
+
+    // 새 과목은 아직 목록에 들어가기 전이라, 같은 학기 기존 과목들의 색만 보고 고른다.
+    private static void assignColorToNewCourse(CourseViewModel vm, ColorStore store, Course created) {
+        if (created.getId() == null) return;
+        List<Integer> used = new ArrayList<>();
+        for (Course c : vm.getCoursesBySemester(created.getSemester())) {
+            if (c.getId() != null) used.add(store.getCourseColor(c.getId()));
+        }
+        store.setCourseColor(created.getId(), ColorPalette.pickForCourse(used));
+    }
+
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (scheduleContainer == null || colorPicker == null) return;
+        int count = scheduleContainer.getChildCount();
+        int[] days = new int[count];
+        int[] starts = new int[count];
+        int[] ends = new int[count];
+        for (int i = 0; i < count; i++) {
+            View row = scheduleContainer.getChildAt(i);
+            days[i] = ((Spinner) row.findViewById(R.id.spinner_day)).getSelectedItemPosition();
+            starts[i] = ((Spinner) row.findViewById(R.id.spinner_start_period)).getSelectedItemPosition();
+            ends[i] = ((Spinner) row.findViewById(R.id.spinner_end_period)).getSelectedItemPosition();
+        }
+        outState.putIntArray(STATE_ROW_DAYS, days);
+        outState.putIntArray(STATE_ROW_STARTS, starts);
+        outState.putIntArray(STATE_ROW_ENDS, ends);
+        outState.putInt(STATE_COLOR, colorPicker.getSelectedNumber());
+    }
+
+    private void restoreRowsAndColor(Bundle state) {
+        colorPicker.setSelectedNumber(state.getInt(STATE_COLOR, ColorPalette.NONE));
+        int[] days = state.getIntArray(STATE_ROW_DAYS);
+        int[] starts = state.getIntArray(STATE_ROW_STARTS);
+        int[] ends = state.getIntArray(STATE_ROW_ENDS);
+        if (days == null || starts == null || ends == null) return;
+        for (int i = 0; i < days.length; i++) {
+            addScheduleInputRow(days[i], starts[i], ends[i]);
+        }
     }
 
     @Override
@@ -193,14 +311,9 @@ public class CourseEditBottomSheet extends BottomSheetDialogFragment implements 
         btnSave.setText(saving ? "저장 중…" : saveButtonLabel);
     }
 
-    // 응답이 왔을 때 앱이 백그라운드일 수 있어 상태 저장 뒤에도 닫히는 방법을 쓴다.
+    // 닫는 도중 다시 불려도 안전하게, 상태 저장 뒤에도 닫히는 방법을 쓴다.
     private void closeAfterSave() {
         if (isAdded()) dismissAllowingStateLoss();
-    }
-
-    // 입력값은 그대로 두고 버튼만 다시 켠다. 알림은 오류 이벤트로 따로 뜬다.
-    private void onSaveFailed() {
-        if (getView() != null) showSaving(false);
     }
 
     private void setupCreditSpinner() {
@@ -256,7 +369,20 @@ public class CourseEditBottomSheet extends BottomSheetDialogFragment implements 
     }
 
     private void addScheduleInputRow(@Nullable CourseTime time) {
+        if (time == null) {
+            addScheduleInputRow(0, 0, 0);
+            return;
+        }
+        // 서버 값은 (시작 교시, 교시 수)이고 스피너는 0부터 세는 위치다.
+        int startIndex = time.getStartTime() - 1;
+        int endIndex = time.getStartTime() + time.getEndTime() - 2;
+        addScheduleInputRow(time.getDayOfWeek(), startIndex, endIndex);
+    }
+
+    private void addScheduleInputRow(int dayIndex, int startIndex, int endIndex) {
         View rowView = LayoutInflater.from(requireContext()).inflate(R.layout.item_schedule_input, scheduleContainer, false);
+        // 줄마다 스피너 id가 같아 자동 복원이 마지막 줄 값으로 모든 줄을 덮는다. 줄은 직접 저장·복원한다.
+        rowView.setSaveFromParentEnabled(false);
 
         Spinner spDay = rowView.findViewById(R.id.spinner_day);
         Spinner spStart = rowView.findViewById(R.id.spinner_start_period);
@@ -275,11 +401,9 @@ public class CourseEditBottomSheet extends BottomSheetDialogFragment implements 
         spStart.setAdapter(periodAdapter);
         spEnd.setAdapter(periodAdapter);
 
-        if(time != null){
-            spDay.setSelection(time.getDayOfWeek());
-            spStart.setSelection(time.getStartTime() - 1);
-            spEnd.setSelection(time.getStartTime() + time.getEndTime() - 2);
-        }
+        spDay.setSelection(dayIndex);
+        spStart.setSelection(startIndex);
+        spEnd.setSelection(endIndex);
         // 삭제 버튼
         btnRemove.setOnClickListener(v -> scheduleContainer.removeView(rowView));
 

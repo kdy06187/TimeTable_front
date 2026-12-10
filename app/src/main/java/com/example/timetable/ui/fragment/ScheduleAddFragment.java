@@ -37,6 +37,7 @@ import com.example.timetable.ui.widget.ColorPickerView;
 import com.example.timetable.utils.ColorStore;
 import com.example.timetable.utils.DeleteConfirmText;
 import com.example.timetable.viewmodel.CourseViewModel;
+import com.example.timetable.viewmodel.RequestStateViewModel;
 import com.example.timetable.viewmodel.ScheduleViewModel;
 
 import java.text.ParseException;
@@ -49,6 +50,10 @@ import java.util.Locale;
 public class ScheduleAddFragment extends Fragment implements ErrorMessageHost {
     private static final String ARG_ID = "arg_id";
     private static final String ARG_SELECTED_DATE = "arg_selected_date";
+    private static final String STATE_START_MILLIS = "start_millis";
+    private static final String STATE_END_MILLIS = "end_millis";
+    private static final String STATE_COLOR = "selected_color";
+    private static final String STATE_EDIT_TARGET_FILLED = "edit_target_filled";
 
     // 현재 모드를 기억할 변수 (null이면 생성 모드, 값이 있으면 수정 모드)
     private Long currentScheduleId;
@@ -60,6 +65,9 @@ public class ScheduleAddFragment extends Fragment implements ErrorMessageHost {
     private Calendar startCalendar, endCalendar;
 
     private ScheduleViewModel scheduleViewModel;
+    private RequestStateViewModel requestState;
+    // 수정 모드에서 저장된 일정으로 입력 칸을 채웠는지. 채우기 전에 화면이 다시 만들어지면 그 뒤에 채운다.
+    private boolean editTargetFilled;
     private ColorStore colorStore;
     private ColorPickerView colorPicker;
     private TextView btnSave, btnDelete;
@@ -126,9 +134,16 @@ public class ScheduleAddFragment extends Fragment implements ErrorMessageHost {
         endCalendar.add(Calendar.HOUR_OF_DAY, 1); // 종료 시간은 시작 시간보다 1시간 뒤로 설정
 
         setupInitialData();
+        // 제목·메모 칸은 안드로이드가 스스로 되살린다. 날짜·시간과 색만 직접 되살린다.
+        if (savedInstanceState != null) restoreDateTimeAndColor(savedInstanceState);
         btnDelete.setVisibility(currentScheduleId != null ? View.VISIBLE : View.GONE);
-        if (currentScheduleId != null) fillEditTargetWhenLoaded(view);
+        // 이미 채운 뒤 다시 만들어진 화면은 사용자가 고치던 내용을 저장된 일정으로 덮어쓰지 않는다(일정이 있는지만 확인).
+        editTargetFilled = savedInstanceState != null
+                && savedInstanceState.getBoolean(STATE_EDIT_TARGET_FILLED, false);
+        if (currentScheduleId != null) fillEditTargetWhenLoaded(view, !editTargetFilled);
         keepAboveSystemBars(actionBar);
+        requestState = new ViewModelProvider(this).get(RequestStateViewModel.class);
+        requestState.getState().observe(getViewLifecycleOwner(), this::applyRequestState);
         // 리스너 설정
         tvStartDate.setOnClickListener(v-> showDatePicker(startCalendar,true));
         tvEndDate.setOnClickListener(v-> showDatePicker(endCalendar,false));
@@ -156,19 +171,23 @@ public class ScheduleAddFragment extends Fragment implements ErrorMessageHost {
             int colorNumber = colorPicker.getSelectedNumber();
 
             ScheduleCreateRequestDto requestdto = new ScheduleCreateRequestDto(title, memo, startDateTime, endDateTime);
-            lockButtons(true);
+            if (requestState.isRunning()) return;
+            requestState.start();
             btnSave.setText("저장 중…");
+            // 응답은 이 화면이 아니라 진행 상태에 기록한다. 그 사이 화면이 다시 만들어져도 새 화면이 받아 닫는다.
+            ColorStore store = colorStore;
+            RequestStateViewModel state = requestState;
             if (currentScheduleId == null) {
                 scheduleViewModel.requestCreateSchedule(requestdto, created -> {
-                    if (created.getId() != null) colorStore.setScheduleColor(created.getId(), colorNumber);
-                    closeWithMessage("저장했습니다.");
-                }, this::onRequestFailed);
+                    if (created.getId() != null) store.setScheduleColor(created.getId(), colorNumber);
+                    state.succeed("저장했습니다.");
+                }, state::fail);
             }
             else {
                 scheduleViewModel.requestUpdateSchedule(currentScheduleId, requestdto, id -> {
-                    colorStore.setScheduleColor(id, colorNumber);
-                    closeWithMessage("저장했습니다.");
-                }, this::onRequestFailed);
+                    store.setScheduleColor(id, colorNumber);
+                    state.succeed("저장했습니다.");
+                }, state::fail);
             }
         });
 
@@ -203,12 +222,32 @@ public class ScheduleAddFragment extends Fragment implements ErrorMessageHost {
         // 확인 창이 떠 있는 사이 화면이 닫혔을 수 있다.
         if (getView() == null || currentScheduleId == null) return;
         // 이미 저장·삭제 요청 중이면 다시 보내지 않는다.
-        if (!btnDelete.isEnabled()) return;
-        lockButtons(true);
+        if (requestState.isRunning()) return;
+        requestState.start();
+        ColorStore store = colorStore;
+        RequestStateViewModel state = requestState;
         scheduleViewModel.requestDeleteSchedule(currentScheduleId, id -> {
-            colorStore.removeScheduleColor(id);
-            closeWithMessage(null);
-        }, this::onRequestFailed);
+            store.removeScheduleColor(id);
+            state.succeed(null);
+        }, state::fail);
+    }
+
+    // 실패 알림은 오류 이벤트로 따로 뜨므로 여기서는 입력값을 그대로 두고 버튼만 다시 켠다.
+    private void applyRequestState(RequestStateViewModel.State state) {
+        switch (state) {
+            case RUNNING:
+                lockButtons(true);
+                break;
+            case SUCCEEDED:
+                closeWithMessage(requestState.getSuccessMessage());
+                break;
+            case FAILED:
+                unlockButtons();
+                requestState.reset();
+                break;
+            default:
+                unlockButtons();
+        }
     }
 
     private boolean isConfirmShowing() {
@@ -239,7 +278,7 @@ public class ScheduleAddFragment extends Fragment implements ErrorMessageHost {
 
     // 첫 조회 전에는 목록이 비어 있어 멀쩡한 일정도 "없음"으로 보이므로, 조회가 끝난 뒤에 찾는다.
     // 한 번만 판정한다(다시 불러올 때마다 채우면 사용자가 고친 내용을 덮어쓴다).
-    private void fillEditTargetWhenLoaded(View view) {
+    private void fillEditTargetWhenLoaded(View view, boolean fillInputs) {
         LiveData<Boolean> hasLoaded = scheduleViewModel.getHasLoaded();
         hasLoaded.observe(getViewLifecycleOwner(), new Observer<Boolean>() {
             @Override
@@ -249,7 +288,7 @@ public class ScheduleAddFragment extends Fragment implements ErrorMessageHost {
                 Schedule schedule = scheduleViewModel.getScheduleById(currentScheduleId);
                 if (schedule == null) {
                     closeBecauseScheduleMissing(view);
-                } else {
+                } else if (fillInputs) {
                     fillFromSchedule(schedule);
                 }
             }
@@ -271,18 +310,34 @@ public class ScheduleAddFragment extends Fragment implements ErrorMessageHost {
         });
     }
 
-    // 응답이 왔을 때 사용자가 이미 뒤로 나갔을 수 있다.
+    // 화면이 보이는 동안에만 불리므로(관찰자) 상태 저장 뒤에 화면을 빼는 일은 없다.
     private void closeWithMessage(@Nullable String message) {
         if (!isAdded()) return;
         if (message != null) Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show();
         getParentFragmentManager().popBackStack();
     }
 
-    // 입력값은 그대로 두고 버튼만 다시 켠다. 알림은 오류 이벤트로 따로 뜬다.
-    private void onRequestFailed() {
-        if (getView() == null) return;
+    private void unlockButtons() {
         lockButtons(false);
         btnSave.setText(saveButtonLabel);
+    }
+
+    @Override
+    public void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putBoolean(STATE_EDIT_TARGET_FILLED, editTargetFilled);
+        if (startCalendar == null || endCalendar == null || colorPicker == null) return;
+        outState.putLong(STATE_START_MILLIS, startCalendar.getTimeInMillis());
+        outState.putLong(STATE_END_MILLIS, endCalendar.getTimeInMillis());
+        outState.putInt(STATE_COLOR, colorPicker.getSelectedNumber());
+    }
+
+    private void restoreDateTimeAndColor(Bundle state) {
+        if (!state.containsKey(STATE_START_MILLIS)) return;
+        startCalendar.setTimeInMillis(state.getLong(STATE_START_MILLIS));
+        endCalendar.setTimeInMillis(state.getLong(STATE_END_MILLIS));
+        colorPicker.setSelectedNumber(state.getInt(STATE_COLOR));
+        updateDateTimeViews();
     }
 
     // 전체 화면 위에 그려지므로 내비게이션 바·키보드 높이만큼 아래 여백을 더한다.
@@ -328,6 +383,7 @@ public class ScheduleAddFragment extends Fragment implements ErrorMessageHost {
         updateDateTimeViews();
     }
     private void fillFromSchedule(Schedule schedule) {
+        editTargetFilled = true;
         etTitle.setText(schedule.getTitle());
         etMemo.setText(schedule.getMemo());
 
