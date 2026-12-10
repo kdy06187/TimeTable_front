@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 학점 화면 학점·성적 칸에 보이는 글자. 폭이 좁아 좌우 여백을 줄였다. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/text1"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:paddingStart="@dimen/space_s"
+    android:singleLine="true"
+    android:ellipsize="end"
+    android:textSize="@dimen/text_body"
+    android:textColor="?attr/colorOnSurface" />

@@ -34,7 +34,7 @@
         <Spinner
             android:id="@+id/spinner_grade"
             style="@style/Widget.TimeTable.SpinnerField"
-            android:layout_width="@dimen/gpa_spinner_width"
+            android:layout_width="@dimen/gpa_grade_spinner_width"
             android:layout_height="@dimen/touch_min"
             android:layout_marginStart="@dimen/space_xs" />
 

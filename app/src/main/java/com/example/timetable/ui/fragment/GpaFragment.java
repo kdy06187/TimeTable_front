@@ -21,11 +21,13 @@ import com.example.timetable.entity.Course;
 import com.example.timetable.adapter.GpaCourseAdapter;
 import com.example.timetable.ui.ErrorSnackbar;
 import com.example.timetable.utils.EmptyState;
+import com.example.timetable.utils.GpaCalculator;
 import com.example.timetable.viewmodel.CourseViewModel;
 import com.google.android.material.tabs.TabLayout;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 public class GpaFragment extends Fragment {
     private TextView tv_total_gpa, tv_major_gpa, tv_acquired_credits;
@@ -66,6 +68,11 @@ public class GpaFragment extends Fragment {
             public void onCourseUpdated(Course changedCopy){
                 // 목록은 서버가 성공을 돌려준 뒤에 바뀐다.
                 sharedViewModel.updateCourseOnServer(changedCopy);
+            }
+
+            @Override
+            public void onBlocked(String message) {
+                ErrorSnackbar.show(requireView(), message, requireActivity().findViewById(R.id.bottom_navigation));
             }
         });
 
@@ -170,71 +177,28 @@ public class GpaFragment extends Fragment {
         courseAdapter.setCourseList(filteredCourses);
     }
     private void updateGpaSummary(List<Course> allCourses, String semester){
-        double totalPoints = 0.0;  // 전체 (학점 × 성적) 합계
-        int totalCreditsForGpa = 0; // 전체 평점 계산용 학점 (P/NP 제외)
-        int totalAcquiredCredits = 0; // 전체 취득 학점 (F, NP 제외한 순수 획득 학점)
+        GpaCalculator.Result result = GpaCalculator.calculate(allCourses, semester);
 
-        double majorPoints = 0.0;
-        int majorCreditsForGpa = 0;
+        tv_total_gpa.setText(formatGpa(result.getTotalGpa()));
+        tv_major_gpa.setText(formatGpa(result.getMajorGpa()));
+        tv_acquired_credits.setText(formatCredits(result.getTotalEarnedCredits()));
 
-        double semPoints = 0.0;
-        int semCreditsForGpa = 0;
-        int semAcquiredCredits = 0;
+        tv_summary_gpa.setText(formatGpa(result.getSemesterGpa()));
+        tv_summary_major.setText(formatGpa(result.getSemesterMajorGpa()));
+        tv_summary_credits.setText(formatCredits(result.getSemesterEarnedCredits()));
+    }
 
-        double semMajorPoints = 0.0;
-        int semMajorCreditsForGpa = 0;
+    // 기기 언어에 따라 소수점이 ","로 바뀌지 않게 Locale.US로 고정한다.
+    private static String formatGpa(double gpa) {
+        return String.format(Locale.US, "%.2f", gpa);
+    }
 
-        for (Course c : allCourses) {
-            Grade grade = c.getGrade();
-            // 성적이 없거나 NP인 경우는 평점 계산에서 완전히 제외
-            if(grade == null || grade == Grade.NON_PASS) continue;
-
-            int credit = c.getCredit();
-            double point = c.getGrade().getScore();
-
-            if(grade != Grade.F){
-                totalAcquiredCredits += credit;
-                if (semester.equals(c.getSemester())) semAcquiredCredits += credit;
-            }
-
-            // 2. 평점 계산하기 (P, NP는 평점 평균에서 아예 제외)
-            if (grade.isCountedInGpa()) {
-                // 전체 평점 누적
-                totalPoints += (point * credit);
-                totalCreditsForGpa += credit;
-
-                // 전공 평점 누적
-                if (c.isMajor()) {
-                    majorPoints += (point * credit);
-                    majorCreditsForGpa += credit;
-                }
-
-                // 현재 학기 평점 누적
-                if (semester.equals(c.getSemester())) {
-                    semPoints += (point * credit);
-                    semCreditsForGpa += credit;
-
-                    if (c.isMajor()) {
-                        semMajorPoints += (point * credit);
-                        semMajorCreditsForGpa += credit;
-                    }
-                }
-            }
+    // 학점은 0.5 단위까지만 생기므로 정수면 "3", 아니면 "3.5"로 보인다.
+    private static String formatCredits(double credits) {
+        if (credits == Math.rint(credits)) {
+            return String.valueOf((long) credits);
         }
-        // 최종 평균 계산 (NaN, Infinity 에러 방지를 위한 0 나누기 방어)
-        double totalGpa = totalCreditsForGpa == 0 ? 0.0 : totalPoints / totalCreditsForGpa;
-        double majorGpa = majorCreditsForGpa == 0 ? 0.0 : majorPoints / majorCreditsForGpa;
-        double semGpa = semCreditsForGpa == 0 ? 0.0 : semPoints / semCreditsForGpa;
-        double semMajorGpa = semMajorCreditsForGpa == 0 ? 0.0 : semMajorPoints / semMajorCreditsForGpa;
-
-        // 화면 텍스트뷰에 꽂아주기
-        tv_total_gpa.setText(String.format("%.2f", totalGpa));
-        tv_major_gpa.setText(String.format("%.2f", majorGpa));
-        tv_acquired_credits.setText(String.valueOf(totalAcquiredCredits));
-
-        tv_summary_gpa.setText(String.format("%.2f", semGpa));
-        tv_summary_major.setText(String.format("%.2f", semMajorGpa));
-        tv_summary_credits.setText(String.valueOf(semAcquiredCredits));
+        return String.format(Locale.US, "%.1f", credits);
     }
 
     // 서버 연동 전, 화면이 예쁘게 나오는지 확인하기 위한 가짜 데이터 함수

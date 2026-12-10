@@ -35,5 +35,7 @@
 
     <!-- 학점 화면 과목 줄의 열 폭 (열 이름 줄과 맞춘다) -->
     <dimen name="gpa_spinner_width">72dp</dimen>
+    <!-- 성적 칸은 "미입력" 세 글자가 잘리지 않게 조금 넓다 -->
+    <dimen name="gpa_grade_spinner_width">88dp</dimen>
     <dimen name="gpa_major_width">80dp</dimen>
 </resources>
