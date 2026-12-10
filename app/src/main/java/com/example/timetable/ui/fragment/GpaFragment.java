@@ -20,6 +20,7 @@ import com.example.timetable.dto.Grade;
 import com.example.timetable.entity.Course;
 import com.example.timetable.adapter.GpaCourseAdapter;
 import com.example.timetable.ui.ErrorSnackbar;
+import com.example.timetable.utils.EmptyState;
 import com.example.timetable.viewmodel.CourseViewModel;
 import com.google.android.material.tabs.TabLayout;
 
@@ -32,6 +33,8 @@ public class GpaFragment extends Fragment {
     private TabLayout tabLayout;
     private GpaCourseAdapter courseAdapter;
     private TextView tv_current_semester_title;
+    private View layoutColumnHeader, dividerColumnHeader;
+    private TextView tvEmpty;
 
     private CourseViewModel sharedViewModel;
     List<Course> dummyList = new ArrayList<>();
@@ -58,29 +61,6 @@ public class GpaFragment extends Fragment {
         courseAdapter = new GpaCourseAdapter();
         sharedViewModel = new ViewModelProvider(requireActivity()).get(CourseViewModel.class);
 
-        sharedViewModel.getAllCourses().observe(getViewLifecycleOwner(), courses -> {
-            if(courses == null) {
-                Toast.makeText(requireContext(), "과목 데이터를 불러오는 데 실패했습니다.", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            int selectedTabPosition = tabLayout.getSelectedTabPosition();
-            String currentSemester = "";
-            if (selectedTabPosition >= 0 && tabLayout.getTabAt(selectedTabPosition) != null) {
-                currentSemester = tabLayout.getTabAt(selectedTabPosition).getText().toString();
-            }
-            allCourses = courses; // 서버에서 받아온 전체 과목 리스트 업데이트
-            tv_current_semester_title.setText(currentSemester);
-            courseAdapter.setCourseList(sharedViewModel.getCoursesBySemester(currentSemester)); // ViewModel에서 해당 학기 과목 리스트 요청
-            updateGpaSummary(allCourses, currentSemester); // GPA 요약 정보 업데이트
-        });
-
-        sharedViewModel.getErrorEvent().observe(getViewLifecycleOwner(), event -> {
-            String message = event.getContentIfNotHandled();
-            if (message != null) {
-                ErrorSnackbar.show(requireView(), message, requireActivity().findViewById(R.id.bottom_navigation));
-            }
-        });
-
         courseAdapter.setOnCourseChangeListener(new GpaCourseAdapter.OnCourseChangeListener(){
             @Override
             public void onCourseUpdated(Course changedCopy){
@@ -92,6 +72,9 @@ public class GpaFragment extends Fragment {
 
         tabLayout = view.findViewById(R.id.tab_layout_semesters);
         tv_current_semester_title = view.findViewById(R.id.tv_current_semester_title);
+        layoutColumnHeader = view.findViewById(R.id.layout_gpa_column_header);
+        dividerColumnHeader = view.findViewById(R.id.divider_gpa_column_header);
+        tvEmpty = view.findViewById(R.id.tv_gpa_empty);
         String[] semesters = {"1학년 1학기", "1학년 2학기", "2학년 1학기", "2학년 2학기",
                 "3학년 1학기", "3학년 2학기", "4학년 1학기", "4학년 2학기"
         };
@@ -110,16 +93,7 @@ public class GpaFragment extends Fragment {
         tabLayout.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener(){
             @Override
             public void onTabSelected(TabLayout.Tab tab) {
-                // 1. 유저가 방금 누른 탭의 글자("2학년 1학기" 등)를 가져옵니다.
-                String selectedSemester = tab.getText().toString();
-                List<Course> currentCourses = sharedViewModel.getAllCourses().getValue();
-                if (currentCourses != null) {
-                    // 🚀 엔진 가동! (탭 바꿀 때마다 해당 학기 평점 즉시 계산)
-                    updateGpaSummary(currentCourses, selectedSemester);
-                }
-                // 2. 데이터 리스트에서 해당 학기에 해당하는 과목들만 골라서 새로운 리스트 생성
-                courseAdapter.setCourseList(sharedViewModel.getCoursesBySemester(selectedSemester)); // ViewModel에서 해당 학기 과목 리스트 요청
-                tv_current_semester_title.setText(selectedSemester);
+                showSemester(tab.getText().toString());
             }
             @Override
             public void onTabUnselected(TabLayout.Tab tab) {
@@ -131,6 +105,60 @@ public class GpaFragment extends Fragment {
                 // 이미 선택된 탭을 또 눌렀을 때 (보통 비워둠)
             }
         });
+
+        // 뷰를 모두 찾은 뒤에 관찰을 시작해야 첫 알림에서 빈 뷰를 건드리지 않는다.
+        sharedViewModel.getAllCourses().observe(getViewLifecycleOwner(), courses -> {
+            if(courses == null) {
+                Toast.makeText(requireContext(), "과목 데이터를 불러오는 데 실패했습니다.", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            allCourses = courses; // 서버에서 받아온 전체 과목 리스트 업데이트
+            showSemester(selectedSemester());
+        });
+
+        sharedViewModel.getErrorEvent().observe(getViewLifecycleOwner(), event -> {
+            String message = event.getContentIfNotHandled();
+            if (message != null) {
+                ErrorSnackbar.show(requireView(), message, requireActivity().findViewById(R.id.bottom_navigation));
+            }
+        });
+    }
+
+    private String selectedSemester() {
+        TabLayout.Tab tab = tabLayout.getTabAt(tabLayout.getSelectedTabPosition());
+        return tab != null && tab.getText() != null ? tab.getText().toString() : "";
+    }
+
+    /** 학기 제목·과목 목록·요약 숫자·빈 안내를 한 번에 맞춘다. 탭 전환과 목록 변경이 함께 쓴다. */
+    private void showSemester(String semester) {
+        List<Course> semesterCourses = sharedViewModel.getCoursesBySemester(semester);
+        Boolean hasLoaded = sharedViewModel.getHasLoaded().getValue();
+
+        tv_current_semester_title.setText(semester);
+        courseAdapter.setCourseList(semesterCourses);
+        // 조회에 성공하기 전(실패 포함)의 0은 진짜 0이 아니므로 숫자 대신 "-"를 보인다.
+        if (Boolean.TRUE.equals(hasLoaded)) {
+            updateGpaSummary(allCourses, semester);
+        } else {
+            showSummaryPlaceholder();
+        }
+        showEmptyState(EmptyState.shouldShow(hasLoaded, semesterCourses));
+    }
+
+    private void showSummaryPlaceholder() {
+        TextView[] summaries = {tv_total_gpa, tv_major_gpa, tv_acquired_credits,
+                tv_summary_gpa, tv_summary_major, tv_summary_credits};
+        for (TextView tv : summaries) {
+            tv.setText("-");
+        }
+    }
+
+    // 과목이 없으면 열 이름 줄을 숨기고 그 자리에 안내를 띄운다.
+    private void showEmptyState(boolean empty) {
+        int headerVisibility = empty ? View.GONE : View.VISIBLE;
+        layoutColumnHeader.setVisibility(headerVisibility);
+        dividerColumnHeader.setVisibility(headerVisibility);
+        tvEmpty.setVisibility(empty ? View.VISIBLE : View.GONE);
     }
     private void filterCoursesBySemester(List<Course> courseList, String semester) {
         List<Course> filteredCourses = new ArrayList<>();

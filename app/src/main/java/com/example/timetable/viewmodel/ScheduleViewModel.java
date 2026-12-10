@@ -18,6 +18,8 @@ import java.util.List;
 public class ScheduleViewModel extends ViewModel {
     private final MutableLiveData<List<Schedule>> allSchedules = new MutableLiveData<>(new ArrayList<>());
     private final MutableLiveData<Event<String>> errorEvent = new MutableLiveData<>();
+    // 목록이 처음부터 빈 리스트라서, "아직 못 불러옴"과 "불러왔는데 0개"를 이 값으로 구분한다.
+    private final MutableLiveData<Boolean> hasLoaded = new MutableLiveData<>(false);
     private final ScheduleRepository repository;
 
     // ViewModelProvider 기본 팩토리가 부르는 생성자
@@ -37,6 +39,15 @@ public class ScheduleViewModel extends ViewModel {
 
     public LiveData<Event<String>> getErrorEvent() {
         return errorEvent;
+    }
+
+    public LiveData<Boolean> getHasLoaded() {
+        return hasLoaded;
+    }
+
+    // 수정하려던 일정이 목록에 없을 때(이미 지워짐 등) 화면에 알린다.
+    public void notifyScheduleNotFound() {
+        errorEvent.setValue(new Event<>("일정을 찾을 수 없습니다."));
     }
 
     public void setAllSchedules(List<Schedule> schedules){
@@ -77,6 +88,8 @@ public class ScheduleViewModel extends ViewModel {
         repository.fetchSchedule(new ScheduleRepository.DataCallback<List<Schedule>>(){
             @Override
             public void onSuccess(List<Schedule> entityList){
+                // 목록 관찰자가 불릴 때 이미 true여야 하므로 목록보다 먼저 바꾼다.
+                hasLoaded.setValue(true);
                 setAllSchedules(entityList);
             }
 

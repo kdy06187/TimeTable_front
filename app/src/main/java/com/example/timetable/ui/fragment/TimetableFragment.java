@@ -39,6 +39,7 @@ import com.example.timetable.ui.dialog.CourseEditBottomSheet;
 import com.example.timetable.ui.dialog.PeriodTimeBottomSheet;
 import com.example.timetable.utils.ColorPalette;
 import com.example.timetable.utils.ColorStore;
+import com.example.timetable.utils.EmptyState;
 import com.example.timetable.utils.PaletteColors;
 import com.example.timetable.utils.PeriodTimeCalculator;
 import com.example.timetable.utils.PeriodTimeStore;
@@ -63,6 +64,7 @@ public class TimetableFragment extends Fragment {
     private RelativeLayout blockLayer; // 시간표 블록을 담을 레이아웃
     private LinearLayout layoutElearning; // 이러닝 과목을 담을 레이아웃
     private TextView tvElearningHeader;
+    private View cardEmpty; // 학기에 과목이 없을 때 격자 위에 띄우는 안내
     private LinearLayout layoutPeriodRows; // 1~10교시 줄을 담을 레이아웃
 
     // 1. 화면 그리기 (onCreateView)
@@ -82,18 +84,9 @@ public class TimetableFragment extends Fragment {
 
         // ViewModel 초기화 (공유된 뷰모델)
         sharedViewModel = new ViewModelProvider(requireActivity()).get(CourseViewModel.class);
-        // ViewModel의 과목 리스트 관찰 -> 서버에서 데이터가 업데이트되면 UI도 자동으로 새로고침
-        sharedViewModel.getAllCourses().observe(getViewLifecycleOwner(),courses ->{
-            if(courses == null || courses.isEmpty()) return;
-            courseList = sharedViewModel.getCoursesBySemester(CURRENT_SEMESTER); // 서버에서 받아온 과목 리스트로 로컬 리스트 업데이트
-            refreshTimetableUI(); // UI 새로고침
-        });
-        sharedViewModel.getErrorEvent().observe(getViewLifecycleOwner(), event -> {
-            String message = event.getContentIfNotHandled();
-            if (message != null) showErrorMessage(message);
-        });
         // 시간표 블록을 담을 레이아웃 참조
         blockLayer = view.findViewById(R.id.layer_blocks);
+        cardEmpty = view.findViewById(R.id.card_timetable_empty);
 
         layoutPeriodRows = view.findViewById(R.id.layout_period_rows);
         createPeriodRows();
@@ -146,7 +139,16 @@ public class TimetableFragment extends Fragment {
         layoutElearning = view.findViewById(R.id.layout_elearning_list);
         tvElearningHeader = view.findViewById(R.id.tv_elearning_header);
 
-
+        // 뷰를 모두 찾은 뒤에 관찰을 시작해야 첫 알림에서 빈 뷰를 건드리지 않는다.
+        // 목록이 0개가 되어도 다시 그려야 마지막으로 지운 과목이 화면에 남지 않는다.
+        sharedViewModel.getAllCourses().observe(getViewLifecycleOwner(), courses -> {
+            courseList = sharedViewModel.getCoursesBySemester(CURRENT_SEMESTER);
+            refreshTimetableUI();
+        });
+        sharedViewModel.getErrorEvent().observe(getViewLifecycleOwner(), event -> {
+            String message = event.getContentIfNotHandled();
+            if (message != null) showErrorMessage(message);
+        });
     }
 
     // =========================================================================
@@ -244,6 +246,9 @@ public class TimetableFragment extends Fragment {
             addSchedule(c, blockLayer, colorNumber != null ? colorNumber : ColorPalette.NONE);
         }
         showElearningList(elearningCourses, colors);
+        // 온라인 과목만 있어도 "과목 없음"이 아니므로 학기 전체 목록으로 판단한다.
+        boolean showEmpty = EmptyState.shouldShow(sharedViewModel.getHasLoaded().getValue(), courseList);
+        cardEmpty.setVisibility(showEmpty ? View.VISIBLE : View.GONE);
     }
 
     private void showElearningList(List<Course> elearningCourses, Map<Long, Integer> colors) {

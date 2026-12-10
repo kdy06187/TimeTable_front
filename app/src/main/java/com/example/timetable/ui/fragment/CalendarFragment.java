@@ -23,6 +23,7 @@ import com.example.timetable.ui.ErrorMessageHost;
 import com.example.timetable.ui.ErrorSnackbar;
 import com.example.timetable.utils.ColorStore;
 import com.example.timetable.utils.CustomCalendarView;
+import com.example.timetable.utils.EmptyState;
 
 import com.example.timetable.viewmodel.ScheduleViewModel;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
@@ -62,23 +63,6 @@ public class CalendarFragment extends Fragment {
         //============================ViewModel 설정 ===================
         scheduleViewModel = new ViewModelProvider(requireActivity()).get(ScheduleViewModel.class);
 
-        scheduleViewModel.getAllSchedules().observe(getViewLifecycleOwner(),schedules ->{
-            if(schedules == null || schedules.isEmpty()) return;
-            currentSchedules = schedules;
-            scheduleColors = ensureScheduleColors(schedules);
-            customCalendarView.setScheduleColors(scheduleColors);
-            customCalendarView.setSchedules(schedules);
-
-        });
-
-        scheduleViewModel.getErrorEvent().observe(getViewLifecycleOwner(), event -> {
-            String message = event.getContentIfNotHandled();
-            if (message != null) showErrorMessage(message);
-        });
-
-        scheduleViewModel.getSchedulesFromServer();
-
-
         //===================================뷰 초기화==========================================
 
         customCalendarView = view.findViewById(R.id.custom_calendar);
@@ -112,6 +96,23 @@ public class CalendarFragment extends Fragment {
         fabAddSchedule.setOnClickListener(v -> {
             showScheduleEditer("");
         });
+
+        //============================데이터 관찰 ===================
+        // 뷰를 모두 찾은 뒤에 관찰을 시작해야 첫 알림에서 빈 뷰를 건드리지 않는다.
+        // 목록이 0개가 되어도 달력에 넘겨야 마지막으로 지운 일정 막대가 남지 않는다.
+        scheduleViewModel.getAllSchedules().observe(getViewLifecycleOwner(), schedules -> {
+            currentSchedules = schedules != null ? schedules : new ArrayList<>();
+            scheduleColors = ensureScheduleColors(currentSchedules);
+            customCalendarView.setScheduleColors(scheduleColors);
+            customCalendarView.setSchedules(currentSchedules);
+        });
+
+        scheduleViewModel.getErrorEvent().observe(getViewLifecycleOwner(), event -> {
+            String message = event.getContentIfNotHandled();
+            if (message != null) showErrorMessage(message);
+        });
+
+        scheduleViewModel.getSchedulesFromServer();
         return view;
     }
     @Override
@@ -197,10 +198,9 @@ public class CalendarFragment extends Fragment {
                      .commit();
          });
          rvSchedules.setAdapter(adapter);
-        if (dailySchedules.isEmpty()) {
-            tvDate.setText(year + "년 " + month + "월 " + day + "일\n\n등록된 일정이 없습니다.");
-            tvDate.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
-        }
+        TextView tvEmpty = bottomSheetView.findViewById(R.id.tv_bottom_sheet_empty);
+        boolean showEmpty = EmptyState.shouldShow(scheduleViewModel.getHasLoaded().getValue(), dailySchedules);
+        tvEmpty.setVisibility(showEmpty ? View.VISIBLE : View.GONE);
 
         // 5. 화면에 띄우기!
         bottomSheetDialog.show();

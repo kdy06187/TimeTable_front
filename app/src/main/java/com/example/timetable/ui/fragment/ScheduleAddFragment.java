@@ -17,6 +17,9 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
+import androidx.fragment.app.FragmentManager;
+import androidx.lifecycle.LiveData;
+import androidx.lifecycle.Observer;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.example.timetable.R;
@@ -113,7 +116,6 @@ public class ScheduleAddFragment extends Fragment implements ErrorMessageHost {
         saveButtonLabel = btnSave.getText();
         ImageButton btnBack = view.findViewById(R.id.btn_back_calendar);
 
-
         //기본 시간 세팅 - 시작 시간은 선택된 날짜의 9시, 종료 시간은 10시로 설정
         startCalendar = Calendar.getInstance();
         endCalendar = Calendar.getInstance();
@@ -121,6 +123,7 @@ public class ScheduleAddFragment extends Fragment implements ErrorMessageHost {
 
         setupInitialData();
         btnDelete.setVisibility(currentScheduleId != null ? View.VISIBLE : View.GONE);
+        if (currentScheduleId != null) fillEditTargetWhenLoaded(view);
         keepAboveSystemBars(actionBar);
         // 리스너 설정
         tvStartDate.setOnClickListener(v-> showDatePicker(startCalendar,true));
@@ -199,6 +202,40 @@ public class ScheduleAddFragment extends Fragment implements ErrorMessageHost {
         btnDelete.setEnabled(!locked);
     }
 
+    // 첫 조회 전에는 목록이 비어 있어 멀쩡한 일정도 "없음"으로 보이므로, 조회가 끝난 뒤에 찾는다.
+    // 한 번만 판정한다(다시 불러올 때마다 채우면 사용자가 고친 내용을 덮어쓴다).
+    private void fillEditTargetWhenLoaded(View view) {
+        LiveData<Boolean> hasLoaded = scheduleViewModel.getHasLoaded();
+        hasLoaded.observe(getViewLifecycleOwner(), new Observer<Boolean>() {
+            @Override
+            public void onChanged(Boolean loaded) {
+                if (!Boolean.TRUE.equals(loaded)) return;
+                hasLoaded.removeObserver(this);
+                Schedule schedule = scheduleViewModel.getScheduleById(currentScheduleId);
+                if (schedule == null) {
+                    closeBecauseScheduleMissing(view);
+                } else {
+                    fillFromSchedule(schedule);
+                }
+            }
+        });
+    }
+
+    // 화면 전환 중에 바로 닫으면 안전하지 않아 다음 차례에 닫는다.
+    // 닫힌 뒤에 알려야 알림이 곧 사라질 이 화면이 아니라 달력 화면에 뜬다.
+    private void closeBecauseScheduleMissing(View view) {
+        view.post(() -> {
+            if (!isAdded()) return;
+            FragmentManager fragmentManager = getParentFragmentManager();
+            // 상태 저장 뒤에 화면을 빼면 예외가 나므로, 그때는 알림만 띄운다.
+            if (!fragmentManager.isStateSaved()) {
+                fragmentManager.popBackStack();
+                fragmentManager.executePendingTransactions();
+            }
+            scheduleViewModel.notifyScheduleNotFound();
+        });
+    }
+
     // 응답이 왔을 때 사용자가 이미 뒤로 나갔을 수 있다.
     private void closeWithMessage(@Nullable String message) {
         if (!isAdded()) return;
@@ -229,21 +266,10 @@ public class ScheduleAddFragment extends Fragment implements ErrorMessageHost {
     private void setupInitialData() {
         if (getArguments() != null && getArguments().containsKey(ARG_ID)) {
             // [수정 모드] 보따리에 데이터가 있다!
+            // 제목·메모·날짜는 일정 목록을 불러온 뒤 fillFromSchedule에서 채운다.
             currentScheduleId = getArguments().getLong(ARG_ID);
-            Schedule schedule = scheduleViewModel.getScheduleById(currentScheduleId);
             if (tvTopTitle != null) tvTopTitle.setText("일정 수정");
-            etTitle.setText(schedule.getTitle());
-            etMemo.setText(schedule.getMemo());
             colorPicker.setSelectedNumber(colorStore.ensureScheduleColor(currentScheduleId));
-
-            // 서버에서 온 원본 날짜를 캘린더 객체에 주입
-            try {
-                SimpleDateFormat isoFormat = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.KOREAN);
-                startCalendar.setTime(isoFormat.parse(schedule.getStartTime()));
-                endCalendar.setTime(isoFormat.parse(schedule.getEndTime()));
-            } catch (ParseException e) {
-                e.printStackTrace();
-            }
         } else {
             // [생성 모드]
             if (tvTopTitle != null) tvTopTitle.setText("새 일정");
@@ -266,6 +292,21 @@ public class ScheduleAddFragment extends Fragment implements ErrorMessageHost {
         // 세팅된 캘린더를 화면에 반영
         updateDateTimeViews();
     }
+    private void fillFromSchedule(Schedule schedule) {
+        etTitle.setText(schedule.getTitle());
+        etMemo.setText(schedule.getMemo());
+
+        // 서버에서 온 원본 날짜를 캘린더 객체에 주입
+        try {
+            SimpleDateFormat isoFormat = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.KOREAN);
+            startCalendar.setTime(isoFormat.parse(schedule.getStartTime()));
+            endCalendar.setTime(isoFormat.parse(schedule.getEndTime()));
+        } catch (ParseException e) {
+            e.printStackTrace();
+        }
+        updateDateTimeViews();
+    }
+
     // 날짜 및 시간 선택 리스너 설정 메서드
     private void showDatePicker(Calendar targetCalendar,boolean isStart) {
         // 날짜 선택 다이얼로그 구현

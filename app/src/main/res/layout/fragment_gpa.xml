@@ -63,7 +63,7 @@
                         android:id="@+id/tv_total_gpa"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="2.92"
+                        android:text="-"
                         android:textSize="@dimen/text_display"
                         android:textStyle="bold"
                         android:textColor="?attr/colorOnSurface" />
@@ -102,7 +102,7 @@
                         android:id="@+id/tv_major_gpa"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="2.5"
+                        android:text="-"
                         android:textSize="@dimen/text_display"
                         android:textStyle="bold"
                         android:textColor="?attr/colorOnSurface" />
@@ -160,7 +160,7 @@
                         android:id="@+id/tv_acquired_credits"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="40"
+                        android:text="-"
                         android:textSize="@dimen/text_display"
                         android:textStyle="bold"
                         android:textColor="?attr/colorOnSurface" />
@@ -235,7 +235,7 @@
                             android:id="@+id/tv_summary_gpa"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="0"
+                            android:text="-"
                             android:textSize="@dimen/text_caption"
                             android:textColor="?attr/colorOnSurface"
                             android:textStyle="bold"
@@ -249,7 +249,7 @@
                             android:id="@+id/tv_summary_major"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="0"
+                            android:text="-"
                             android:textSize="@dimen/text_caption"
                             android:textColor="?attr/colorOnSurface"
                             android:textStyle="bold"
@@ -263,7 +263,7 @@
                             android:id="@+id/tv_summary_credits"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="0"
+                            android:text="-"
                             android:textSize="@dimen/text_caption"
                             android:textColor="?attr/colorOnSurface"
                             android:textStyle="bold" />
@@ -284,6 +284,7 @@
 
             <!-- 과목 줄의 열 이름 -->
             <LinearLayout
+                android:id="@+id/layout_gpa_column_header"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
@@ -318,7 +319,20 @@
                     android:text="전공" />
             </LinearLayout>
 
-            <View style="@style/Widget.TimeTable.Divider" />
+            <View
+                android:id="@+id/divider_gpa_column_header"
+                style="@style/Widget.TimeTable.Divider" />
+
+            <TextView
+                android:id="@+id/tv_gpa_empty"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingVertical="@dimen/space_xl"
+                android:gravity="center"
+                android:text="이 학기에 등록한 과목이 없습니다. 시간표 탭에서 과목을 추가해 주세요."
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:textSize="@dimen/text_body"
+                android:visibility="gone" />
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/rv_courses"
