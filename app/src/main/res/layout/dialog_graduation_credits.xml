@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 졸업 학점 설정 창의 입력 칸. 제목과 취소·저장 버튼은 코드에서 붙인다. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:paddingHorizontal="@dimen/space_xl"
+    android:paddingTop="@dimen/space_s">
+
+    <com.google.android.material.textfield.TextInputLayout
+        android:id="@+id/til_graduation_credits"
+        style="@style/Widget.TimeTable.TextField"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="졸업 학점 (예: 130)">
+
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/et_graduation_credits"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:inputType="number"
+            android:maxLength="3" />
+    </com.google.android.material.textfield.TextInputLayout>
+</FrameLayout>

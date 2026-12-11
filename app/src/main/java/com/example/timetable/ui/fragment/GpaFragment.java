@@ -10,6 +10,7 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -20,8 +21,11 @@ import com.example.timetable.dto.Grade;
 import com.example.timetable.entity.Course;
 import com.example.timetable.adapter.GpaCourseAdapter;
 import com.example.timetable.ui.ErrorSnackbar;
+import com.example.timetable.ui.dialog.GraduationCreditsDialog;
 import com.example.timetable.utils.EmptyState;
 import com.example.timetable.utils.GpaCalculator;
+import com.example.timetable.utils.GraduationCredits;
+import com.example.timetable.utils.GraduationCreditsStore;
 import com.example.timetable.viewmodel.CourseViewModel;
 import com.google.android.material.tabs.TabLayout;
 
@@ -37,6 +41,9 @@ public class GpaFragment extends Fragment {
     private TextView tv_current_semester_title;
     private View layoutColumnHeader, dividerColumnHeader;
     private TextView tvEmpty;
+    private TextView tv_target_credits;
+    private GraduationCreditsStore graduationCreditsStore;
+    private AlertDialog graduationDialog;
 
     private CourseViewModel sharedViewModel;
     List<Course> dummyList = new ArrayList<>();
@@ -59,6 +66,12 @@ public class GpaFragment extends Fragment {
         tv_summary_gpa = view.findViewById(R.id.tv_summary_gpa);
         tv_summary_major = view.findViewById(R.id.tv_summary_major);
         tv_summary_credits = view.findViewById(R.id.tv_summary_credits);
+
+        // 탭을 옮길 때마다 화면이 새로 만들어지므로, 서버 응답과 상관없이 저장된 값을 매번 읽어 보인다.
+        tv_target_credits = view.findViewById(R.id.tv_target_credits);
+        graduationCreditsStore = new GraduationCreditsStore(requireContext());
+        showTargetCredits(graduationCreditsStore.load());
+        view.findViewById(R.id.btn_gpa_settings).setOnClickListener(v -> openGraduationCreditsDialog());
 
         courseAdapter = new GpaCourseAdapter();
         sharedViewModel = new ViewModelProvider(requireActivity()).get(CourseViewModel.class);
@@ -133,6 +146,34 @@ public class GpaFragment extends Fragment {
                 ErrorSnackbar.show(requireView(), message, requireActivity().findViewById(R.id.bottom_navigation));
             }
         });
+    }
+
+    private void openGraduationCreditsDialog() {
+        // 연타해도 창이 겹쳐 뜨지 않게 한다.
+        if (isGraduationDialogShowing()) return;
+        graduationDialog = GraduationCreditsDialog.show(requireContext(),
+                graduationCreditsStore.load(), this::saveGraduationCredits);
+    }
+
+    private void saveGraduationCredits(int credits) {
+        graduationCreditsStore.save(credits);
+        showTargetCredits(credits);
+    }
+
+    private void showTargetCredits(int credits) {
+        tv_target_credits.setText(GraduationCredits.formatTarget(credits));
+    }
+
+    private boolean isGraduationDialogShowing() {
+        return graduationDialog != null && graduationDialog.isShowing();
+    }
+
+    // 화면이 먼저 사라지면 창이 혼자 남아 창 누수가 생긴다.
+    @Override
+    public void onDestroyView() {
+        if (isGraduationDialogShowing()) graduationDialog.dismiss();
+        graduationDialog = null;
+        super.onDestroyView();
     }
 
     private String selectedSemester() {
