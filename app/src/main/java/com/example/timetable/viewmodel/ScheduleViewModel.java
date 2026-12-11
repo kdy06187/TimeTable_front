@@ -55,6 +55,11 @@ public class ScheduleViewModel extends ViewModel {
         errorEvent.setValue(new Event<>("일정을 찾을 수 없습니다."));
     }
 
+    // 수정하려던 일정의 시작·종료 시각을 읽을 수 없을 때 화면에 알린다.
+    public void notifyScheduleTimeUnreadable() {
+        errorEvent.setValue(new Event<>("일정 시간을 불러오지 못했습니다."));
+    }
+
     public CalendarMonth getDisplayedMonth() {
         return displayedMonth;
     }

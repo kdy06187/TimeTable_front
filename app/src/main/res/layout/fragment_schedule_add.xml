@@ -52,8 +52,21 @@
                 android:inputType="text"
                 android:textSize="@dimen/text_title"
                 android:textColor="?attr/colorOnSurface"
-                android:textColorHint="?attr/colorOnSurfaceVariant"
-                android:layout_marginBottom="@dimen/space_xl" />
+                android:textColorHint="?attr/colorOnSurfaceVariant" />
+
+            <!-- liveRegion: 오류가 나타나면 스크린 리더가 바로 읽는다 -->
+            <TextView
+                android:id="@+id/tv_title_error"
+                style="@style/Widget.TimeTable.ErrorText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_xs"
+                android:accessibilityLiveRegion="polite"
+                android:visibility="gone" />
+
+            <Space
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/space_xl" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -134,6 +147,15 @@
                         android:text="오전 10:00"
                         android:textSize="@dimen/text_body" />
                 </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tv_end_time_error"
+                    style="@style/Widget.TimeTable.ErrorText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_xs"
+                    android:accessibilityLiveRegion="polite"
+                    android:visibility="gone" />
             </LinearLayout>
 
             <TextView

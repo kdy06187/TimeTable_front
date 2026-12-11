@@ -3,6 +3,8 @@ package com.example.timetable.ui.fragment;
 import android.app.DatePickerDialog;
 import android.app.TimePickerDialog;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -36,9 +38,11 @@ import com.example.timetable.ui.dialog.DeleteConfirmDialog;
 import com.example.timetable.ui.widget.ColorPickerView;
 import com.example.timetable.utils.ColorStore;
 import com.example.timetable.utils.DeleteConfirmText;
+import com.example.timetable.utils.ScheduleOverlap;
 import com.example.timetable.viewmodel.CourseViewModel;
 import com.example.timetable.viewmodel.RequestStateViewModel;
 import com.example.timetable.viewmodel.ScheduleViewModel;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
@@ -61,6 +65,7 @@ public class ScheduleAddFragment extends Fragment implements ErrorMessageHost {
     private TextView tvTopTitle; // 상단 "새 일정" or "일정 수정" 텍스트
     private EditText etTitle, etMemo; // 실제 입력창
     private TextView tvStartDate, tvStartTime, tvEndDate, tvEndTime;
+    private TextView tvTitleError, tvEndTimeError;
 
     private Calendar startCalendar, endCalendar;
 
@@ -74,6 +79,7 @@ public class ScheduleAddFragment extends Fragment implements ErrorMessageHost {
     private CharSequence saveButtonLabel;
     private View actionBar;
     private AlertDialog confirmDialog;
+    private AlertDialog overlapDialog;
     // 🌟 2. 아키텍트의 화면 진입점 (생성 모드)
     public static ScheduleAddFragment newInstanceForCreate(String date) {
         ScheduleAddFragment fragment = new ScheduleAddFragment();
@@ -121,6 +127,8 @@ public class ScheduleAddFragment extends Fragment implements ErrorMessageHost {
         tvStartTime = view.findViewById(R.id.tv_start_time);
         tvEndDate = view.findViewById(R.id.tv_end_date);
         tvEndTime = view.findViewById(R.id.tv_end_time);
+        tvTitleError = view.findViewById(R.id.tv_title_error);
+        tvEndTimeError = view.findViewById(R.id.tv_end_time_error);
 
         btnSave = view.findViewById(R.id.btn_save_schedule);
         btnDelete = view.findViewById(R.id.btn_delete_schedule);
@@ -132,6 +140,9 @@ public class ScheduleAddFragment extends Fragment implements ErrorMessageHost {
         startCalendar = Calendar.getInstance();
         endCalendar = Calendar.getInstance();
         endCalendar.add(Calendar.HOUR_OF_DAY, 1); // 종료 시간은 시작 시간보다 1시간 뒤로 설정
+        // 피커는 시·분만 바꾸므로, 남은 초가 있으면 같은 시각끼리 비교해도 앞뒤가 갈린다.
+        clearSecondsAndMillis(startCalendar);
+        clearSecondsAndMillis(endCalendar);
 
         setupInitialData();
         // 제목·메모 칸은 안드로이드가 스스로 되살린다. 날짜·시간과 색만 직접 되살린다.
@@ -150,46 +161,22 @@ public class ScheduleAddFragment extends Fragment implements ErrorMessageHost {
         tvStartTime.setOnClickListener(v-> showTimePicker(startCalendar,true));
         tvEndTime.setOnClickListener(v-> showTimePicker(endCalendar,false));
 
-        // 저장 버튼 클릭 리스너 (추후 구현)
-        btnSave.setOnClickListener(v->{
-           // 1. 입력된 일정 정보 수집 (예: 제목, 메모 등 추가 입력 필드가 있다면 그 정보도 함께 수집)
-            String title = etTitle.getText().toString().trim();
-            String memo = etMemo.getText().toString().trim();
-
-            if(title.isEmpty()){
-                // 제목이 비어있으면 저장하지 않고 사용자에게 알림 (예: Toast 메시지)
-                return;
-            }
-            if(startCalendar.after(endCalendar)){
-                // 시작 시간이 종료 시간보다 늦으면 저장하지 않고 사용자에게 알림 (예: Toast 메시지)
-                return;
+        etTitle.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
             }
 
-            SimpleDateFormat isoFormat = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.KOREAN);
-            String startDateTime = isoFormat.format(startCalendar.getTime());
-            String endDateTime = isoFormat.format(endCalendar.getTime());
-            int colorNumber = colorPicker.getSelectedNumber();
-
-            ScheduleCreateRequestDto requestdto = new ScheduleCreateRequestDto(title, memo, startDateTime, endDateTime);
-            if (requestState.isRunning()) return;
-            requestState.start();
-            btnSave.setText("저장 중…");
-            // 응답은 이 화면이 아니라 진행 상태에 기록한다. 그 사이 화면이 다시 만들어져도 새 화면이 받아 닫는다.
-            ColorStore store = colorStore;
-            RequestStateViewModel state = requestState;
-            if (currentScheduleId == null) {
-                scheduleViewModel.requestCreateSchedule(requestdto, created -> {
-                    if (created.getId() != null) store.setScheduleColor(created.getId(), colorNumber);
-                    state.succeed("저장했습니다.");
-                }, state::fail);
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                if (s.toString().trim().length() > 0) tvTitleError.setVisibility(View.GONE);
             }
-            else {
-                scheduleViewModel.requestUpdateSchedule(currentScheduleId, requestdto, id -> {
-                    store.setScheduleColor(id, colorNumber);
-                    state.succeed("저장했습니다.");
-                }, state::fail);
+
+            @Override
+            public void afterTextChanged(Editable s) {
             }
         });
+
+        btnSave.setOnClickListener(v -> onSaveClicked());
 
         btnDelete.setOnClickListener(v -> {
             // 연타해도 확인 창이 겹쳐 뜨지 않게 한다.
@@ -216,6 +203,86 @@ public class ScheduleAddFragment extends Fragment implements ErrorMessageHost {
         View view = getView();
         if (view == null) return;
         ErrorSnackbar.show(view, message, actionBar);
+    }
+
+    private void onSaveClicked() {
+        String title = etTitle.getText().toString().trim();
+        String memo = etMemo.getText().toString().trim();
+
+        if (title.isEmpty()) {
+            showFieldError(tvTitleError, "제목을 입력해 주세요.", etTitle);
+            etTitle.requestFocus();
+            return;
+        }
+        if (startCalendar.after(endCalendar)) {
+            showFieldError(tvEndTimeError, "종료 시간은 시작 시간보다 빠를 수 없습니다.", tvEndTime);
+            return;
+        }
+        if (requestState.isRunning() || isOverlapDialogShowing()) return;
+
+        SimpleDateFormat isoFormat = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.KOREAN);
+        String startDateTime = isoFormat.format(startCalendar.getTime());
+        String endDateTime = isoFormat.format(endCalendar.getTime());
+        ScheduleCreateRequestDto requestdto = new ScheduleCreateRequestDto(title, memo, startDateTime, endDateTime);
+
+        // 이미 불러온 목록과만 비교한다. 수정 중이면 같은 id인 자기 자신은 빠진다.
+        Schedule target = new Schedule(currentScheduleId, title, memo, startDateTime, endDateTime);
+        List<Schedule> overlaps = ScheduleOverlap.findOverlaps(target,
+                scheduleViewModel.getAllSchedules().getValue());
+        if (overlaps.isEmpty()) {
+            sendSaveRequest(requestdto);
+        } else {
+            showOverlapDialog(overlaps, requestdto);
+        }
+    }
+
+    // "시간 고치기"·창 밖 터치·뒤로 가기는 창만 닫고 입력 화면에 남는다(요청을 보내지 않는다).
+    private void showOverlapDialog(List<Schedule> overlaps, ScheduleCreateRequestDto requestdto) {
+        StringBuilder message = new StringBuilder();
+        for (Schedule schedule : overlaps) {
+            if (message.length() > 0) message.append('\n');
+            message.append(ScheduleOverlap.describe(schedule));
+        }
+        overlapDialog = new MaterialAlertDialogBuilder(requireContext())
+                .setTitle("겹치는 일정이 있습니다.")
+                .setMessage(message)
+                .setNegativeButton("시간 고치기", null)
+                .setPositiveButton("그래도 저장", (d, which) -> saveDespiteOverlap(requestdto))
+                .show();
+    }
+
+    private void saveDespiteOverlap(ScheduleCreateRequestDto requestdto) {
+        // 창이 떠 있는 사이 화면이 닫혔거나, 다른 요청이 이미 시작됐을 수 있다.
+        if (getView() == null || requestState.isRunning()) return;
+        sendSaveRequest(requestdto);
+    }
+
+    private void sendSaveRequest(ScheduleCreateRequestDto requestdto) {
+        int colorNumber = colorPicker.getSelectedNumber();
+        requestState.start();
+        btnSave.setText("저장 중…");
+        // 응답은 이 화면이 아니라 진행 상태에 기록한다. 그 사이 화면이 다시 만들어져도 새 화면이 받아 닫는다.
+        ColorStore store = colorStore;
+        RequestStateViewModel state = requestState;
+        if (currentScheduleId == null) {
+            scheduleViewModel.requestCreateSchedule(requestdto, created -> {
+                if (created.getId() != null) store.setScheduleColor(created.getId(), colorNumber);
+                state.succeed("저장했습니다.");
+            }, state::fail);
+        }
+        else {
+            scheduleViewModel.requestUpdateSchedule(currentScheduleId, requestdto, id -> {
+                store.setScheduleColor(id, colorNumber);
+                state.succeed("저장했습니다.");
+            }, state::fail);
+        }
+    }
+
+    // 오류 칸이 화면 밖이면 사용자가 못 보므로 해당 칸으로 스크롤한다.
+    private void showFieldError(TextView errorView, String message, View field) {
+        errorView.setText(message);
+        errorView.setVisibility(View.VISIBLE);
+        field.getParent().requestChildFocus(field, field);
     }
 
     private void deleteSchedule() {
@@ -254,11 +321,17 @@ public class ScheduleAddFragment extends Fragment implements ErrorMessageHost {
         return confirmDialog != null && confirmDialog.isShowing();
     }
 
+    private boolean isOverlapDialogShowing() {
+        return overlapDialog != null && overlapDialog.isShowing();
+    }
+
     // 화면이 먼저 닫히면(일정 없음으로 닫힘·회전) 확인 창이 혼자 남아 창 누수가 생긴다.
     @Override
     public void onDestroyView() {
         if (isConfirmShowing()) confirmDialog.dismiss();
         confirmDialog = null;
+        if (isOverlapDialogShowing()) overlapDialog.dismiss();
+        overlapDialog = null;
         super.onDestroyView();
     }
 
@@ -287,9 +360,9 @@ public class ScheduleAddFragment extends Fragment implements ErrorMessageHost {
                 hasLoaded.removeObserver(this);
                 Schedule schedule = scheduleViewModel.getScheduleById(currentScheduleId);
                 if (schedule == null) {
-                    closeBecauseScheduleMissing(view);
-                } else if (fillInputs) {
-                    fillFromSchedule(schedule);
+                    closeAndNotify(view, scheduleViewModel::notifyScheduleNotFound);
+                } else if (fillInputs && !fillFromSchedule(schedule)) {
+                    closeAndNotify(view, scheduleViewModel::notifyScheduleTimeUnreadable);
                 }
             }
         });
@@ -297,7 +370,7 @@ public class ScheduleAddFragment extends Fragment implements ErrorMessageHost {
 
     // 화면 전환 중에 바로 닫으면 안전하지 않아 다음 차례에 닫는다.
     // 닫힌 뒤에 알려야 알림이 곧 사라질 이 화면이 아니라 달력 화면에 뜬다.
-    private void closeBecauseScheduleMissing(View view) {
+    private void closeAndNotify(View view, Runnable notify) {
         view.post(() -> {
             if (!isAdded()) return;
             FragmentManager fragmentManager = getParentFragmentManager();
@@ -306,7 +379,7 @@ public class ScheduleAddFragment extends Fragment implements ErrorMessageHost {
                 fragmentManager.popBackStack();
                 fragmentManager.executePendingTransactions();
             }
-            scheduleViewModel.notifyScheduleNotFound();
+            notify.run();
         });
     }
 
@@ -382,20 +455,26 @@ public class ScheduleAddFragment extends Fragment implements ErrorMessageHost {
         // 세팅된 캘린더를 화면에 반영
         updateDateTimeViews();
     }
-    private void fillFromSchedule(Schedule schedule) {
+    /** 저장된 일정으로 입력 칸을 채운다. 시각을 읽을 수 없으면 아무것도 바꾸지 않고 false. */
+    private boolean fillFromSchedule(Schedule schedule) {
+        Long startMillis = ScheduleOverlap.parseToMillis(schedule.getStartTime());
+        Long endMillis = ScheduleOverlap.parseToMillis(schedule.getEndTime());
+        if (startMillis == null || endMillis == null) return false;
+
         editTargetFilled = true;
         etTitle.setText(schedule.getTitle());
         etMemo.setText(schedule.getMemo());
-
-        // 서버에서 온 원본 날짜를 캘린더 객체에 주입
-        try {
-            SimpleDateFormat isoFormat = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.KOREAN);
-            startCalendar.setTime(isoFormat.parse(schedule.getStartTime()));
-            endCalendar.setTime(isoFormat.parse(schedule.getEndTime()));
-        } catch (ParseException e) {
-            e.printStackTrace();
-        }
+        startCalendar.setTimeInMillis(startMillis);
+        endCalendar.setTimeInMillis(endMillis);
+        clearSecondsAndMillis(startCalendar);
+        clearSecondsAndMillis(endCalendar);
         updateDateTimeViews();
+        return true;
+    }
+
+    private static void clearSecondsAndMillis(Calendar calendar) {
+        calendar.set(Calendar.SECOND, 0);
+        calendar.set(Calendar.MILLISECOND, 0);
     }
 
     // 날짜 및 시간 선택 리스너 설정 메서드
@@ -412,7 +491,7 @@ public class ScheduleAddFragment extends Fragment implements ErrorMessageHost {
                         endCalendar.set(Calendar.MONTH, month);
                         endCalendar.set(Calendar.DAY_OF_MONTH, dayOfMonth);
                     }
-                    // 화면 갱신
+                    tvEndTimeError.setVisibility(View.GONE);
                     updateDateTimeViews();
                 },
                 targetCalendar.get(Calendar.YEAR),
@@ -431,7 +510,7 @@ public class ScheduleAddFragment extends Fragment implements ErrorMessageHost {
                         endCalendar.set(Calendar.HOUR_OF_DAY, hourOfDay + 1);
                         endCalendar.set(Calendar.MINUTE, minute);
                     }
-                    // 화면 갱신
+                    tvEndTimeError.setVisibility(View.GONE);
                     updateDateTimeViews();
                 },
                 targetCalendar.get(Calendar.HOUR_OF_DAY),
