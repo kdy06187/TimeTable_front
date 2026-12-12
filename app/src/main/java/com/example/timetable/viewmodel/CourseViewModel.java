@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Consumer;
 
 public class CourseViewModel extends ViewModel {
     public static final String DEFAULT_SEMESTER = "1학년 1학기";
@@ -32,6 +33,8 @@ public class CourseViewModel extends ViewModel {
     private final MutableLiveData<Event<String>> errorEvent = new MutableLiveData<>();
     // 목록이 처음부터 빈 리스트라서, "아직 못 불러옴"과 "불러왔는데 0개"를 이 값으로 구분한다.
     private final MutableLiveData<Boolean> hasLoaded = new MutableLiveData<>(false);
+    // 목록 조회 응답을 기다리는 중인지. 그동안은 같은 조회를 또 보내지 않는다.
+    private boolean fetching;
     private final CourseRepository repository;
     // 시간표·학점 탭이 함께 보는 학기. 탭을 바꿔 화면이 새로 만들어져도 유지된다.
     private String selectedSemester = DEFAULT_SEMESTER;
@@ -57,6 +60,16 @@ public class CourseViewModel extends ViewModel {
 
     public LiveData<Boolean> getHasLoaded() {
         return hasLoaded;
+    }
+
+    // 열어 둔 과목이 이미 없을 때 화면에 알린다. 서버가 준 문구가 없으면 기본 문구를 쓴다.
+    public void notifyCourseNotFound(@Nullable String serverMessage) {
+        errorEvent.setValue(new Event<>(notFoundMessage(serverMessage)));
+    }
+
+    public static String notFoundMessage(@Nullable String serverMessage) {
+        if (serverMessage == null || serverMessage.trim().isEmpty()) return "과목을 찾을 수 없습니다.";
+        return serverMessage;
     }
 
     public String getSelectedSemester() {
@@ -124,6 +137,7 @@ public class CourseViewModel extends ViewModel {
                 List<Course> newList = copyOfCourses();
                 newList.add(created);
                 allCourses.setValue(newList);
+                refetchIfNotLoaded();
             }
 
             @Override
@@ -160,9 +174,12 @@ public class CourseViewModel extends ViewModel {
     }
 
     public void fetchCoursesFromServer(){
+        // 응답이 요청 호출 안에서 바로 올 수도 있어 보내기 전에 표시한다.
+        fetching = true;
         repository.fetchAllCourses(new CourseRepository.DataCallback<List<Course>>() {
             @Override
             public void onSuccess(List<Course> data) {
+                fetching = false;
                 // 목록 관찰자가 불릴 때 이미 true여야 하므로 목록보다 먼저 바꾼다.
                 hasLoaded.setValue(true);
                 setAllCourses(data);
@@ -171,6 +188,7 @@ public class CourseViewModel extends ViewModel {
             // 다시 불러오기가 또 실패해도 재조회하지 않는다(무한 반복 방지).
             @Override
             public void onFailure(ApiError error) {
+                fetching = false;
                 publishError(error);
             }
         });
@@ -185,6 +203,13 @@ public class CourseViewModel extends ViewModel {
     }
 
     public void requestDeleteCourse(Long courseId, SuccessListener<Long> onDeleted, Runnable onFailure){
+        requestDeleteCourse(courseId, onDeleted, onFailure, null);
+    }
+
+    // onNotFound가 있으면 "이미 없는 과목" 실패는 알림을 띄우지 않고 서버 문구를 넘긴다.
+    // 시트 안에 띄운 알림은 시트가 닫힐 때 함께 사라지므로, 시트가 먼저 닫힌 뒤 직접 알리게 한다.
+    public void requestDeleteCourse(Long courseId, SuccessListener<Long> onDeleted, Runnable onFailure,
+                                    @Nullable Consumer<String> onNotFound){
         repository.deleteCourse(courseId, new CourseRepository.ActionCallback(){
             @Override
             public void onSuccess() {
@@ -192,10 +217,16 @@ public class CourseViewModel extends ViewModel {
                 List<Course> newList = copyOfCourses();
                 newList.removeIf(c -> c.getId().equals(courseId));
                 allCourses.setValue(newList);
+                refetchIfNotLoaded();
             }
 
             @Override
             public void onFailure(ApiError error) {
+                if (onNotFound != null && error.isNotFound()) {
+                    onNotFound.accept(error.getMessage());
+                    fetchCoursesFromServer();
+                    return;
+                }
                 handleFailure(error);
                 runIfPresent(onFailure);
             }
@@ -227,6 +258,13 @@ public class CourseViewModel extends ViewModel {
         if (error.isNotFound()) {
             fetchCoursesFromServer();
         }
+    }
+
+    // 첫 조회가 실패했으면 지금 목록은 서버 전체가 아니라 이번에 바꾼 것만 담고 있다.
+    // 한 번 다시 불러와야 빈 목록 안내·학점 요약이 실제 목록 기준으로 보인다. 조회 중이면 그 응답을 기다린다.
+    private void refetchIfNotLoaded() {
+        if (fetching || Boolean.TRUE.equals(hasLoaded.getValue())) return;
+        fetchCoursesFromServer();
     }
 
     private static void runIfPresent(Runnable action) {

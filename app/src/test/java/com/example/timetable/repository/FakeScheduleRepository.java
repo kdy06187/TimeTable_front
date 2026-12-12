@@ -14,7 +14,7 @@ public class FakeScheduleRepository extends ScheduleRepository {
 
     private final Queue<Result<List<Schedule>>> fetchResults = new ArrayDeque<>();
     private final Queue<Result<ScheduleResponseDto>> createResults = new ArrayDeque<>();
-    private final Queue<Result<Void>> updateResults = new ArrayDeque<>();
+    private final Queue<Result<ScheduleResponseDto>> updateResults = new ArrayDeque<>();
     private final Queue<Result<Void>> deleteResults = new ArrayDeque<>();
 
     private int fetchCount = 0;
@@ -50,6 +50,10 @@ public class FakeScheduleRepository extends ScheduleRepository {
 
     public void enqueueUpdateSuccess() {
         updateResults.add(Result.success(null));
+    }
+
+    public void enqueueUpdateSuccess(ScheduleResponseDto dto) {
+        updateResults.add(Result.success(dto));
     }
 
     public void enqueueUpdateFailure(ApiError error) {
@@ -106,11 +110,15 @@ public class FakeScheduleRepository extends ScheduleRepository {
     }
 
     @Override
-    public void updateSchedule(Long id, ScheduleCreateRequestDto dto, ActionCallback callback) {
+    public void updateSchedule(Long id, ScheduleCreateRequestDto dto, DataCallback<ScheduleResponseDto> callback) {
         updateCount++;
-        Result<Void> result = pollOrThrow(updateResults, "updateSchedule");
+        Result<ScheduleResponseDto> result = pollOrThrow(updateResults, "updateSchedule");
         if (result.success) {
-            callback.onSuccess();
+            ScheduleResponseDto response = result.data != null
+                    ? result.data
+                    : new ScheduleResponseDto(
+                            id, dto.getTitle(), dto.getMemo(), dto.getStartTime(), dto.getEndTime());
+            callback.onSuccess(response);
         } else {
             callback.onFailure(result.error);
         }

@@ -384,9 +384,9 @@ public class RepositoryErrorTest {
         ScheduleCreateRequestDto request = new ScheduleCreateRequestDto(
                 "팀 회의", "3층", "2026-05-01T10:00:00", "2026-05-01T11:00:00"
         );
-        scheduleRepository.updateSchedule(3L, request, new ScheduleRepository.ActionCallback() {
+        scheduleRepository.updateSchedule(3L, request, new ScheduleRepository.DataCallback<ScheduleResponseDto>() {
             @Override
-            public void onSuccess() {
+            public void onSuccess(ScheduleResponseDto data) {
                 succeeded.set(true);
                 latch.countDown();
             }

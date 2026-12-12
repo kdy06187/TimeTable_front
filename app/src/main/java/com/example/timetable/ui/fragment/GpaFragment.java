@@ -6,7 +6,6 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -133,7 +132,8 @@ public class GpaFragment extends Fragment {
         // 뷰를 모두 찾은 뒤에 관찰을 시작해야 첫 알림에서 빈 뷰를 건드리지 않는다.
         sharedViewModel.getAllCourses().observe(getViewLifecycleOwner(), courses -> {
             if(courses == null) {
-                Toast.makeText(requireContext(), "과목 데이터를 불러오는 데 실패했습니다.", Toast.LENGTH_SHORT).show();
+                ErrorSnackbar.show(requireView(), "과목 데이터를 불러오는 데 실패했습니다.",
+                        requireActivity().findViewById(R.id.bottom_navigation));
                 return;
             }
             allCourses = courses; // 서버에서 받아온 전체 과목 리스트 업데이트

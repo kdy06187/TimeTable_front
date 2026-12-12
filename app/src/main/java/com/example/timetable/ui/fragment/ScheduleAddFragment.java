@@ -38,6 +38,7 @@ import com.example.timetable.ui.dialog.DeleteConfirmDialog;
 import com.example.timetable.ui.widget.ColorPickerView;
 import com.example.timetable.utils.ColorStore;
 import com.example.timetable.utils.DeleteConfirmText;
+import com.example.timetable.utils.ScheduleDefaultTime;
 import com.example.timetable.utils.ScheduleOverlap;
 import com.example.timetable.viewmodel.CourseViewModel;
 import com.example.timetable.viewmodel.RequestStateViewModel;
@@ -136,10 +137,9 @@ public class ScheduleAddFragment extends Fragment implements ErrorMessageHost {
         saveButtonLabel = btnSave.getText();
         ImageButton btnBack = view.findViewById(R.id.btn_back_calendar);
 
-        //기본 시간 세팅 - 시작 시간은 선택된 날짜의 9시, 종료 시간은 10시로 설정
+        // 종료 시각은 생성 모드의 setupInitialData에서 시작 시각을 정한 뒤 한 번만 계산한다.
         startCalendar = Calendar.getInstance();
         endCalendar = Calendar.getInstance();
-        endCalendar.add(Calendar.HOUR_OF_DAY, 1); // 종료 시간은 시작 시간보다 1시간 뒤로 설정
         // 피커는 시·분만 바꾸므로, 남은 초가 있으면 같은 시각끼리 비교해도 앞뒤가 갈린다.
         clearSecondsAndMillis(startCalendar);
         clearSecondsAndMillis(endCalendar);
@@ -443,13 +443,12 @@ public class ScheduleAddFragment extends Fragment implements ErrorMessageHost {
                 try {
                     SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd", Locale.KOREAN);
                     startCalendar.setTime(dateFormat.parse(selectedDate));
-                    endCalendar.setTime(dateFormat.parse(selectedDate));
                 } catch (ParseException e) {
+                    // 날짜 없이 들어오면(빈 문자열) 지금 시각에서 시작한다.
                     e.printStackTrace();
                 }
             }
-            // (여기서는 일단 기본값으로 현재 시간 ~ 1시간 뒤로 설정)
-            endCalendar.add(Calendar.HOUR_OF_DAY, 1);
+            endCalendar.setTimeInMillis(ScheduleDefaultTime.endMillisFor(startCalendar.getTimeInMillis()));
         }
 
         // 세팅된 캘린더를 화면에 반영

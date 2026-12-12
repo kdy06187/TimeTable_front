@@ -23,7 +23,7 @@ public interface ScheduleApiService {
     Call<List<ScheduleResponseDto>> getSchedules();
 
     @PATCH("/api/schedules/{id}")
-    Call<Void> updateSchedule(@Path("id") Long id, @Body ScheduleCreateRequestDto request);
+    Call<ScheduleResponseDto> updateSchedule(@Path("id") Long id, @Body ScheduleCreateRequestDto request);
 
     @DELETE("/api/schedules/{id}")
     Call<Void> deleteSchedule(@Path("id") Long id);

@@ -12,7 +12,6 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.Spinner;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -30,6 +29,7 @@ import com.example.timetable.ui.ErrorSnackbar;
 import com.example.timetable.ui.widget.ColorPickerView;
 import com.example.timetable.utils.ColorPalette;
 import com.example.timetable.utils.ColorStore;
+import com.example.timetable.utils.CourseTimeCheck;
 import com.example.timetable.utils.CreditChoice;
 import com.example.timetable.viewmodel.CourseViewModel;
 import com.example.timetable.viewmodel.RequestStateViewModel;
@@ -58,6 +58,7 @@ public class CourseEditBottomSheet extends BottomSheetDialogFragment implements 
     private View timeSection;
     private Spinner spCredit;
     private TextView tvCreditError;
+    private TextView tvTimeError;
     private Button btnSave;
     private CharSequence saveButtonLabel;
 
@@ -113,6 +114,7 @@ public class CourseEditBottomSheet extends BottomSheetDialogFragment implements 
         timeSection = view.findViewById(R.id.layout_time_section);
         spCredit = view.findViewById(R.id.spinner_credit);
         tvCreditError = view.findViewById(R.id.tv_credit_error);
+        tvTimeError = view.findViewById(R.id.tv_time_error);
         Button btnAddTime = view.findViewById(R.id.btn_add_time);
         btnSave = view.findViewById(R.id.btn_save_course);
         TextInputLayout tilTitle = view.findViewById(R.id.til_course_title);
@@ -162,7 +164,10 @@ public class CourseEditBottomSheet extends BottomSheetDialogFragment implements 
         timeSection.setVisibility(cbIsOnline.isChecked() ? View.GONE : View.VISIBLE);
         cbIsOnline.setOnCheckedChangeListener((button, checked) -> showTimeSection(!checked));
         //==================================각 버튼 리스너 설정=========================================
-        btnAddTime.setOnClickListener(v-> addScheduleInputRow(null));
+        btnAddTime.setOnClickListener(v -> {
+            tvTimeError.setVisibility(View.GONE);
+            addScheduleInputRow(null);
+        });
 
         btnSave.setOnClickListener(v ->{
             String title = etTitle.getText().toString().trim();
@@ -183,8 +188,13 @@ public class CourseEditBottomSheet extends BottomSheetDialogFragment implements 
                 return;
             }
 
+            tvTimeError.setVisibility(View.GONE);
             List<CourseTimeDto> times = isOnline ? new ArrayList<>() : readTimes();
             if (times == null) return;
+            if (CourseTimeCheck.isMissingTimes(isOnline, times.size())) {
+                showTimeError(CourseTimeCheck.MISSING_TIMES);
+                return;
+            }
 
             CourseCreateRequestDto request = new CourseCreateRequestDto(
                     semester,
@@ -339,8 +349,29 @@ public class CourseEditBottomSheet extends BottomSheetDialogFragment implements 
         spCredit.getParent().requestChildFocus(spCredit, spCredit);
     }
 
+    private AdapterView.OnItemSelectedListener hideTimeErrorOnChange() {
+        return new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                tvTimeError.setVisibility(View.GONE);
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {
+            }
+        };
+    }
+
+    private void showTimeError(String message) {
+        tvTimeError.setText(message);
+        tvTimeError.setVisibility(View.VISIBLE);
+        // 시간 줄이 길면 안내가 화면 밖에 있을 수 있어 그 위치로 스크롤한다.
+        tvTimeError.getParent().requestChildFocus(tvTimeError, tvTimeError);
+    }
+
     private void showTimeSection(boolean visible) {
         timeSection.setVisibility(visible ? View.VISIBLE : View.GONE);
+        tvTimeError.setVisibility(View.GONE);
         if (visible && scheduleContainer.getChildCount() == 0) addScheduleInputRow(null);
     }
 
@@ -358,8 +389,8 @@ public class CourseEditBottomSheet extends BottomSheetDialogFragment implements 
             int start = spStart.getSelectedItemPosition() + 1;
             int end = spEnd.getSelectedItemPosition() + 1;
 
-            if (end < start) {
-                Toast.makeText(requireContext(), "종료 교시는 시작 교시보다 빠를 수 없습니다.", Toast.LENGTH_SHORT).show();
+            if (CourseTimeCheck.isEndBeforeStart(start, end)) {
+                showTimeError(CourseTimeCheck.END_BEFORE_START);
                 return null;
             }
             // 서버 형식은 (요일, 시작 교시, 교시 수)다.
@@ -404,8 +435,13 @@ public class CourseEditBottomSheet extends BottomSheetDialogFragment implements 
         spDay.setSelection(dayIndex);
         spStart.setSelection(startIndex);
         spEnd.setSelection(endIndex);
-        // 삭제 버튼
-        btnRemove.setOnClickListener(v -> scheduleContainer.removeView(rowView));
+        // 교시를 고치면 안내를 바로 숨긴다. 줄을 처음 그릴 때도 한 번 불리지만 그때는 띄운 안내가 없다.
+        spStart.setOnItemSelectedListener(hideTimeErrorOnChange());
+        spEnd.setOnItemSelectedListener(hideTimeErrorOnChange());
+        btnRemove.setOnClickListener(v -> {
+            tvTimeError.setVisibility(View.GONE);
+            scheduleContainer.removeView(rowView);
+        });
 
         // 쟁반에 붙이기
         scheduleContainer.addView(rowView);

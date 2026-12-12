@@ -55,19 +55,15 @@ public class ScheduleRepository {
         });
     }
 
-    public void updateSchedule(Long id, ScheduleCreateRequestDto dto, final ActionCallback callback) {
-        apiService.updateSchedule(id, dto).enqueue(new Callback<Void>() {
+    public void updateSchedule(Long id, ScheduleCreateRequestDto dto, final DataCallback<ScheduleResponseDto> callback) {
+        apiService.updateSchedule(id, dto).enqueue(new Callback<ScheduleResponseDto>() {
             @Override
-            public void onResponse(Call<Void> call, Response<Void> response) {
-                if (response.isSuccessful()) {
-                    callback.onSuccess();
-                } else {
-                    callback.onFailure(ApiErrorParser.fromResponse(response));
-                }
+            public void onResponse(Call<ScheduleResponseDto> call, Response<ScheduleResponseDto> response) {
+                deliverBody(response, callback);
             }
 
             @Override
-            public void onFailure(Call<Void> call, Throwable t) {
+            public void onFailure(Call<ScheduleResponseDto> call, Throwable t) {
                 callback.onFailure(ApiErrorParser.fromThrowable(t));
             }
         });

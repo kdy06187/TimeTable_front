@@ -134,6 +134,15 @@
                     android:layout_marginTop="@dimen/space_m"
                     android:orientation="vertical" />
 
+                <TextView
+                    android:id="@+id/tv_time_error"
+                    style="@style/Widget.TimeTable.ErrorText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_xs"
+                    android:accessibilityLiveRegion="polite"
+                    android:visibility="gone" />
+
                 <Button
                     android:id="@+id/btn_add_time"
                     style="@style/Widget.Material3.Button.TextButton"

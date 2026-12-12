@@ -5,6 +5,7 @@ import android.view.View;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
+import androidx.fragment.app.FragmentManager;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.example.timetable.R;
@@ -27,6 +28,8 @@ public class CourseBottomSheet extends BottomSheetDialogFragment implements Erro
     private RequestStateViewModel deleteState;
     private ColorStore colorStore;
     private AlertDialog confirmDialog;
+    // 닫기를 이미 시작했으면 목록이 또 바뀌어도 다시 닫거나 알리지 않는다.
+    private boolean closing;
 
     // 과목 객체 대신 id만 넘겨야 화면이 다시 만들어진 뒤에도 같은 과목을 찾을 수 있다.
     public static CourseBottomSheet newInstance(Long courseId) {
@@ -57,14 +60,14 @@ public class CourseBottomSheet extends BottomSheetDialogFragment implements Erro
         TextView tvTitle = view.findViewById(R.id.tv_bs_title);
         TextView tvTimeRoom = view.findViewById(R.id.tv_bs_time_room);
 
-        // 목록이 바뀔 때마다 과목을 다시 찾는다. 다 불러왔는데도 없으면(지워짐 등) 빈 시트 대신 닫는다.
+        // 목록이 바뀔 때마다 과목을 다시 찾는다. 다 불러왔는데도 없으면(지워짐 등) 빈 시트 대신 닫고 알린다.
         viewModel.getAllCourses().observe(getViewLifecycleOwner(), courses -> {
             course = viewModel.getCourseById(courseId);
             if (course != null) {
                 tvTitle.setText(course.getTitle());
                 tvTimeRoom.setText(formatScheduleString(course) + " | " + course.getRoom());
             } else if (Boolean.TRUE.equals(viewModel.getHasLoaded().getValue())) {
-                closeSheet();
+                closeForMissingCourse(view);
             }
         });
 
@@ -102,10 +105,15 @@ public class CourseBottomSheet extends BottomSheetDialogFragment implements Erro
         deleteState.start();
         ColorStore store = colorStore;
         RequestStateViewModel state = deleteState;
-        viewModel.requestDeleteCourse(course.getId(), deletedId -> {
+        Long targetId = course.getId();
+        viewModel.requestDeleteCourse(targetId, deletedId -> {
             store.removeCourseColor(deletedId);
             state.succeed(null);
-        }, state::fail);
+        }, state::fail, serverMessage -> {
+            // 이미 서버에 없으면 지우려던 목적은 이뤄진 것이므로 성공처럼 닫고, 서버 문구는 닫은 뒤 알린다.
+            store.removeCourseColor(targetId);
+            state.succeed(CourseViewModel.notFoundMessage(serverMessage));
+        });
     }
 
     // 요청 중에는 삭제 버튼을 잠가 같은 요청이 두 번 가지 않게 한다. 실패 알림은 오류 이벤트로 따로 뜬다.
@@ -115,7 +123,7 @@ public class CourseBottomSheet extends BottomSheetDialogFragment implements Erro
                 btnDelete.setEnabled(false);
                 break;
             case SUCCEEDED:
-                closeSheet();
+                closeAfterDelete(btnDelete);
                 break;
             case FAILED:
                 btnDelete.setEnabled(true);
@@ -148,7 +156,42 @@ public class CourseBottomSheet extends BottomSheetDialogFragment implements Erro
     // 응답·목록 갱신이 왔을 때 앱이 백그라운드일 수 있어 상태 저장 뒤에도 닫히는 방법을 쓴다.
     // 이미 닫는 중이면 다시 불려도 아무 일도 하지 않는다.
     private void closeSheet() {
+        closing = true;
         if (isAdded()) dismissAllowingStateLoss();
+    }
+
+    // 삭제 요청이 끝나 사라진 경우는 삭제 결과대로 닫는다.
+    // 앱이 뒤에 있다 돌아오면 목록 알림이 삭제 결과 알림보다 먼저 올 수 있어 여기서도 확인한다.
+    private void closeForMissingCourse(View view) {
+        if (deleteState != null && deleteState.getState().getValue() == RequestStateViewModel.State.SUCCEEDED) {
+            closeAfterDelete(view);
+        } else {
+            closeAndNotify(view, () -> viewModel.notifyCourseNotFound(null));
+        }
+    }
+
+    // 정상 삭제는 알림 없이 닫는다. 이미 없던 과목이면 닫은 뒤 서버 문구로 한 번만 알린다.
+    private void closeAfterDelete(View view) {
+        String notFoundMessage = deleteState.getSuccessMessage();
+        if (notFoundMessage == null) {
+            closeSheet();
+        } else {
+            closeAndNotify(view, () -> viewModel.notifyCourseNotFound(notFoundMessage));
+        }
+    }
+
+    // 시트 안에 띄운 알림은 시트와 함께 사라지므로, 시트를 완전히 뺀 뒤에 알려 시간표 화면에 뜨게 한다.
+    // 목록 관찰 중에 바로 빼면 안전하지 않아 다음 차례에 처리한다.
+    private void closeAndNotify(View view, Runnable notify) {
+        if (closing) return;
+        closing = true;
+        view.post(() -> {
+            if (!isAdded()) return;
+            FragmentManager fragmentManager = getParentFragmentManager();
+            dismissAllowingStateLoss();
+            fragmentManager.executePendingTransactions();
+            notify.run();
+        });
     }
     private String formatScheduleString(Course course) {
         if (course.getTimes() == null || course.getTimes().isEmpty()) return "일정 없음";
