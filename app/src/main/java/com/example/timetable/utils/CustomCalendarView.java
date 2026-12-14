@@ -6,25 +6,18 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.util.AttributeSet;
-import android.util.Log;
 import android.view.MotionEvent;
 import android.view.View;
 
 import androidx.core.content.ContextCompat;
 
 import com.example.timetable.R;
-
-import com.example.timetable.dto.ScheduleResponseDto;
 import com.example.timetable.entity.Schedule;
 
-import java.text.ParseException;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
-import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 public class CustomCalendarView extends View {
@@ -111,7 +104,7 @@ public class CustomCalendarView extends View {
     protected void onSizeChanged(int w,int h,int oldw,int oldh){
         super.onSizeChanged(w,h,oldw,oldh);
         cellWidth = w/7f; // 가로 7칸
-        cellHeight = h / 7f; // 세로 6줄
+        cellHeight = h / 7f; // 세로 7줄: 요일 1줄 + 날짜 최대 6줄
     }
     //================== 데이터 주입 (프래그먼트에서 호출)=====================
     public void setSchedules(List<Schedule> schedules){
@@ -199,7 +192,8 @@ public class CustomCalendarView extends View {
         for(int i = 1;i <7;i++){
             canvas.drawLine(i*cellWidth,0,i*cellWidth,getHeight(),linePaint);
         }
-        for(int i = 1; i<6; i++){
+        // 줄 사이 경계는 6개다. 5개만 그리면 6주짜리 달의 마지막 줄 위 선이 빠진다.
+        for(int i = 1; i<7; i++){
             canvas.drawLine(0,i* cellHeight, getWidth(), i* cellHeight, linePaint);
         }
     }

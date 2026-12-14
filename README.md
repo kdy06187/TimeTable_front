@@ -1,16 +1,17 @@
-# TimeTable & Calendar
+# TimeTable & Calendar (v1.1)
 
-##  프로젝트 소개
-- 안드로이드 권장 아키텍처인 **MVVM 패턴**을 기반으로 설계, Canvas API를 활용한 자체 렌더링 엔진 구축과 비동기 데이터 흐름 최적화에 집중한 시간표 및 일정 관리 애플리케이션
+## 프로젝트 소개
+- 안드로이드 권장 아키텍처인 **MVVM 패턴**을 기반으로 설계하고, Canvas API를 활용한 자체 캘린더 렌더링과 라이트/다크 모드 지원, 비동기 데이터 흐름 및 오류 복구(비관적 갱신)에 집중한 시간표 및 일정 관리 애플리케이션 (v1.1)
 
 ## Tech Stack
 | 분류 | 기술 스택 | 비고 |
 | :--- | :--- | :--- |
-| **Language** | Java | 프로젝트 전반의 주요 언어 |
-| **Architecture** | MVVM | UI(Fragment) - ViewModel - Repository 계층 분리 |
-| **Network** | Retrofit2, OkHttp | REST API 통신 및 Logging Interceptor 활용 |
-| **UI Components** | Canvas API, BottomSheetDialog, Custom View, Recycler View, Relative Layout, Tab Layout|
-| **Data Binding** | LiveData | 데이터 변경에 따른 UI 자동 갱신 (Observer 패턴) |
+| **Language** | Java 11 | `compileSdk 36`, `minSdk 24`, `targetSdk 36` |
+| **Architecture** | MVVM | UI(Fragment) - ViewModel - Repository 계층 분리, `ServiceLocator` 의존성 공급 |
+| **Network** | Retrofit 2.12.0, OkHttp 4.12.1, Gson | REST API 통신, 디버그 빌드 한정 Logging Interceptor, `ApiErrorParser` |
+| **UI Components** | Canvas API, BottomSheetDialog, Custom View, RecyclerView, RelativeLayout, TabLayout | 라이트/다크 모드(`values`/`values-night`), 시스템 바 여백(inset) 대응 |
+| **Data Binding** | LiveData | 데이터 변경에 따른 UI 자동 갱신 (Observer 패턴) 및 `Event` 단발성 알림 |
+| **Testing** | JUnit 4, OkHttp MockWebServer 4.12.1, Espresso | 순수 계산/ViewModel/Repository 단위 테스트 및 화면 테스트 |
 
 ---
 
@@ -41,10 +42,10 @@
 
 | 모듈명 | 구현 상세 | 주요 소스 |
 | :--- | :--- | :--- |
-| **TimetableFragment** | `RelativeLayout` 내 동적 뷰 생성을 통한 시간표 그리드 배치. 이러닝 과목은 별도 리스트로 분류하여 렌더링. | `TimetableFragment.java` |
-| **CalendarFragment** | 커스텀 캘린더 엔진 연동 및 `BottomSheetDialog`를 통한 일자별 상세 일정 조회 기능 제공. | `CalendarFragment.java` |
-| **GpaFragment** | `Grade` Enum의 평점 데이터를 활용하여 실시간 GPA 및 취득 학점 자동 계산 엔진 구현. | `GpaFragment.java` |
-| **ScheduleAddFragment** | `newInstance` 팩토리 메서드를 통해 생성 모드와 수정 모드를 단일 프래그먼트에서 처리하여 코드 중복 제거. | `ScheduleAddFragment.java` |
+| **TimetableFragment** | `RelativeLayout` 내 동적 뷰 생성을 통한 10교시 시간표 그리드 배치. 이러닝 과목 별도 리스트 렌더링, 교시 시각 표시·설정(`PeriodTimeBottomSheet`), 과목별 기기 색상 저장(`ColorPalette`·`ColorStore`·`PaletteColors`). | `TimetableFragment.java` |
+| **CalendarFragment** | 커스텀 캘린더(`CustomCalendarView`) 및 달 넘김 바 계산(`CalendarBarLayout`) 연동, `BottomSheetDialog`를 통한 일자별 상세 일정 조회 기능 제공. | `CalendarFragment.java` |
+| **GpaFragment** | 순수 계산 클래스 `GpaCalculator`를 활용한 실시간 GPA 및 취득 학점 계산, 성적 `"미입력"` 상태 지원, 졸업 학점 기기 설정(`GraduationCredits`·`GraduationCreditsStore`). | `GpaFragment.java` |
+| **ScheduleAddFragment** | `newInstance` 팩토리 메서드로 생성/수정 모드를 단일 프래그먼트에서 처리, 일정 겹침 안내(`ScheduleOverlap`) 및 새 일정 기본 1시간 설정(`ScheduleDefaultTime`). | `ScheduleAddFragment.java` |
 
 
 ---
@@ -73,7 +74,7 @@
     - ```Tab Layout```과 ```Recycler View``` 등을 이용한 UI 배치
     -  ```Tab Layout```의 각 탭과 ```Recycler View``` 에 들어갈 각 과목 레이아웃 동적 배치
     - 학기 탭 변경 시 해당 학기 과목 불러오기
-    - 성적 정보 수정 시 실시간 반영 
+    - 성적 정보 수정 시 서버 응답 확인 후 반영(비관적 갱신) 및 `"미입력"` 상태·졸업 학점 설정 지원
 
 
 ### **메인 캘린더 뷰** 
@@ -81,7 +82,7 @@
 
 - 사용한 기술과 구현한 기능
 
-    - **커스텀 렌더링과 일정 바** : 월별 이동, 주말 컬러 디테일 적용, 전체 일정 바(Bar) 표시
+    - **커스텀 렌더링과 일정 바** : 월별 이동, 주말 컬러 디테일 적용, 달이 넘어가는 연속 일정 바(Bar) 표시
         - ![캘린더](img/calendar%20(4).png)
     - **일정 작성/수정 폼 :** 특정 날짜 및 +버튼 클릭 시 호출되며 DatePicker 및 TimePicker 연동, 시작일과 종료일의 논리적 오류를 자동으로 교정
         - ![캘린더](img/calendar%20(2).png)
@@ -100,13 +101,57 @@
 
 ### 2. 파라미터 과부하 및 객체 직렬화 딜레마
 * **상황:** 달력에서 일정을 클릭하여 '수정 화면'으로 넘어갈 때, 기존 데이터를 세팅하기 위해 `Bundle`에 제목, 시작 시간, 종료 시간, 메모 등을 일일이 담아서 넘겼지만 파라미터가 5개가 넘어가자 코드 가독성 저하
-* **해결 (SSOT 패턴 도입):** `Schedule` 객체 전체를 `Serializable`이나 `Parcelable`로 직렬화하여 넘기는 방법 대신 SSOT를 ViewModel로 단일화. 화면 간 이동 시 ```Bundle```에는 `Schrdule`객체의 **ID**만 전달하고, 수정 화면 프래그먼트가 열릴 때 ViewModel에서 ID를 기반으로 최신 원본 객체를 직접 찾아오도록 설계
+* **해결 (SSOT 패턴 도입):** `Schedule` 객체 전체를 `Serializable`이나 `Parcelable`로 직렬화하여 넘기는 방법 대신 SSOT를 ViewModel로 단일화. 화면 간 이동 시 ```Bundle```에는 `Schedule` 객체의 **ID**만 전달하고, 수정 화면 프래그먼트가 열릴 때 ViewModel에서 ID를 기반으로 최신 원본 객체를 직접 찾아오도록 설계
 * **결과:** 화면 전환 코드가 극도로 간결해졌으며, 데이터의 무결성(수정 중 다른 곳에서 원본이 바뀌어도 항상 최신 상태 유지)을 완벽하게 확보
 
 ###  3. 여러 일정 필터링
 * **상황:** 특정 날짜를 터치했을 때 바텀 시트에 그날의 일정을 보여줘야 하지만 초기에는 단순히 `터치한 날짜 == 일정 시작일` 조건으로 필터링
 * **해결:** 복잡한 `Date` 객체 변환 대신, ISO 8601 포맷("YYYY-MM-DD")의 특성을 살려 **`compareTo`를 활용한 문자열 대소 비교**를 통해`(터치 날짜 >= 시작일) && (터치 날짜 <= 종료일)`이라는 수학적 범위를 조건으로 설정
 * **결과:** 연산 비용이 가장 적은 문자열 비교만으로 다중 날짜에 걸친 연속 일정을 필터링 
+
+---
+
+## 실행 방법
+
+### 1. 개발 환경
+- Android Studio 및 Gradle (JDK 11)
+- Android SDK: `compileSdk 36`, `minSdk 24`, `targetSdk 36`
+
+### 2. 서버 연결 및 네트워크 보안 설정
+- `app/src/main/res/xml/network_security_config.xml`에서 기본 평문 HTTP 통신을 차단(`cleartextTrafficPermitted="false"`)하고, 안드로이드 에뮬레이터에서 로컬 PC 서버로 접속하는 `10.0.2.2`만 예외로 허용합니다.
+- 먼저 로컬에서 백엔드 서버(`127.0.0.1:8080`)를 기동한 뒤, Android Studio에서 에뮬레이터로 `app` 모듈을 실행합니다.
+
+### 3. 단위 테스트 실행
+```powershell
+.\gradlew.bat testDebugUnitTest
+```
+
+---
+
+## 폴더 구조
+
+```text
+timetable-front/
+├─ app/
+│  ├─ build.gradle.kts                             # 앱 의존성 및 SDK 설정 (Java 11, OkHttp, Retrofit 등)
+│  └─ src/
+│     ├─ main/
+│     │  ├─ java/com/example/timetable/
+│     │  │  ├─ ServiceLocator.java                 # Repository 공급 및 테스트 교체 지점
+│     │  │  ├─ adapter/                            # RecyclerView 어댑터 (GpaCourseAdapter)
+│     │  │  ├─ dto/                                # API 요청·응답·오류 DTO
+│     │  │  ├─ entity/                             # 앱 도메인 모델 (Course, Schedule 등)
+│     │  │  ├─ network/                            # Retrofit API 서비스, ApiError, ApiErrorParser
+│     │  │  ├─ repository/                         # 서버 통신 및 오류 매핑 계층
+│     │  │  ├─ ui/                                 # MainActivity, fragment/, dialog/, widget/
+│     │  │  ├─ utils/                              # CustomCalendarView, CalendarBarLayout, GpaCalculator,
+│     │  │  │                                      # ColorPalette, PaletteColors, ScheduleOverlap 등 순수 계산·저장 유틸
+│     │  │  └─ viewmodel/                          # CourseViewModel, ScheduleViewModel, RequestStateViewModel, Event
+│     │  └─ res/
+│     │     └─ xml/network_security_config.xml     # 평문 HTTP 제한(10.0.2.2 예외)
+│     └─ test/java/com/example/timetable/          # JVM 단위 테스트
+└─ img/                                            # README 화면 예시 이미지
+```
 
 
 
