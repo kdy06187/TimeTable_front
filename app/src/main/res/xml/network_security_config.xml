@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- 기본은 평문 HTTP 금지. 에뮬레이터에서 PC 서버로 가는 주소만 예외로 허용한다. -->
+    <base-config cleartextTrafficPermitted="false" />
+    <!-- 10.0.2.2는 에뮬레이터 안에서 본 PC(호스트)의 localhost다. -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">10.0.2.2</domain>
+    </domain-config>
+</network-security-config>

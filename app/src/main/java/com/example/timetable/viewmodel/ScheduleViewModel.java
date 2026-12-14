@@ -214,7 +214,8 @@ public class ScheduleViewModel extends ViewModel {
 
     // 첫 조회가 실패했으면 지금 목록은 서버 전체가 아니라 이번에 바꾼 것만 담고 있다.
     // 한 번 다시 불러와야 빈 목록 안내가 실제 목록 기준으로 보인다. 조회 중이면 그 응답을 기다린다.
-    private void refetchIfNotLoaded() {
+    // 화면을 다시 열 때도 이것을 불러, 이미 불러온 목록은 다시 조회하지 않는다.
+    public void refetchIfNotLoaded() {
         if (fetching || Boolean.TRUE.equals(hasLoaded.getValue())) return;
         getSchedulesFromServer();
     }

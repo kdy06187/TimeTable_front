@@ -13,25 +13,16 @@ import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
 import android.widget.Spinner;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.widget.PopupMenu;
-import androidx.appcompat.widget.Toolbar;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
-import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.timetable.R;
-import com.example.timetable.dto.CourseCreateRequestDto;
-import com.example.timetable.dto.CourseResponseDto;
 import com.example.timetable.entity.Course;
 import com.example.timetable.entity.CourseTime;
-import com.example.timetable.mapper.CourseMapper;
-import com.example.timetable.network.CourseApiService;
-import com.example.timetable.network.RetrofitClient;
-import com.example.timetable.repository.CourseRepository;
 import com.example.timetable.ui.ErrorMessageHost;
 import com.example.timetable.ui.ErrorSnackbar;
 import com.example.timetable.ui.dialog.CourseBottomSheet;
@@ -53,9 +44,6 @@ import java.util.Map;
 
 public class TimetableFragment extends Fragment {
     private List<Course> courseList = new ArrayList<>();
-    private long tempIdCounter = 1L;
-    private CourseRepository repository;
-    private CourseMapper mapper = new CourseMapper();
     private CourseViewModel sharedViewModel;
     private Spinner spinnerSemester;
     private ColorStore colorStore;
@@ -77,8 +65,6 @@ public class TimetableFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
-        CourseApiService apiService = RetrofitClient.getInstance().create(CourseApiService.class);
-        repository = new CourseRepository(apiService);
         colorStore = new ColorStore(requireContext());
 
         // ViewModel 초기화 (공유된 뷰모델)

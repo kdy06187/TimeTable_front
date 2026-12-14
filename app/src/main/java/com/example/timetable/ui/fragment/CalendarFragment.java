@@ -106,7 +106,8 @@ public class CalendarFragment extends Fragment {
             if (message != null) showErrorMessage(message);
         });
 
-        scheduleViewModel.getSchedulesFromServer();
+        // ViewModel이 처음 만들어질 때 이미 조회하므로, 첫 조회가 실패했을 때만 다시 불러온다.
+        scheduleViewModel.refetchIfNotLoaded();
         return view;
     }
     @Override

@@ -16,7 +16,6 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.timetable.R;
-import com.example.timetable.dto.Grade;
 import com.example.timetable.entity.Course;
 import com.example.timetable.adapter.GpaCourseAdapter;
 import com.example.timetable.ui.ErrorSnackbar;
@@ -45,12 +44,11 @@ public class GpaFragment extends Fragment {
     private AlertDialog graduationDialog;
 
     private CourseViewModel sharedViewModel;
-    List<Course> dummyList = new ArrayList<>();
     List<Course> allCourses = new ArrayList<>();  // 서버에서 받아온 전체 과목 리스트 (모든 학기 포함)
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
-        // 기존 activity_timetable.xml 레이아웃 사용!
+        // 학점 화면 레이아웃을 그대로 띄우고, 뷰 연결은 onViewCreated에서 한다.
         return inflater.inflate(R.layout.fragment_gpa, container, false);
     }
     @Override
@@ -99,7 +97,6 @@ public class GpaFragment extends Fragment {
         RecyclerView rvCourses = view.findViewById(R.id.rv_courses);
         rvCourses.setLayoutManager(new LinearLayoutManager(requireContext()));
         rvCourses.setAdapter(courseAdapter);
-//        loadDummyData();
 
 
         // 3. 🌟 반복문을 돌면서 탭을 하나씩 동적으로 생성해서 끼워 넣기
@@ -212,15 +209,6 @@ public class GpaFragment extends Fragment {
         dividerColumnHeader.setVisibility(headerVisibility);
         tvEmpty.setVisibility(empty ? View.VISIBLE : View.GONE);
     }
-    private void filterCoursesBySemester(List<Course> courseList, String semester) {
-        List<Course> filteredCourses = new ArrayList<>();
-        for (Course course : courseList) {
-            if (course.getSemester().equals(semester)) {
-                filteredCourses.add(course);
-            }
-        }
-        courseAdapter.setCourseList(filteredCourses);
-    }
     private void updateGpaSummary(List<Course> allCourses, String semester){
         GpaCalculator.Result result = GpaCalculator.calculate(allCourses, semester);
 
@@ -244,40 +232,5 @@ public class GpaFragment extends Fragment {
             return String.valueOf((long) credits);
         }
         return String.format(Locale.US, "%.1f", credits);
-    }
-
-    // 서버 연동 전, 화면이 예쁘게 나오는지 확인하기 위한 가짜 데이터 함수
-    private void loadDummyData() {
-        dummyList = new ArrayList<>();
-
-        // 주의: Course 객체 생성자는 수석님 프로젝트에 맞게 수정해주세요!
-        // (과목명, 교수, 강의실, 학점... 등등)
-        Course c1 = new Course();
-        c1.setSemester("1학년 1학기");
-        c1.setTitle("자료구조");
-        c1.setCredit(2);
-        c1.setGrade(Grade.A_PLUS); // Enum 타입으로 성적 설정
-        c1.setMajor(true);
-
-        Course c2 = new Course();
-        c2.setSemester("1학년 2학기");
-        c2.setTitle("운영체제");
-        c2.setCredit(2);
-        c2.setGrade(Grade.A_PLUS); // Enum 타입으로 성적 설정
-        c2.setMajor(true);
-
-        Course c3 = new Course();
-        c3.setSemester("2학년 1학기");
-        c3.setTitle("리눅스 프로그래밍");
-        c3.setCredit(2);
-        c3.setGrade(Grade.A_PLUS); // Enum 타입으로 성적 설정
-        c3.setMajor(true);
-
-        dummyList.add(c1);
-        dummyList.add(c2);
-        dummyList.add(c3);
-
-        // 어댑터에 데이터를 넘겨서 화면을 업데이트!
-
     }
 }

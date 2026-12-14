@@ -13,3 +13,8 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+### Internal docs (not public) ###
+analysis/
+docs/
+reviews/
