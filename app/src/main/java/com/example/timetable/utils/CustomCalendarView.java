@@ -301,9 +301,6 @@ public class CustomCalendarView extends View {
         float right = ((segment.endCol + 1) * cellWidth) - 10f;
 
         String text = title == null ? "" : title;
-        if (segment.continued) {
-            text = text + " (계속)";
-        }
 
         canvas.drawRoundRect(new RectF(left, top, right, bottom), 8f, 8f, barPaint);
         canvas.drawText(text, left + 10f, bottom - 10f, barTextPaint);
