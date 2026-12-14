@@ -41,6 +41,11 @@ public final class CalendarMonth {
         return new CalendarMonth(newYear, newMonth);
     }
 
+    public boolean contains(CalendarDate date) {
+        if (date == null) return false;
+        return date.getYear() == year && date.getMonth() == month;
+    }
+
     @Override
     public boolean equals(Object other) {
         if (this == other) return true;

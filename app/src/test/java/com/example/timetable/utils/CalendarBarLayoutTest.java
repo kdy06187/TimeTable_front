@@ -2,6 +2,7 @@ package com.example.timetable.utils;
 
 import org.junit.Test;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -212,6 +213,55 @@ public class CalendarBarLayoutTest {
         assertEquals(29, CalendarBarLayout.daysInMonth(2000, 2));
         assertEquals(30, CalendarBarLayout.daysInMonth(2026, 4));
         assertEquals(31, CalendarBarLayout.daysInMonth(2026, 12));
+    }
+
+    // --- cellOf ---
+
+    @Test
+    public void cellOf_withMidMonthDate_returnsExpectedRowAndColumn() {
+        // 2026-12-01은 화요일(col 2): 14일은 3줄 월요일(col 1)
+        assertArrayEquals(new int[]{3, 1}, CalendarBarLayout.cellOf(2026, 12, 14));
+    }
+
+    @Test
+    public void cellOf_withFirstAndLastDayBoundaries_returnsExpectedPositions() {
+        assertArrayEquals(new int[]{1, 2}, CalendarBarLayout.cellOf(2026, 12, 1));
+        assertArrayEquals(new int[]{5, 4}, CalendarBarLayout.cellOf(2026, 12, 31));
+        assertArrayEquals(new int[]{1, 0}, CalendarBarLayout.cellOf(2026, 11, 1));
+        assertArrayEquals(new int[]{1, 6}, CalendarBarLayout.cellOf(2026, 11, 7));
+        assertArrayEquals(new int[]{2, 0}, CalendarBarLayout.cellOf(2026, 11, 8));
+        assertArrayEquals(new int[]{5, 2}, CalendarBarLayout.cellOf(2028, 2, 29));
+    }
+
+    @Test
+    public void cellOf_whenMonthNeedsSixthRow_placesDayThirtyOneOnRowSixColumnZero() {
+        // 2026-05-01은 금요일(col 5): 31일은 6줄 일요일(col 0)
+        assertArrayEquals(new int[]{6, 0}, CalendarBarLayout.cellOf(2026, 5, 31));
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void cellOf_withDayZero_throwsIllegalArgumentException() {
+        CalendarBarLayout.cellOf(2026, 12, 0);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void cellOf_withNegativeDay_throwsIllegalArgumentException() {
+        CalendarBarLayout.cellOf(2026, 12, -1);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void cellOf_withDayThirtyTwo_throwsIllegalArgumentException() {
+        CalendarBarLayout.cellOf(2026, 12, 32);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void cellOf_withCommonYearFebruaryTwentyNinth_throwsIllegalArgumentException() {
+        CalendarBarLayout.cellOf(2026, 2, 29);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void cellOf_withAprilThirtyFirst_throwsIllegalArgumentException() {
+        CalendarBarLayout.cellOf(2026, 4, 31);
     }
 
     private static void assertSegment(

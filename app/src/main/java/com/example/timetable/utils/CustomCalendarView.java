@@ -2,6 +2,7 @@ package com.example.timetable.utils;
 
 import android.content.Context;
 import android.content.res.Configuration;
+import android.content.res.Resources;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
@@ -26,11 +27,30 @@ public class CustomCalendarView extends View {
     private Paint weekdayTextPaint; // 요일 텍스트
     private Paint barPaint; // 일정 바
     private Paint barTextPaint; // 일정 텍스트
+    private Paint todayCirclePaint; // 오늘 숫자 뒤 채운 동그라미
+    private Paint todayBorderPaint; // 오늘 칸 테두리
 
     // 테마(라이트/다크)에 따라 바뀌는 색. loadColors()가 채운다.
     private int textColor;
     private int sundayColor;
     private int saturdayColor;
+    private int todayTextColor;
+
+    // dimens.xml에서 읽은 크기(px로 바뀐 값)
+    private float weekdayBaselineOffset;
+    private float minDateBaseline;
+    private float barHeight;
+    private float barSpacing;
+    private float barInset;
+    private float barCorner;
+    private float barTextPadding;
+    private float todayBorderInset;
+
+    // 날짜 글자 크기에 맞춰 계산한 값. 칸 위에서부터의 거리다.
+    private float dateBaseline;
+    private float todayCircleCenterY;
+    private float todayCircleRadius;
+    private float barTop;
 
     private float cellWidth;
     private float cellHeight;
@@ -57,27 +77,76 @@ public class CustomCalendarView extends View {
     public CustomCalendarView(Context context, AttributeSet attrs){
         super(context,attrs);
         initPaints();
+        loadDimens();
         loadColors();
+        updateDateGeometry();
     }
     // ===========================페인트 초기화========================
     private void initPaints(){
         linePaint = new Paint();
-        linePaint.setStrokeWidth(2f);
 
         textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        textPaint.setTextSize(40f);
         textPaint.setTextAlign(Paint.Align.CENTER);
 
         weekdayTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        weekdayTextPaint.setTextSize(36f);
         weekdayTextPaint.setFakeBoldText(true);
         weekdayTextPaint.setTextAlign(Paint.Align.CENTER);
 
         barPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
         barTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        barTextPaint.setTextSize(26f);
         barTextPaint.setTextAlign(Paint.Align.LEFT);
+
+        todayCirclePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        todayCirclePaint.setStyle(Paint.Style.FILL);
+
+        todayBorderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        todayBorderPaint.setStyle(Paint.Style.STROKE);
+    }
+
+    // dp·sp 자원을 이 기기의 px로 바꿔 읽는다. 화면 밀도가 달라도 같은 크기로 보인다.
+    private void loadDimens(){
+        Resources res = getResources();
+        linePaint.setStrokeWidth(res.getDimension(R.dimen.cal_grid_line));
+        textPaint.setTextSize(res.getDimension(R.dimen.cal_date_text));
+        weekdayTextPaint.setTextSize(res.getDimension(R.dimen.cal_weekday_text));
+        barTextPaint.setTextSize(res.getDimension(R.dimen.cal_bar_text));
+        todayBorderPaint.setStrokeWidth(res.getDimension(R.dimen.cal_today_border));
+
+        weekdayBaselineOffset = res.getDimension(R.dimen.cal_weekday_baseline_offset);
+        minDateBaseline = res.getDimension(R.dimen.cal_date_baseline);
+        barHeight = res.getDimension(R.dimen.cal_bar_height);
+        barSpacing = res.getDimension(R.dimen.cal_bar_spacing);
+        barInset = res.getDimension(R.dimen.cal_bar_inset);
+        barCorner = res.getDimension(R.dimen.cal_bar_corner);
+        barTextPadding = res.getDimension(R.dimen.cal_bar_text_padding);
+        todayBorderInset = res.getDimension(R.dimen.cal_today_border_inset);
+    }
+
+    /**
+     * 동그라미 위치·크기와 첫 막대 위치를 날짜 글자 크기에 맞춘다.
+     * 시스템 글꼴을 키우면 숫자가 커지므로 동그라미도 커지고, 막대는 그만큼 아래로 내려간다.
+     */
+    private void updateDateGeometry(){
+        Resources res = getResources();
+        todayCircleRadius = Math.max(
+                res.getDimension(R.dimen.cal_today_radius),
+                textPaint.getTextSize() * 0.65f);
+
+        // ascent는 음수다. 둘의 평균만큼 기준선에서 올라가면 숫자의 눈에 보이는 가운데가 된다.
+        float baselineToCenter = (textPaint.ascent() + textPaint.descent()) / 2f;
+        // 동그라미 윗끝이 오늘 테두리 안쪽에 오도록, 필요하면 숫자를 아래로 내린다.
+        float circleTopLimit = todayBorderInset
+                + todayBorderPaint.getStrokeWidth()
+                + res.getDimension(R.dimen.cal_today_circle_gap);
+        float baselineForCircle = circleTopLimit + todayCircleRadius - baselineToCenter;
+        dateBaseline = Math.max(minDateBaseline, baselineForCircle);
+        todayCircleCenterY = dateBaseline + baselineToCenter;
+
+        float circleBottom = todayCircleCenterY + todayCircleRadius;
+        barTop = Math.max(
+                res.getDimension(R.dimen.cal_bar_top),
+                circleBottom + res.getDimension(R.dimen.cal_today_bar_gap));
     }
     // 색 자원은 values / values-night 에서 테마에 맞는 값이 골라진다.
     private void loadColors(){
@@ -89,12 +158,20 @@ public class CustomCalendarView extends View {
         linePaint.setColor(ContextCompat.getColor(context, R.color.color_divider));
         barPaint.setColor(ContextCompat.getColor(context, R.color.color_bar));
         barTextPaint.setColor(ContextCompat.getColor(context, R.color.color_on_accent));
+
+        int accent = ContextCompat.getColor(context, R.color.color_accent);
+        todayCirclePaint.setColor(accent);
+        todayBorderPaint.setColor(accent);
+        todayTextColor = ContextCompat.getColor(context, R.color.color_on_accent);
     }
 
     // 액티비티를 다시 만들지 않고 다크 모드가 바뀌는 경우에도 색을 새로 읽는다.
     @Override
     protected void onConfigurationChanged(Configuration newConfig){
         super.onConfigurationChanged(newConfig);
+        // 글꼴 크기 설정이 바뀌어도 sp 값과 동그라미 위치를 다시 계산한다.
+        loadDimens();
+        updateDateGeometry();
         loadColors();
         invalidate();
     }
@@ -181,10 +258,28 @@ public class CustomCalendarView extends View {
     @Override
     protected void onDraw(Canvas canvas){
         super.onDraw(canvas);
-        drawGrid(canvas); // 격자 그리기
-        drawWeekDays(canvas);// 요일 텍스트 그리기
-        drawDates(canvas); // 날짜 텍스트 그리기
-        drawSchedules(canvas); // 일정 바 그리기
+        // 오늘을 필드에 저장하지 않고 그릴 때마다 구해야, 자정이 지난 뒤 다시 그리면 새 오늘이 된다.
+        CalendarDate today = todayInShownMonth();
+        int[] todayCell = today == null ? null : cellOf(today);
+
+        // 순서가 곧 겹침 순서다. 동그라미는 숫자 뒤, 테두리는 넘친 막대보다 위에 그린다.
+        drawGrid(canvas);
+        drawWeekDays(canvas);
+        drawTodayCircle(canvas, todayCell);
+        drawDates(canvas, today);
+        drawSchedules(canvas);
+        drawTodayBorder(canvas, todayCell);
+    }
+
+    /** 보고 있는 달에 오늘이 있으면 오늘, 없으면 null. */
+    private CalendarDate todayInShownMonth(){
+        CalendarDate today = CalendarDate.today();
+        CalendarMonth shown = new CalendarMonth(getCurrentYear(), getCurrentMonth());
+        return shown.contains(today) ? today : null;
+    }
+
+    private int[] cellOf(CalendarDate date){
+        return CalendarBarLayout.cellOf(date.getYear(), date.getMonth(), date.getDay());
     }
 
     // 격자 선 그리기
@@ -203,7 +298,7 @@ public class CustomCalendarView extends View {
             weekdayTextPaint.setColor(colorForColumn(i));
 
             float x = (i * cellWidth) + (cellWidth / 2f);
-            float y = (cellHeight / 2f) + 15f; // 첫 번째 칸 정중앙에 배치
+            float y = (cellHeight / 2f) + weekdayBaselineOffset; // 첫 번째 칸 정중앙에 배치
             canvas.drawText(WEEK_DAYS[i], x, y, weekdayTextPaint);
         }
     }
@@ -215,22 +310,42 @@ public class CustomCalendarView extends View {
         return textColor;
     }
 
+    private void drawTodayCircle(Canvas canvas, int[] cell){
+        if (cell == null) return;
+        float centerX = (cell[1] * cellWidth) + (cellWidth / 2f);
+        float centerY = (cell[0] * cellHeight) + todayCircleCenterY;
+        canvas.drawCircle(centerX, centerY, todayCircleRadius, todayCirclePaint);
+    }
+
     //날짜 텍스트 그리기
-    private void drawDates(Canvas canvas){
-        calendar.set(Calendar.DAY_OF_MONTH, 1);
-        int offset = calendar.get(Calendar.DAY_OF_WEEK) - 1;
-        int maxDays = calendar.getActualMaximum(Calendar.DAY_OF_MONTH);
+    private void drawDates(Canvas canvas, CalendarDate today){
+        int year = getCurrentYear();
+        int month = getCurrentMonth();
+        int maxDays = CalendarBarLayout.daysInMonth(year, month);
 
         for (int day = 1; day <= maxDays; day++) {
-            int column = (day + offset - 1) % 7;
-            int row = (day + offset - 1) / 7 + 1;
+            int[] cell = CalendarBarLayout.cellOf(year, month, day);
+            int row = cell[0];
+            int column = cell[1];
 
-            textPaint.setColor(colorForColumn(column));
+            // 오늘 숫자는 동그라미 위에 있으므로 일·토요일이어도 동그라미 대비 색으로 쓴다.
+            boolean isToday = today != null && day == today.getDay();
+            textPaint.setColor(isToday ? todayTextColor : colorForColumn(column));
 
             float x = (column * cellWidth) + (cellWidth / 2f);
-            float y = (row * cellHeight) + 60f; // 숫자는 칸의 위쪽에!
+            float y = (row * cellHeight) + dateBaseline; // 숫자는 칸의 위쪽에!
             canvas.drawText(String.valueOf(day), x, y, textPaint);
         }
+    }
+
+    // 선 굵기의 절반만큼 안쪽으로 들여야 선 전체가 칸 안에 들어와 옆 칸·뷰 아래 끝에서 잘리지 않는다.
+    private void drawTodayBorder(Canvas canvas, int[] cell){
+        if (cell == null) return;
+        float left = (cell[1] * cellWidth) + todayBorderInset;
+        float top = (cell[0] * cellHeight) + todayBorderInset;
+        float right = ((cell[1] + 1) * cellWidth) - todayBorderInset;
+        float bottom = ((cell[0] + 1) * cellHeight) - todayBorderInset;
+        canvas.drawRect(left, top, right, bottom, todayBorderPaint);
     }
     // 색 자원은 그릴 때마다 읽어서 라이트·다크 전환을 그대로 따른다.
     private void applyScheduleColor(Schedule schedule){
@@ -247,11 +362,6 @@ public class CustomCalendarView extends View {
         // 🌟 핵심 개조: 복잡한 Map이나 String 파싱 대신, 1일~31일의 층수를 기억할 '정수 배열' 사용!
         int[] dailyLevels = new int[32];
 
-        // 달력의 기본 세팅값 (수석님의 캘린더에 맞게 조정하세요)
-        float barHeight = 40f; // 일정 바 하나의 높이
-        float barSpacing = 8f; // 일정 바 사이의 간격 (여백)
-        float baseTopOffset = 80f; // 날짜 글씨가 차지하는 상단 여백
-
         int drawYear = calendar.get(Calendar.YEAR);
         int drawMonth = calendar.get(Calendar.MONTH) + 1;
 
@@ -262,12 +372,12 @@ public class CustomCalendarView extends View {
             if (layout.isEmpty()) continue;
 
             int level = highestLevel(dailyLevels, layout.firstDay, layout.lastDay);
-            // 0층이면 80f, 1층이면 80f + 48f... 겹치는 일정은 아래로 내려간다.
-            float levelTopOffset = baseTopOffset + (level * (barHeight + barSpacing));
+            // 0층이면 barTop, 1층이면 그 아래 한 칸... 겹치는 일정은 아래로 내려간다.
+            float levelTopOffset = barTop + (level * (barHeight + barSpacing));
 
             applyScheduleColor(schedule);
             for (CalendarBarLayout.Segment segment : layout.segments) {
-                drawBarSegment(canvas, segment, schedule.getTitle(), levelTopOffset, barHeight);
+                drawBarSegment(canvas, segment, schedule.getTitle(), levelTopOffset);
             }
 
             for (int d = layout.firstDay; d <= layout.lastDay; d++) {
@@ -288,16 +398,16 @@ public class CustomCalendarView extends View {
     }
 
     private void drawBarSegment(Canvas canvas, CalendarBarLayout.Segment segment, String title,
-                                float levelTopOffset, float barHeight) {
+                                float levelTopOffset) {
         float top = (segment.row * cellHeight) + levelTopOffset;
         float bottom = top + barHeight;
-        float left = (segment.startCol * cellWidth) + 10f;
-        float right = ((segment.endCol + 1) * cellWidth) - 10f;
+        float left = (segment.startCol * cellWidth) + barInset;
+        float right = ((segment.endCol + 1) * cellWidth) - barInset;
 
         String text = title == null ? "" : title;
 
-        canvas.drawRoundRect(new RectF(left, top, right, bottom), 8f, 8f, barPaint);
-        canvas.drawText(text, left + 10f, bottom - 10f, barTextPaint);
+        canvas.drawRoundRect(new RectF(left, top, right, bottom), barCorner, barCorner, barPaint);
+        canvas.drawText(text, left + barTextPadding, bottom - barTextPadding, barTextPaint);
     }
 }
 

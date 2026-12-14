@@ -136,4 +136,40 @@ public class CalendarMonthTest {
         assertFalse(base.equals(null));
         assertFalse(base.equals("2026-9"));
     }
+
+    @Test
+    public void contains_withDateInsideMonth_returnsTrue() {
+        CalendarMonth december = new CalendarMonth(2026, 12);
+
+        assertTrue(december.contains(new CalendarDate(2026, 12, 14)));
+    }
+
+    @Test
+    public void contains_withFirstAndLastDayOfMonth_returnsTrue() {
+        CalendarMonth december = new CalendarMonth(2026, 12);
+        CalendarMonth leapFebruary = new CalendarMonth(2028, 2);
+
+        assertTrue(december.contains(new CalendarDate(2026, 12, 1)));
+        assertTrue(december.contains(new CalendarDate(2026, 12, 31)));
+        assertTrue(leapFebruary.contains(new CalendarDate(2028, 2, 1)));
+        assertTrue(leapFebruary.contains(new CalendarDate(2028, 2, 29)));
+    }
+
+    @Test
+    public void contains_withPreviousOrNextMonthDate_returnsFalse() {
+        CalendarMonth december = new CalendarMonth(2026, 12);
+        CalendarMonth january = new CalendarMonth(2026, 1);
+
+        assertFalse(december.contains(new CalendarDate(2026, 11, 30)));
+        assertFalse(december.contains(new CalendarDate(2027, 1, 1)));
+        assertFalse(january.contains(new CalendarDate(2025, 12, 31)));
+        assertFalse(december.contains(new CalendarDate(2025, 12, 14)));
+    }
+
+    @Test
+    public void contains_withNullDate_returnsFalse() {
+        CalendarMonth december = new CalendarMonth(2026, 12);
+
+        assertFalse(december.contains(null));
+    }
 }

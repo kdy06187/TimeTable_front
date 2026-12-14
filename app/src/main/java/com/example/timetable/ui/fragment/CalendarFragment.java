@@ -1,5 +1,9 @@
 package com.example.timetable.ui.fragment;
 
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.util.Log;
@@ -12,6 +16,7 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -55,6 +60,14 @@ public class CalendarFragment extends Fragment {
     private ColorStore colorStore;
     private FloatingActionButton fabAddSchedule;
     private BottomSheetDialog dateSheetDialog;
+
+    // 앱을 켜 둔 채 자정이 지나거나 사용자가 날짜·시간대를 바꾸면 오늘 표시를 다시 그린다.
+    private final BroadcastReceiver dateChangeReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (customCalendarView != null) customCalendarView.invalidate();
+        }
+    };
 
     @Nullable
     @Override
@@ -221,6 +234,31 @@ public class CalendarFragment extends Fragment {
     private void showMonth(CalendarMonth month) {
         customCalendarView.setYearMonth(month.getYear(), month.getMonth());
         tvCurrentMonth.setText(month.getYear() + "년 " + month.getMonth() + "월");
+    }
+
+    // 화면이 보이는 동안만 받는다. 시스템이 보내는 방송이라 NOT_EXPORTED로 등록해도 전달된다.
+    @Override
+    public void onStart() {
+        super.onStart();
+        IntentFilter filter = new IntentFilter();
+        filter.addAction(Intent.ACTION_DATE_CHANGED);
+        filter.addAction(Intent.ACTION_TIME_CHANGED);
+        filter.addAction(Intent.ACTION_TIMEZONE_CHANGED);
+        ContextCompat.registerReceiver(requireContext(), dateChangeReceiver, filter,
+                ContextCompat.RECEIVER_NOT_EXPORTED);
+    }
+
+    // 다른 앱에 갔다 오는 사이 날짜가 바뀌었을 수 있다.
+    @Override
+    public void onResume() {
+        super.onResume();
+        customCalendarView.invalidate();
+    }
+
+    @Override
+    public void onStop() {
+        requireContext().unregisterReceiver(dateChangeReceiver);
+        super.onStop();
     }
 
     // 이 창은 화면 회전·다크 모드 전환 뒤 되살아나지 않는다. 화면보다 오래 남으면 창 누수가 나므로 함께 닫는다.

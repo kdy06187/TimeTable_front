@@ -78,14 +78,40 @@ public final class CalendarBarLayout {
         return new Result(segments, firstDay, lastDay);
     }
 
+    /**
+     * 그 달 day일이 놓이는 칸. {줄(1~6), 칸(0=일~6=토)}.
+     * month가 1~12 밖이거나 day가 1~그 달 마지막 날 밖이면 IllegalArgumentException.
+     */
+    public static int[] cellOf(int year, int month, int day) {
+        // 13월을 다음 해 1월로 넘기지 않도록 Calendar에 넣기 전에 막는다.
+        if (month < 1 || month > 12) {
+            throw new IllegalArgumentException("month must be 1~12: " + month);
+        }
+        Calendar calendar = Calendar.getInstance();
+        calendar.clear();
+        calendar.set(year, month - 1, 1);
+        int maxDays = calendar.getActualMaximum(Calendar.DAY_OF_MONTH);
+        if (day < 1 || day > maxDays) {
+            throw new IllegalArgumentException("day must be 1~" + maxDays + ": " + day);
+        }
+        int offset = calendar.get(Calendar.DAY_OF_WEEK) - 1;
+        return cellFromOffset(day, offset);
+    }
+
+    // 1일 앞의 빈칸 수(offset)만큼 밀어 0부터 센 칸 번호를 7로 나눈다. 0줄은 요일 머리글이라 +1.
+    private static int[] cellFromOffset(int day, int offset) {
+        int cell = day + offset - 1;
+        return new int[]{cell / 7 + 1, cell % 7};
+    }
+
     /** firstDay~lastDay를 주(일~토)마다 끊는다. offset은 그 달 1일의 요일(일=0). */
     static List<Segment> splitByWeek(int firstDay, int lastDay, int offset, boolean startsInThisMonth) {
         List<Segment> segments = new ArrayList<>();
         int day = firstDay;
         while (day <= lastDay) {
-            int cell = day + offset - 1;
-            int row = cell / 7 + 1;
-            int startCol = cell % 7;
+            int[] position = cellFromOffset(day, offset);
+            int row = position[0];
+            int startCol = position[1];
             int segmentLastDay = Math.min(lastDay, day + (6 - startCol));
             int endCol = (segmentLastDay + offset - 1) % 7;
 

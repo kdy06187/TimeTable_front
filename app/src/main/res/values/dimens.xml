@@ -33,6 +33,32 @@
     <dimen name="timetable_label_width">38dp</dimen>
     <dimen name="timetable_day_header_height">32dp</dimen>
 
+    <!-- 월 달력: 예전 px 값을 420dpi(1dp = 2.625px) 기준으로 바꿔 같은 모양을 유지한다 -->
+    <dimen name="cal_grid_line">1dp</dimen>
+    <dimen name="cal_weekday_text">14sp</dimen>
+    <!-- 요일 글자 기준선을 첫 줄 가운데에서 아래로 내리는 거리 -->
+    <dimen name="cal_weekday_baseline_offset">6dp</dimen>
+    <dimen name="cal_date_text">15sp</dimen>
+    <!-- 칸 위 → 날짜 숫자 기준선 -->
+    <dimen name="cal_date_baseline">23dp</dimen>
+    <!-- 칸 위 → 첫 일정 막대 -->
+    <dimen name="cal_bar_top">30dp</dimen>
+    <dimen name="cal_bar_height">15dp</dimen>
+    <dimen name="cal_bar_spacing">3dp</dimen>
+    <dimen name="cal_bar_inset">4dp</dimen>
+    <dimen name="cal_bar_corner">3dp</dimen>
+    <dimen name="cal_bar_text_padding">4dp</dimen>
+    <dimen name="cal_bar_text">10sp</dimen>
+    <!-- 오늘 숫자 동그라미: 아래 끝이 cal_bar_top보다 위에 오도록 작게 -->
+    <dimen name="cal_today_radius">11dp</dimen>
+    <!-- 동그라미 윗끝과 오늘 테두리 안쪽 사이 최소 여백 -->
+    <dimen name="cal_today_circle_gap">1dp</dimen>
+    <!-- 동그라미 아래 끝과 첫 막대 사이 최소 여백 -->
+    <dimen name="cal_today_bar_gap">1dp</dimen>
+    <dimen name="cal_today_border">2dp</dimen>
+    <!-- 선 굵기의 절반: 테두리 선 전체가 칸 안에 들어온다 -->
+    <dimen name="cal_today_border_inset">1dp</dimen>
+
     <!-- 학점 화면 과목 줄의 열 폭 (열 이름 줄과 맞춘다) -->
     <dimen name="gpa_spinner_width">72dp</dimen>
     <!-- 성적 칸은 "미입력" 세 글자가 잘리지 않게 조금 넓다 -->
