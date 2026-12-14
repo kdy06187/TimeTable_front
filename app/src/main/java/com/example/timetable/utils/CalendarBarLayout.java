@@ -1,0 +1,136 @@
+package com.example.timetable.utils;
+
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Collections;
+import java.util.List;
+import java.util.regex.Pattern;
+
+/**
+ * 한 달 달력에서 일정 바를 어느 줄·어느 칸에 그릴지 계산한다.
+ * 화면 기능이 없는 순수 Java 클래스라서 단위 테스트로 바로 확인할 수 있다.
+ * 줄 번호는 1부터(0줄은 요일 머리글), 칸 번호는 0(일)~6(토).
+ */
+public final class CalendarBarLayout {
+
+    private static final Pattern DATE = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
+
+    private CalendarBarLayout() {
+    }
+
+    /** 한 줄(한 주) 안에 그릴 바 조각. */
+    public static final class Segment {
+        public final int row;
+        public final int startCol;
+        public final int endCol;
+        /** true면 일정의 실제 시작일이 아닌 조각이라 제목 뒤에 " (계속)"을 붙인다. */
+        public final boolean continued;
+
+        Segment(int row, int startCol, int endCol, boolean continued) {
+            this.row = row;
+            this.startCol = startCol;
+            this.endCol = endCol;
+            this.continued = continued;
+        }
+    }
+
+    /** 이 달 안에 보이는 구간. 겹치지 않으면 조각이 없고 firstDay·lastDay는 0. */
+    public static final class Result {
+        public final List<Segment> segments;
+        public final int firstDay;
+        public final int lastDay;
+
+        Result(List<Segment> segments, int firstDay, int lastDay) {
+            this.segments = segments;
+            this.firstDay = firstDay;
+            this.lastDay = lastDay;
+        }
+
+        public boolean isEmpty() {
+            return segments.isEmpty();
+        }
+    }
+
+    /**
+     * year·month(1~12) 달력에 일정(startTime~endTime)을 그릴 조각을 돌려준다.
+     * 시각 문자열은 앞 10자리 "yyyy-MM-dd"만 본다. 날짜를 읽을 수 없거나,
+     * 종료가 시작보다 이르거나, 이 달과 겹치지 않으면 빈 결과.
+     */
+    public static Result layout(int year, int month, String startTime, String endTime) {
+        int[] start = parseDate(startTime);
+        int[] end = parseDate(endTime);
+        if (start == null || end == null) return emptyResult();
+
+        int startKey = toKey(start[0], start[1], start[2]);
+        int endKey = toKey(end[0], end[1], end[2]);
+        if (endKey < startKey) return emptyResult();
+
+        int maxDays = daysInMonth(year, month);
+        int monthFirstKey = toKey(year, month, 1);
+        int monthLastKey = toKey(year, month, maxDays);
+        if (endKey < monthFirstKey || startKey > monthLastKey) return emptyResult();
+
+        boolean startsInThisMonth = startKey >= monthFirstKey;
+        int firstDay = startsInThisMonth ? start[2] : 1;
+        int lastDay = endKey <= monthLastKey ? end[2] : maxDays;
+
+        List<Segment> segments = splitByWeek(firstDay, lastDay, firstDayOffset(year, month), startsInThisMonth);
+        return new Result(segments, firstDay, lastDay);
+    }
+
+    /** firstDay~lastDay를 주(일~토)마다 끊는다. offset은 그 달 1일의 요일(일=0). */
+    static List<Segment> splitByWeek(int firstDay, int lastDay, int offset, boolean startsInThisMonth) {
+        List<Segment> segments = new ArrayList<>();
+        int day = firstDay;
+        while (day <= lastDay) {
+            int cell = day + offset - 1;
+            int row = cell / 7 + 1;
+            int startCol = cell % 7;
+            int segmentLastDay = Math.min(lastDay, day + (6 - startCol));
+            int endCol = (segmentLastDay + offset - 1) % 7;
+
+            boolean isRealStart = day == firstDay && startsInThisMonth;
+            segments.add(new Segment(row, startCol, endCol, !isRealStart));
+            day = segmentLastDay + 1;
+        }
+        return segments;
+    }
+
+    /** 그 달 1일의 요일. 일요일 0 ~ 토요일 6. */
+    public static int firstDayOffset(int year, int month) {
+        Calendar calendar = Calendar.getInstance();
+        calendar.clear();
+        calendar.set(year, month - 1, 1);
+        return calendar.get(Calendar.DAY_OF_WEEK) - 1;
+    }
+
+    public static int daysInMonth(int year, int month) {
+        Calendar calendar = Calendar.getInstance();
+        calendar.clear();
+        calendar.set(year, month - 1, 1);
+        return calendar.getActualMaximum(Calendar.DAY_OF_MONTH);
+    }
+
+    /** "yyyy-MM-dd..."의 앞 10자리를 {연, 월, 일}로. 없는 날짜(2월 30일 등)면 null. */
+    static int[] parseDate(String text) {
+        if (text == null || text.length() < 10) return null;
+        String datePart = text.substring(0, 10);
+        if (!DATE.matcher(datePart).matches()) return null;
+
+        int year = Integer.parseInt(datePart.substring(0, 4));
+        int month = Integer.parseInt(datePart.substring(5, 7));
+        int day = Integer.parseInt(datePart.substring(8, 10));
+        if (month < 1 || month > 12) return null;
+        if (day < 1 || day > daysInMonth(year, month)) return null;
+        return new int[]{year, month, day};
+    }
+
+    // 20261224처럼 이어 붙이면 정수 크기 비교가 곧 날짜 순서 비교가 된다.
+    private static int toKey(int year, int month, int day) {
+        return year * 10000 + month * 100 + day;
+    }
+
+    private static Result emptyResult() {
+        return new Result(Collections.<Segment>emptyList(), 0, 0);
+    }
+}

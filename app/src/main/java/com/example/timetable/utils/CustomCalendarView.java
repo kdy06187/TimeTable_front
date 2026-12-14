@@ -258,98 +258,55 @@ public class CustomCalendarView extends View {
         float barSpacing = 8f; // 일정 바 사이의 간격 (여백)
         float baseTopOffset = 80f; // 날짜 글씨가 차지하는 상단 여백
 
-        calendar.set(Calendar.DAY_OF_MONTH, 1);
-        int offset = calendar.get(Calendar.DAY_OF_WEEK) - 1;
-
-        // 현재 달의 연도와 월 정보
-        int currentDrawYear = calendar.get(Calendar.YEAR);
-        int currentDrawMonth = calendar.get(Calendar.MONTH) + 1;
+        int drawYear = calendar.get(Calendar.YEAR);
+        int drawMonth = calendar.get(Calendar.MONTH) + 1;
 
         for (Schedule schedule : scheduleList) {
-            try {
-                // "2026-03-25T09:00:00"에서 날짜 '25'만 파싱
-                if (schedule.getStartTime() == null || schedule.getEndTime() == null) {
-                    Log.e("CalendarDraw", "❌ 에러: 시작/종료 시간이 null입니다.");
-                    continue;
-                }
+            CalendarBarLayout.Result layout = CalendarBarLayout.layout(
+                    drawYear, drawMonth, schedule.getStartTime(), schedule.getEndTime());
+            // 이 달과 겹치지 않거나 날짜가 깨진 일정은 그리지 않는다.
+            if (layout.isEmpty()) continue;
 
+            int level = highestLevel(dailyLevels, layout.firstDay, layout.lastDay);
+            // 0층이면 80f, 1층이면 80f + 48f... 겹치는 일정은 아래로 내려간다.
+            float levelTopOffset = baseTopOffset + (level * (barHeight + barSpacing));
 
-                int sYear = Integer.parseInt(schedule.getStartTime().substring(0, 4));
-                int sMonth = Integer.parseInt(schedule.getStartTime().substring(5, 7));
-                int startDay = Integer.parseInt(schedule.getStartTime().substring(8, 10));
-
-                int endDay = Integer.parseInt(schedule.getEndTime().substring(8, 10));
-                int eMonth = Integer.parseInt(schedule.getEndTime().substring(5, 7));
-
-                if (sYear != currentDrawYear || sMonth != currentDrawMonth) {
-                    continue;
-                }
-
-                // 🌟 1. 이번 달을 넘어가는 일정 방어 (예: 3월 29일 ~ 4월 2일)
-                // 종료일이 다음 달이면, 이번 달 달력에서는 말일(31일)까지만 층수를 계산합니다.
-                int drawEndDay = endDay;
-                if (eMonth > sMonth || Integer.parseInt(schedule.getEndTime().substring(0, 4)) > sYear) {
-                    drawEndDay = 31;
-                }
-                // 🌟 2. 배열을 돌면서 가장 높은 층수 찾기 (O(N) 정수 탐색이라 엄청나게 빠릅니다)
-                int currentLevel = 0;
-                for (int d = startDay; d <= drawEndDay; d++) {
-                    if (dailyLevels[d] > currentLevel) {
-                        currentLevel = dailyLevels[d];
-                    }
-                }
-                applyScheduleColor(schedule);
-                // 🌟 2. 층수를 반영하여 Y좌표(Top) 오프셋을 동적으로 계산!
-                // 0층이면 80f, 1층이면 80f + 48f, 2층이면 80f + 96f... 밑으로 내려갑니다.
-                float dynamicTopOffset = baseTopOffset + (currentLevel * (barHeight + barSpacing));
-
-                int startRow = (startDay + offset - 1) / 7 + 1;
-                int startCol = (startDay + offset - 1) % 7;
-                int endRow = (endDay + offset - 1) / 7 + 1;
-                int endCol = (endDay + offset - 1) % 7;
-
-                // 🌟 동적 오프셋 적용!
-                float top = (startRow * cellHeight) + dynamicTopOffset;
-                float bottom = top + barHeight;
-
-                // [분기점] 일정이 같은 주에 끝나는가? 아니면 다음 주로 넘어가는가?
-                if (startRow == endRow) {
-                    // 👉 Case A: 한 줄에 쭉 그리기
-                    float left = (startCol * cellWidth) + 10f;
-                    float right = ((endCol + 1) * cellWidth) - 10f;
-
-                    RectF rect = new RectF(left, top, right, bottom);
-                    canvas.drawRoundRect(rect, 8f, 8f, barPaint);
-                    canvas.drawText(schedule.getTitle(), left + 10f, bottom - 10f, barTextPaint);
-                } else {
-                    // 👉 Case B: 주가 넘어가면 끊어서 그리기
-                    // 1. 이번 주 토요일까지 그리기
-                    float left1 = (startCol * cellWidth) + 10f;
-                    float right1 = (7 * cellWidth) - 10f;
-                    RectF rect1 = new RectF(left1, top, right1, bottom);
-                    canvas.drawRoundRect(rect1, 8f, 8f, barPaint);
-                    canvas.drawText(schedule.getTitle(), left1 + 10f, bottom - 10f, barTextPaint);
-
-                    // 2. 다음 주 일요일부터 마저 그리기
-                    float top2 = (endRow * cellHeight) + dynamicTopOffset;
-                    float bottom2 = top2 + barHeight;
-                    float left2 = (0 * cellWidth) + 10f;
-                    float right2 = ((endCol + 1) * cellWidth) - 10f;
-                    RectF rect2 = new RectF(left2, top2, right2, bottom2);
-                    canvas.drawRoundRect(rect2, 8f, 8f, barPaint);
-                    canvas.drawText(schedule.getTitle() + " (계속)", left2 + 10f, bottom2 - 10f, barTextPaint);
-
-                }
-                // 🌟 4. 그림을 다 그렸으면 장부(배열) 층수 + 1 업데이트!
-                for (int d = startDay; d <= drawEndDay; d++) {
-                    dailyLevels[d] = currentLevel + 1;
-                }
+            applyScheduleColor(schedule);
+            for (CalendarBarLayout.Segment segment : layout.segments) {
+                drawBarSegment(canvas, segment, schedule.getTitle(), levelTopOffset, barHeight);
             }
-            catch (Exception e) {
-                // 파싱 에러나면 무시 (앱 튕김 방지)
-                Log.e("CalendarDraw", "❌ 파싱 에러 발생: [" + schedule.getTitle() + "] " + e.getMessage());
+
+            for (int d = layout.firstDay; d <= layout.lastDay; d++) {
+                dailyLevels[d] = level + 1;
             }
         }
+    }
+
+    // 구간 안에서 이미 쌓인 가장 높은 층. 새 바는 그 바로 아래 층에 그린다.
+    private int highestLevel(int[] dailyLevels, int firstDay, int lastDay) {
+        int level = 0;
+        for (int d = firstDay; d <= lastDay; d++) {
+            if (dailyLevels[d] > level) {
+                level = dailyLevels[d];
+            }
+        }
+        return level;
+    }
+
+    private void drawBarSegment(Canvas canvas, CalendarBarLayout.Segment segment, String title,
+                                float levelTopOffset, float barHeight) {
+        float top = (segment.row * cellHeight) + levelTopOffset;
+        float bottom = top + barHeight;
+        float left = (segment.startCol * cellWidth) + 10f;
+        float right = ((segment.endCol + 1) * cellWidth) - 10f;
+
+        String text = title == null ? "" : title;
+        if (segment.continued) {
+            text = text + " (계속)";
+        }
+
+        canvas.drawRoundRect(new RectF(left, top, right, bottom), 8f, 8f, barPaint);
+        canvas.drawText(text, left + 10f, bottom - 10f, barTextPaint);
     }
 }
 
