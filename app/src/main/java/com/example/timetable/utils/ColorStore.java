@@ -3,6 +3,13 @@ package com.example.timetable.utils;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import com.example.timetable.entity.Course;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
 /**
  * 과목·일정의 색 번호(1~8)를 휴대폰 안(SharedPreferences)에 id별로 저장한다. 서버에는 보내지 않는다.
  * 저장된 번호가 없거나 범위를 벗어나면 0(색 없음)을 돌려준다.
@@ -32,6 +39,26 @@ public class ColorStore {
 
     public void removeCourseColor(long courseId) {
         prefs.edit().remove(COURSE_PREFIX + courseId).apply();
+    }
+
+    /**
+     * 학기 과목들의 저장된 색을 읽고, 색이 없는 과목은 이 학기에서 덜 쓴 색으로 배정·저장한다.
+     * 같은 학기 과목 전체를 넘겨야 "덜 쓴 색"이 맞게 골라진다.
+     */
+    public Map<Long, Integer> ensureCourseColors(List<Course> courses) {
+        List<Long> ids = new ArrayList<>();
+        Map<Long, Integer> colors = new HashMap<>();
+        for (Course c : courses) {
+            if (c.getId() == null) continue;
+            ids.add(c.getId());
+            colors.put(c.getId(), getCourseColor(c.getId()));
+        }
+        Map<Long, Integer> assigned = ColorPalette.assignMissingCourseColors(ids, colors);
+        for (Map.Entry<Long, Integer> entry : assigned.entrySet()) {
+            setCourseColor(entry.getKey(), entry.getValue());
+            colors.put(entry.getKey(), entry.getValue());
+        }
+        return colors;
     }
 
     public int getScheduleColor(long scheduleId) {

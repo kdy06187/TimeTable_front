@@ -1,58 +1,194 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 하루 창: 머리 / 기간 밖 안내 / 종일 줄 / 타임라인(이 부분만 스크롤) / 범례 / 일정 추가 버튼 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:paddingStart="@dimen/space_xl"
-    android:paddingEnd="@dimen/space_s"
-    android:paddingBottom="@dimen/space_xl"
     android:background="@drawable/bg_bottom_sheet">
 
     <com.google.android.material.bottomsheet.BottomSheetDragHandleView
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />
 
+    <!-- 머리: 날짜 + 부제목, 오른쪽 닫기 -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:minHeight="@dimen/touch_min"
         android:orientation="horizontal"
-        android:gravity="center_vertical">
+        android:gravity="center_vertical"
+        android:paddingStart="@dimen/space_xl"
+        android:paddingEnd="@dimen/space_s"
+        android:paddingBottom="@dimen/space_s">
 
-        <TextView
-            android:id="@+id/tv_bottom_sheet_date"
-            style="@style/Widget.TimeTable.SheetTitle"
+        <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="2026년 3월 15일 일정" />
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tv_day_title"
+                style="@style/Widget.TimeTable.SheetTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                tools:text="12월 14일 (월)" />
+
+            <TextView
+                android:id="@+id/tv_day_subtitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textSize="@dimen/text_caption"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                tools:text="2학년 2학기 · 수업 3개 · 일정 2개" />
+        </LinearLayout>
 
         <ImageButton
-            android:id="@+id/btn_add_schedule"
+            android:id="@+id/btn_close_day_sheet"
             style="@style/Widget.TimeTable.IconButton"
-            android:src="@drawable/ic_add"
-            android:contentDescription="일정 추가" />
+            android:src="@drawable/ic_close"
+            android:contentDescription="닫기" />
     </LinearLayout>
 
-    <!-- 일정이 없으면 목록 자리 가운데에 안내를 띄운다(제목·+ 버튼은 그대로) -->
-    <FrameLayout
+    <!-- 날짜가 어느 학기 기간에도 없을 때. 큰 글꼴에서도 문구가 좁아지지 않게 문구 아래에 링크를 둔다 -->
+    <LinearLayout
+        android:id="@+id/layout_no_period"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginEnd="@dimen/space_l">
-
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/rv_bottom_sheet_schedules"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:minHeight="150dp" />
+        android:orientation="vertical"
+        android:paddingStart="@dimen/space_xl"
+        android:paddingEnd="@dimen/space_xl"
+        android:visibility="gone"
+        tools:visibility="visible">
 
         <TextView
-            android:id="@+id/tv_bottom_sheet_empty"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="학기 기간이 없어 수업은 표시되지 않습니다."
+            android:textSize="@dimen/text_caption"
+            android:textColor="?attr/colorOnSurfaceVariant" />
+
+        <Button
+            android:id="@+id/btn_open_semester_period"
+            style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:text="이 날은 일정이 없습니다."
-            android:textColor="?attr/colorOnSurfaceVariant"
+            android:minHeight="@dimen/touch_min"
+            android:textColor="?attr/colorOnSurface"
+            android:text="학기 기간 설정하기" />
+    </LinearLayout>
+
+    <!-- 종일 줄: 칩이 많으면 3개 높이까지만 보이고 그 안에서 스크롤 -->
+    <LinearLayout
+        android:id="@+id/layout_all_day"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:paddingStart="@dimen/space_s"
+        android:paddingEnd="@dimen/space_l"
+        android:paddingTop="@dimen/space_xs"
+        android:paddingBottom="@dimen/space_xs"
+        android:visibility="gone"
+        tools:visibility="visible">
+
+        <!-- 폭은 코드에서 타임라인 시각 열 폭으로 맞춘다(그래야 칩과 블록의 왼쪽 끝이 같다) -->
+        <TextView
+            android:id="@+id/tv_all_day_label"
+            android:layout_width="@dimen/timeline_label_width"
+            android:layout_height="wrap_content"
+            android:minHeight="@dimen/touch_min"
+            android:gravity="center_vertical"
+            android:paddingStart="@dimen/space_xs"
+            android:paddingEnd="@dimen/space_xs"
+            android:text="종일"
+            android:textSize="@dimen/timeline_label_text"
+            android:textColor="?attr/colorOnSurfaceVariant" />
+
+        <ScrollView
+            android:id="@+id/scroll_all_day"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1">
+
+            <LinearLayout
+                android:id="@+id/layout_all_day_chips"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </ScrollView>
+    </LinearLayout>
+
+    <View
+        android:id="@+id/divider_timeline"
+        style="@style/Widget.TimeTable.Divider" />
+
+    <!-- 수업·일정이 정말 없을 때(둘 다 불러온 뒤) 타임라인 대신 보인다 -->
+    <LinearLayout
+        android:id="@+id/layout_day_empty"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:gravity="center_horizontal"
+        android:paddingStart="@dimen/space_xl"
+        android:paddingEnd="@dimen/space_xl"
+        android:paddingTop="@dimen/space_xl"
+        android:paddingBottom="@dimen/space_xl"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="수업·일정 없음"
             android:textSize="@dimen/text_body"
-            android:visibility="gone" />
-    </FrameLayout>
+            android:textStyle="bold"
+            android:textColor="?attr/colorOnSurface" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_xs"
+            android:gravity="center"
+            android:text="쉬는 날입니다. 필요하면 일정을 추가해 주세요."
+            android:textSize="@dimen/text_label"
+            android:textColor="?attr/colorOnSurfaceVariant" />
+    </LinearLayout>
+
+    <!-- 높이는 코드에서 화면의 60%로 정한다. 다른 줄이 많아 화면을 넘치면 weight로 이 영역만 줄어든다 -->
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/scroll_timeline"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:paddingStart="@dimen/space_s"
+        android:paddingEnd="@dimen/space_l">
+
+        <com.example.timetable.ui.widget.TimelineLayout
+            android:id="@+id/timeline_day"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+    </androidx.core.widget.NestedScrollView>
+
+    <TextView
+        android:id="@+id/tv_timeline_legend"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="@dimen/space_xl"
+        android:paddingEnd="@dimen/space_xl"
+        android:paddingTop="@dimen/space_s"
+        android:text="색 블록 = 수업 · 왼쪽 굵은 선 = 일정"
+        android:textSize="@dimen/text_caption"
+        android:textColor="?attr/colorOnSurfaceVariant" />
+
+    <Button
+        android:id="@+id/btn_add_day_schedule"
+        style="@style/Widget.Material3.Button"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="@dimen/list_row_height"
+        android:layout_marginStart="@dimen/space_xl"
+        android:layout_marginEnd="@dimen/space_xl"
+        android:layout_marginTop="@dimen/space_s"
+        android:layout_marginBottom="@dimen/space_l"
+        android:text="+ 이 날 일정 추가" />
 </LinearLayout>

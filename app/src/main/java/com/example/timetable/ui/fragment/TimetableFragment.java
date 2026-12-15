@@ -38,7 +38,6 @@ import com.example.timetable.viewmodel.CourseViewModel;
 import com.google.android.material.card.MaterialCardView;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -211,7 +210,7 @@ public class TimetableFragment extends Fragment {
             if (c.isOnline()) elearningCourses.add(c);
             else gridCourses.add(c);
         }
-        Map<Long, Integer> colors = ensureCourseColors(courseList);
+        Map<Long, Integer> colors = colorStore.ensureCourseColors(courseList);
         // 🎨 1. 기존에 그려진 블록들 제거 (깨끗이 청소)
         blockLayer.removeAllViews();
         // 🎨 2. 업데이트된 리스트(localCourseList)를 보고 처음부터 다시 예쁘게 그리기
@@ -290,23 +289,6 @@ public class TimetableFragment extends Fragment {
     // =========================================================================
     // 과목 색
     // =========================================================================
-    /** 학기 과목들의 저장된 색을 읽고, 색이 없는 과목은 이 학기에서 덜 쓴 색으로 배정·저장한다. */
-    private Map<Long, Integer> ensureCourseColors(List<Course> courses) {
-        List<Long> ids = new ArrayList<>();
-        Map<Long, Integer> colors = new HashMap<>();
-        for (Course c : courses) {
-            if (c.getId() == null) continue;
-            ids.add(c.getId());
-            colors.put(c.getId(), colorStore.getCourseColor(c.getId()));
-        }
-        Map<Long, Integer> assigned = ColorPalette.assignMissingCourseColors(ids, colors);
-        for (Map.Entry<Long, Integer> entry : assigned.entrySet()) {
-            colorStore.setCourseColor(entry.getKey(), entry.getValue());
-            colors.put(entry.getKey(), entry.getValue());
-        }
-        return colors;
-    }
-
     private void applyBlockColor(View block, TextView tvTitle, TextView tvProfessor, int colorNumber) {
         ((MaterialCardView) block).setCardBackgroundColor(PaletteColors.background(requireContext(), colorNumber));
         int textColor = PaletteColors.text(requireContext(), colorNumber);

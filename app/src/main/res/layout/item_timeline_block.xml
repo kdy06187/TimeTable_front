@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 하루 타임라인 블록·종일 칩. 배경색과 왼쪽 선(일정만)은 코드에서 정한다. -->
+<com.example.timetable.ui.widget.TimelineBlockView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal">
+
+    <!-- 일정 표시용 장식 선. 스크린 리더는 블록 설명(contentDescription)만 한 번 읽고, 안쪽 글자는 건너뛴다 -->
+    <View
+        android:id="@+id/view_timeline_event_line"
+        android:layout_width="@dimen/timeline_event_line"
+        android:layout_height="match_parent"
+        android:background="@color/color_accent"
+        android:importantForAccessibility="no"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:id="@+id/layout_timeline_text"
+        android:importantForAccessibility="noHideDescendants"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:paddingStart="@dimen/space_xs"
+        android:paddingEnd="@dimen/space_xs"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp">
+
+        <TextView
+            android:id="@+id/tv_timeline_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="@dimen/text_grid"
+            android:textStyle="bold"
+            android:maxLines="2"
+            android:ellipsize="end" />
+
+        <TextView
+            android:id="@+id/tv_timeline_detail"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="@dimen/text_grid_small"
+            android:maxLines="1"
+            android:ellipsize="end" />
+    </LinearLayout>
+</com.example.timetable.ui.widget.TimelineBlockView>
