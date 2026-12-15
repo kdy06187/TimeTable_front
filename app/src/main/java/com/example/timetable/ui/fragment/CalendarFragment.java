@@ -18,6 +18,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
+import androidx.fragment.app.FragmentManager;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -97,6 +98,7 @@ public class CalendarFragment extends Fragment {
         // 🌟 3. 이전 달 / 다음 달 버튼 클릭 이벤트
         btnPrevMonth.setOnClickListener(v -> moveMonth(scheduleViewModel.getDisplayedMonth().previous()));
         btnNextMonth.setOnClickListener(v -> moveMonth(scheduleViewModel.getDisplayedMonth().next()));
+        view.findViewById(R.id.btn_semester_period).setOnClickListener(v -> openSemesterPeriod());
 
         //======================================================================================
         fabAddSchedule = view.findViewById(R.id.fab_add_schedule);
@@ -149,6 +151,21 @@ public class CalendarFragment extends Fragment {
                 .addToBackStack(null)
                 .commit();
     }
+    // 학기 기간 화면을 달력 위에 덮어 연다. 뒤로 가면 달력으로 돌아온다.
+    private void openSemesterPeriod() {
+        FragmentManager fragmentManager = requireActivity().getSupportFragmentManager();
+        // 연타하면 같은 화면이 두 겹 쌓여 뒤로 가기를 두 번 눌러야 하므로 이미 열려 있으면 무시한다.
+        // 상태 저장 뒤에 화면을 바꾸면 예외가 난다.
+        if (fragmentManager.isStateSaved()) return;
+        if (fragmentManager.findFragmentById(R.id.full_screen_container) instanceof SemesterPeriodFragment) return;
+        fragmentManager.beginTransaction()
+                .replace(R.id.full_screen_container, new SemesterPeriodFragment())
+                .addToBackStack(null)
+                .commit();
+        // commit은 다음 차례에 실행되므로, 바로 실행해 두어야 같은 순간의 두 번째 누름이 위 검사에 걸린다.
+        fragmentManager.executePendingTransactions();
+    }
+
     // 바텀 시트 호출
     private void showBottomSheetDialog(int year,int month,int day){
         // 날짜를 연달아 누르면 창이 겹치고, 먼저 연 창은 참조를 잃어 나중에 닫을 수 없게 된다.

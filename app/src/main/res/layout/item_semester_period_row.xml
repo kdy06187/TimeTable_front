@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 학기 한 줄. 위는 늘 보이는 요약, 아래 입력 카드는 이 행을 눌렀을 때만 펼친다 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:id="@+id/row_semester_header"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="@dimen/list_row_height"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="@dimen/space_l"
+        android:paddingVertical="@dimen/space_m"
+        android:background="?attr/selectableItemBackground"
+        android:clickable="true"
+        android:focusable="true">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tv_semester_name"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textSize="@dimen/text_body"
+                android:textStyle="bold"
+                android:textColor="?attr/colorOnSurface"
+                android:text="2학년 1학기" />
+
+            <TextView
+                android:id="@+id/tv_semester_period"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:textSize="@dimen/text_label"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:text="기간 미설정" />
+        </LinearLayout>
+
+        <!-- "설정하기" / "수정 중". 기간이 있는 접힌 행은 화살표만 보인다 -->
+        <TextView
+            android:id="@+id/tv_semester_tag"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/space_s"
+            android:textSize="@dimen/text_caption"
+            android:textColor="?attr/colorOnSurface"
+            android:text="설정하기" />
+
+        <ImageView
+            android:id="@+id/iv_semester_chevron"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_marginStart="@dimen/space_xs"
+            android:src="@drawable/ic_chevron_right"
+            android:importantForAccessibility="no"
+            app:tint="?attr/colorOnSurfaceVariant" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/layout_period_form"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="@dimen/space_l"
+        android:background="?attr/colorSurfaceVariant"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/tv_period_form_title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/space_s"
+            android:textSize="@dimen/text_label"
+            android:textStyle="bold"
+            android:textColor="?attr/colorOnSurface"
+            android:text="2학년 1학기 기간" />
+
+        <!-- 날짜는 누르면 날짜 선택 창이 뜨는 버튼이다. 직접 입력 칸은 두지 않는다 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginBottom="@dimen/space_s">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="56dp"
+                android:layout_marginEnd="@dimen/space_s"
+                android:text="개강일"
+                android:textSize="@dimen/text_label"
+                android:textColor="?attr/colorOnSurfaceVariant" />
+
+            <Button
+                android:id="@+id/btn_period_start"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:minHeight="@dimen/touch_min"
+                android:layout_weight="1"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:text="날짜 선택"
+                android:textSize="@dimen/text_body"
+                app:icon="@drawable/ic_nav_calendar"
+                app:iconGravity="end" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="56dp"
+                android:layout_marginEnd="@dimen/space_s"
+                android:text="종강일"
+                android:textSize="@dimen/text_label"
+                android:textColor="?attr/colorOnSurfaceVariant" />
+
+            <Button
+                android:id="@+id/btn_period_end"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:minHeight="@dimen/touch_min"
+                android:layout_weight="1"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:text="날짜 선택"
+                android:textSize="@dimen/text_body"
+                app:icon="@drawable/ic_nav_calendar"
+                app:iconGravity="end" />
+        </LinearLayout>
+
+        <!-- liveRegion: 오류가 나타나면 스크린 리더가 바로 읽는다 -->
+        <TextView
+            android:id="@+id/tv_period_error"
+            style="@style/Widget.TimeTable.ErrorText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_s"
+            android:accessibilityLiveRegion="polite"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_m"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <!-- 저장된 기간이 있을 때만 보인다 -->
+            <Button
+                android:id="@+id/btn_period_delete"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="@dimen/touch_min"
+                android:text="기간 삭제"
+                android:textColor="?attr/colorError"
+                android:visibility="gone" />
+
+            <Space
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+
+            <Button
+                android:id="@+id/btn_period_cancel"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="@dimen/touch_min"
+                android:layout_marginEnd="@dimen/space_s"
+                android:text="취소" />
+
+            <Button
+                android:id="@+id/btn_period_save"
+                style="@style/Widget.Material3.Button"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="@dimen/touch_min"
+                android:text="저장" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <View style="@style/Widget.TimeTable.Divider" />
+</LinearLayout>

@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 캘린더 위를 덮는 전체 화면. clickable: 아래 달력이 터치를 받지 않게 막는다 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="?android:attr/colorBackground"
+    android:clickable="true"
+    android:focusable="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/top_bar_height"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="@dimen/space_xs">
+
+        <ImageButton
+            android:id="@+id/btn_back_semester_period"
+            style="@style/Widget.TimeTable.IconButton"
+            android:src="@drawable/ic_chevron_left"
+            android:contentDescription="뒤로" />
+
+        <TextView
+            style="@style/Widget.TimeTable.SheetTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="@dimen/space_xs"
+            android:accessibilityHeading="true"
+            android:text="학기 기간 설정" />
+    </LinearLayout>
+
+    <View style="@style/Widget.TimeTable.Divider" />
+
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/scroll_semester_period"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingTop="@dimen/space_m">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingHorizontal="@dimen/space_l"
+                android:paddingBottom="@dimen/space_s"
+                android:text="기간을 정한 학기만, 그 기간 안의 수업이 캘린더에 표시됩니다. 이 정보는 이 휴대폰에만 저장됩니다."
+                android:textSize="@dimen/text_label"
+                android:textColor="?attr/colorOnSurfaceVariant" />
+
+            <!-- 과목을 불러오는 중 / 과목이 있는 학기가 없음 -->
+            <TextView
+                android:id="@+id/tv_semester_period_status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:padding="@dimen/space_l"
+                android:gravity="center"
+                android:textSize="@dimen/text_body"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:accessibilityLiveRegion="polite"
+                android:visibility="gone" />
+
+            <!-- 학기가 8개 이하라 RecyclerView 없이 행을 직접 붙인다 -->
+            <LinearLayout
+                android:id="@+id/layout_semester_rows"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+</LinearLayout>

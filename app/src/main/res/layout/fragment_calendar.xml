@@ -9,6 +9,37 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical">
+
+    <!-- 상단 바: 제목 + 학기 기간 설정(톱니) -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/top_bar_height"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="@dimen/space_l"
+        android:paddingEnd="@dimen/space_xs">
+
+        <TextView
+            style="@style/Widget.TimeTable.SheetTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:accessibilityHeading="true"
+            android:text="캘린더" />
+
+        <ImageView
+            android:id="@+id/btn_semester_period"
+            android:layout_width="@dimen/touch_min"
+            android:layout_height="@dimen/touch_min"
+            android:padding="@dimen/space_m"
+            android:src="@android:drawable/ic_menu_manage"
+            app:tint="?attr/colorOnSurface"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:clickable="true"
+            android:focusable="true"
+            android:contentDescription="학기 기간 설정" />
+    </LinearLayout>
+
     <LinearLayout
         android:id="@+id/layout_calendar_header"
         android:layout_width="match_parent"
@@ -40,10 +71,12 @@
     </LinearLayout>
 
 
+    <!-- 높이 0 + weight: 위 두 줄을 뺀 나머지를 모두 쓴다 -->
     <com.example.timetable.utils.CustomCalendarView
         android:id="@+id/custom_calendar"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content" />
+        android:layout_height="0dp"
+        android:layout_weight="1" />
      </LinearLayout>
 
     <com.google.android.material.floatingactionbutton.FloatingActionButton

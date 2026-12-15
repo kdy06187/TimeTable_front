@@ -7,6 +7,7 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.util.AttributeSet;
+import android.util.TypedValue;
 import android.view.MotionEvent;
 import android.view.View;
 
@@ -22,6 +23,9 @@ import java.util.List;
 import java.util.Map;
 
 public class CustomCalendarView extends View {
+    // 막대 글자는 시스템 글꼴을 키워도 기본 크기의 이 배수까지만 커진다.
+    private static final float BAR_TEXT_MAX_SCALE = 1.3f;
+
     private Paint linePaint; // 격자 선
     private Paint textPaint; // 날짜 텍스트
     private Paint weekdayTextPaint; // 요일 텍스트
@@ -51,6 +55,8 @@ public class CustomCalendarView extends View {
     private float todayCircleCenterY;
     private float todayCircleRadius;
     private float barTop;
+    // 막대 위 → 막대 글자 기준선
+    private float barTextBaseline;
 
     private float cellWidth;
     private float cellHeight;
@@ -80,6 +86,7 @@ public class CustomCalendarView extends View {
         loadDimens();
         loadColors();
         updateDateGeometry();
+        updateBarGeometry();
     }
     // ===========================페인트 초기화========================
     private void initPaints(){
@@ -110,12 +117,11 @@ public class CustomCalendarView extends View {
         linePaint.setStrokeWidth(res.getDimension(R.dimen.cal_grid_line));
         textPaint.setTextSize(res.getDimension(R.dimen.cal_date_text));
         weekdayTextPaint.setTextSize(res.getDimension(R.dimen.cal_weekday_text));
-        barTextPaint.setTextSize(res.getDimension(R.dimen.cal_bar_text));
+        barTextPaint.setTextSize(barTextSize(res));
         todayBorderPaint.setStrokeWidth(res.getDimension(R.dimen.cal_today_border));
 
         weekdayBaselineOffset = res.getDimension(R.dimen.cal_weekday_baseline_offset);
         minDateBaseline = res.getDimension(R.dimen.cal_date_baseline);
-        barHeight = res.getDimension(R.dimen.cal_bar_height);
         barSpacing = res.getDimension(R.dimen.cal_bar_spacing);
         barInset = res.getDimension(R.dimen.cal_bar_inset);
         barCorner = res.getDimension(R.dimen.cal_bar_corner);
@@ -148,6 +154,28 @@ public class CustomCalendarView extends View {
                 res.getDimension(R.dimen.cal_bar_top),
                 circleBottom + res.getDimension(R.dimen.cal_today_bar_gap));
     }
+    // 막대 글자를 sp 그대로 쓰면 큰 글꼴에서 막대가 지나치게 두꺼워져, 기본 sp 값의 1.3배(dp 기준)에서 멈춘다.
+    private float barTextSize(Resources res){
+        TypedValue value = new TypedValue();
+        res.getValue(R.dimen.cal_bar_text, value, true);
+        float baseSp = TypedValue.complexToFloat(value.data);
+        float maxPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP,
+                baseSp * BAR_TEXT_MAX_SCALE, res.getDisplayMetrics());
+        return Math.min(res.getDimension(R.dimen.cal_bar_text), maxPx);
+    }
+
+    /**
+     * 막대 높이를 글자 높이에 맞추고 글자를 막대 세로 가운데에 둔다.
+     * 기본 글꼴에서는 cal_bar_height 그대로이고, 글꼴을 키우면 막대가 두꺼워져 층 간격도 함께 벌어진다.
+     */
+    private void updateBarGeometry(){
+        Resources res = getResources();
+        float textHeight = barTextPaint.descent() - barTextPaint.ascent();
+        float padding = res.getDimension(R.dimen.cal_bar_text_padding_vertical);
+        barHeight = Math.max(res.getDimension(R.dimen.cal_bar_height), textHeight + (padding * 2));
+        // ascent는 음수다. 둘의 평균만큼 내리면 글자의 세로 가운데가 막대 가운데에 온다.
+        barTextBaseline = (barHeight / 2f) - ((barTextPaint.ascent() + barTextPaint.descent()) / 2f);
+    }
     // 색 자원은 values / values-night 에서 테마에 맞는 값이 골라진다.
     private void loadColors(){
         Context context = getContext();
@@ -172,6 +200,7 @@ public class CustomCalendarView extends View {
         // 글꼴 크기 설정이 바뀌어도 sp 값과 동그라미 위치를 다시 계산한다.
         loadDimens();
         updateDateGeometry();
+        updateBarGeometry();
         loadColors();
         invalidate();
     }
@@ -407,7 +436,7 @@ public class CustomCalendarView extends View {
         String text = title == null ? "" : title;
 
         canvas.drawRoundRect(new RectF(left, top, right, bottom), barCorner, barCorner, barPaint);
-        canvas.drawText(text, left + barTextPadding, bottom - barTextPadding, barTextPaint);
+        canvas.drawText(text, left + barTextPadding, top + barTextBaseline, barTextPaint);
     }
 }
 
