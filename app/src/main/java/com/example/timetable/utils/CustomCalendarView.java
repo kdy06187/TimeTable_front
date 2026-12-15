@@ -224,16 +224,6 @@ public class CustomCalendarView extends View {
     }
 
     // =====================월 변경======================================
-    public void goToNextMonth() {
-        calendar.add(Calendar.MONTH, 1); // 달력 한 달 앞으로!
-        invalidate(); // 도화지 다시 그려라!
-    }
-
-    public void goToPreviousMonth() {
-        calendar.add(Calendar.MONTH, -1); // 달력 한 달 뒤로!
-        invalidate();
-    }
-
     /** month는 1~12. 일을 1일로 함께 맞춰야 31일에 2월을 고를 때 3월로 넘어가지 않는다. */
     public void setYearMonth(int year, int month) {
         calendar.set(year, month - 1, 1);
