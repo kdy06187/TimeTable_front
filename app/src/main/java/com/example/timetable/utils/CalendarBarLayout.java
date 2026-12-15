@@ -53,13 +53,14 @@ public final class CalendarBarLayout {
 
     /**
      * year·month(1~12) 달력에 일정(startTime~endTime)을 그릴 조각을 돌려준다.
-     * 시각 문자열은 앞 10자리 "yyyy-MM-dd"만 본다. 날짜를 읽을 수 없거나,
-     * 종료가 시작보다 이르거나, 이 달과 겹치지 않으면 빈 결과.
+     * 날짜는 앞 10자리 "yyyy-MM-dd"로 읽고, 끝이 다음 날 00:00 정각이면 그 날 칸은 뺀다.
+     * 날짜를 읽을 수 없거나, 종료가 시작보다 이르거나, 이 달과 겹치지 않으면 빈 결과.
      */
     public static Result layout(int year, int month, String startTime, String endTime) {
         int[] start = parseDate(startTime);
         int[] end = parseDate(endTime);
         if (start == null || end == null) return emptyResult();
+        end = trimMidnightEnd(startTime, endTime, end);
 
         int startKey = toKey(start[0], start[1], start[2]);
         int endKey = toKey(end[0], end[1], end[2]);
@@ -149,6 +150,19 @@ public final class CalendarBarLayout {
         if (month < 1 || month > 12) return null;
         if (day < 1 || day > daysInMonth(year, month)) return null;
         return new int[]{year, month, day};
+    }
+
+    /**
+     * 끝이 다음 날 이후의 00:00 정각이면 마지막 칸을 하루 앞으로 당긴 {연, 월, 일}.
+     * 시각을 읽을 수 없으면 날짜만으로 그리도록 dateEnd를 그대로 돌려준다.
+     */
+    static int[] trimMidnightEnd(String startTime, String endTime, int[] dateEnd) {
+        ScheduleOverlap.DateTime start = ScheduleOverlap.parseDateTime(startTime);
+        ScheduleOverlap.DateTime end = ScheduleOverlap.parseDateTime(endTime);
+        if (start == null || end == null) return dateEnd;
+
+        CalendarDate last = ScheduleOverlap.lastDate(start, end);
+        return new int[]{last.getYear(), last.getMonth(), last.getDay()};
     }
 
     // 20261224처럼 이어 붙이면 정수 크기 비교가 곧 날짜 순서 비교가 된다.

@@ -21,7 +21,59 @@ public final class ScheduleOverlap {
     private static final Pattern DATE_TIME =
             Pattern.compile("(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2})(?::(\\d{2}))?");
 
+    private static final int MINUTES_PER_HOUR = 60;
+
     private ScheduleOverlap() {
+    }
+
+    /** 날짜 + 그 날 자정부터 몇 분째인지(0~1439). 초는 버린 값이다. */
+    public static final class DateTime {
+        public final CalendarDate date;
+        public final int minuteOfDay;
+
+        DateTime(CalendarDate date, int minuteOfDay) {
+            this.date = date;
+            this.minuteOfDay = minuteOfDay;
+        }
+
+        /** this가 other보다 이른 시각인지. */
+        public boolean isBefore(DateTime other) {
+            int byDate = date.compareTo(other.date);
+            if (byDate != 0) return byDate < 0;
+            return minuteOfDay < other.minuteOfDay;
+        }
+    }
+
+    /**
+     * "yyyy-MM-ddTHH:mm[:ss]"를 날짜와 분으로 읽는다. 초는 버린다(14:00:30 → 840분).
+     * 형식 오류, 없는 날짜, 24시·60분·60초 같은 범위 밖 값이면 null.
+     */
+    public static DateTime parseDateTime(String text) {
+        if (text == null) return null;
+        Matcher matcher = DATE_TIME.matcher(text);
+        if (!matcher.matches()) return null;
+
+        int hour = Integer.parseInt(matcher.group(4));
+        int minute = Integer.parseInt(matcher.group(5));
+        String secondsText = matcher.group(6);
+        int seconds = secondsText == null ? 0 : Integer.parseInt(secondsText);
+        if (hour > 23 || minute > 59 || seconds > 59) return null;
+
+        CalendarDate date = CalendarDate.parse(text);
+        if (date == null) return null;
+        return new DateTime(date, hour * MINUTES_PER_HOUR + minute);
+    }
+
+    /**
+     * 일정이 실제로 걸친 마지막 날. 끝이 정확히 00:00이고 시작보다 뒤 날짜면
+     * 그 날에는 1분도 걸치지 않으므로 하루 앞 날이 마지막 날이다.
+     * 같은 날 00:00~00:00(0분 일정)은 그 날 그대로 둔다.
+     */
+    static CalendarDate lastDate(DateTime start, DateTime end) {
+        boolean endsAtMidnight = end.minuteOfDay == 0;
+        boolean endsOnLaterDay = end.date.compareTo(start.date) > 0;
+        if (endsAtMidnight && endsOnLaterDay) return end.date.plusDays(-1);
+        return end.date;
     }
 
     /**

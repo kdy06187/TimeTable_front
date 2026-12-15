@@ -283,6 +283,76 @@ public class ScheduleOverlapTest {
         assertEquals("", ScheduleOverlap.describe(brokenTime));
     }
 
+    // --- parseDateTime ---
+
+    @Test
+    public void parseDateTime_withValidDateTimes_returnsExpectedDateAndMinute() {
+        ScheduleOverlap.DateTime withSeconds = ScheduleOverlap.parseDateTime("2026-03-25T14:30:00");
+        ScheduleOverlap.DateTime withoutSeconds = ScheduleOverlap.parseDateTime("2026-03-25T09:05");
+        ScheduleOverlap.DateTime midnight = ScheduleOverlap.parseDateTime("2026-01-01T00:00:00");
+        ScheduleOverlap.DateTime leapDayEnd = ScheduleOverlap.parseDateTime("2024-02-29T23:59:00");
+
+        assertNotNull(withSeconds);
+        assertEquals(new CalendarDate(2026, 3, 25), withSeconds.date);
+        assertEquals(14 * 60 + 30, withSeconds.minuteOfDay);
+
+        assertNotNull(withoutSeconds);
+        assertEquals(new CalendarDate(2026, 3, 25), withoutSeconds.date);
+        assertEquals(9 * 60 + 5, withoutSeconds.minuteOfDay);
+
+        assertNotNull(midnight);
+        assertEquals(new CalendarDate(2026, 1, 1), midnight.date);
+        assertEquals(0, midnight.minuteOfDay);
+
+        assertNotNull(leapDayEnd);
+        assertEquals(new CalendarDate(2024, 2, 29), leapDayEnd.date);
+        assertEquals(23 * 60 + 59, leapDayEnd.minuteOfDay);
+    }
+
+    @Test
+    public void parseDateTime_withNonZeroSeconds_discardsSeconds() {
+        ScheduleOverlap.DateTime afternoon = ScheduleOverlap.parseDateTime("2026-03-25T14:00:30");
+        ScheduleOverlap.DateTime midnightWithSeconds = ScheduleOverlap.parseDateTime("2026-12-25T00:00:59");
+
+        assertNotNull(afternoon);
+        assertEquals(new CalendarDate(2026, 3, 25), afternoon.date);
+        assertEquals(14 * 60, afternoon.minuteOfDay);
+
+        assertNotNull(midnightWithSeconds);
+        assertEquals(new CalendarDate(2026, 12, 25), midnightWithSeconds.date);
+        assertEquals(0, midnightWithSeconds.minuteOfDay);
+    }
+
+    @Test
+    public void parseDateTime_withOutOfRangeTime_returnsNull() {
+        assertNull(ScheduleOverlap.parseDateTime("2026-03-25T24:00:00"));
+        assertNull(ScheduleOverlap.parseDateTime("2026-03-25T24:00"));
+        assertNull(ScheduleOverlap.parseDateTime("2026-03-25T25:00:00"));
+        assertNull(ScheduleOverlap.parseDateTime("2026-03-25T09:60:00"));
+        assertNull(ScheduleOverlap.parseDateTime("2026-03-25T09:60"));
+        assertNull(ScheduleOverlap.parseDateTime("2026-03-25T09:00:60"));
+    }
+
+    @Test
+    public void parseDateTime_withNonExistentDate_returnsNull() {
+        assertNull(ScheduleOverlap.parseDateTime("2026-02-29T09:00:00"));
+        assertNull(ScheduleOverlap.parseDateTime("2026-02-30T09:00:00"));
+        assertNull(ScheduleOverlap.parseDateTime("2026-04-31T09:00:00"));
+        assertNull(ScheduleOverlap.parseDateTime("2026-13-01T09:00:00"));
+        assertNull(ScheduleOverlap.parseDateTime("2026-00-10T09:00:00"));
+    }
+
+    @Test
+    public void parseDateTime_withNullOrMalformedFormat_returnsNull() {
+        assertNull(ScheduleOverlap.parseDateTime(null));
+        assertNull(ScheduleOverlap.parseDateTime(""));
+        assertNull(ScheduleOverlap.parseDateTime("   "));
+        assertNull(ScheduleOverlap.parseDateTime("2026-03-25"));
+        assertNull(ScheduleOverlap.parseDateTime("2026-03-25 09:00:00"));
+        assertNull(ScheduleOverlap.parseDateTime("2026-03-25T09:00:00Z"));
+        assertNull(ScheduleOverlap.parseDateTime("not-a-datetime"));
+    }
+
     private static Schedule schedule(Long id, String title, String startTime, String endTime) {
         return new Schedule(id, title, "", startTime, endTime);
     }

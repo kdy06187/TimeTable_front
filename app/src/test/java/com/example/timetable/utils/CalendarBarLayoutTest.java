@@ -264,6 +264,79 @@ public class CalendarBarLayoutTest {
         CalendarBarLayout.cellOf(2026, 4, 31);
     }
 
+    // --- midnight end rule ---
+
+    @Test
+    public void layout_whenEndingAtNextDayMidnight_excludesNextDayCell() {
+        // 2026-12-24는 4줄 목(4)
+        CalendarBarLayout.Result withSeconds = CalendarBarLayout.layout(
+                2026, 12, "2026-12-24T10:00:00", "2026-12-25T00:00:00");
+        CalendarBarLayout.Result withoutSeconds = CalendarBarLayout.layout(
+                2026, 12, "2026-12-24T10:00", "2026-12-25T00:00");
+
+        assertFalse(withSeconds.isEmpty());
+        assertEquals(24, withSeconds.firstDay);
+        assertEquals(24, withSeconds.lastDay);
+        assertEquals(1, withSeconds.segments.size());
+        assertSegment(withSeconds.segments.get(0), 4, 4, 4, false);
+
+        assertEquals(24, withoutSeconds.firstDay);
+        assertEquals(24, withoutSeconds.lastDay);
+        assertEquals(1, withoutSeconds.segments.size());
+        assertSegment(withoutSeconds.segments.get(0), 4, 4, 4, false);
+    }
+
+    @Test
+    public void layout_whenEndingAtNextDayMidnightWithSeconds_excludesNextDayCell() {
+        CalendarBarLayout.Result result = CalendarBarLayout.layout(
+                2026, 12, "2026-12-24T10:00:00", "2026-12-25T00:00:30");
+
+        assertFalse(result.isEmpty());
+        assertEquals(24, result.firstDay);
+        assertEquals(24, result.lastDay);
+        assertEquals(1, result.segments.size());
+        assertSegment(result.segments.get(0), 4, 4, 4, false);
+    }
+
+    @Test
+    public void layout_whenSameDayZeroToZeroMidnight_keepsSingleDayCell() {
+        CalendarBarLayout.Result result = CalendarBarLayout.layout(
+                2026, 12, "2026-12-24T00:00:00", "2026-12-24T00:00:00");
+
+        assertFalse(result.isEmpty());
+        assertEquals(24, result.firstDay);
+        assertEquals(24, result.lastDay);
+        assertEquals(1, result.segments.size());
+        assertSegment(result.segments.get(0), 4, 4, 4, false);
+    }
+
+    @Test
+    public void layout_whenEndingAtOneMinutePastNextDayMidnight_includesNextDayCell() {
+        CalendarBarLayout.Result result = CalendarBarLayout.layout(
+                2026, 12, "2026-12-24T10:00:00", "2026-12-25T00:01:00");
+
+        assertFalse(result.isEmpty());
+        assertEquals(24, result.firstDay);
+        assertEquals(25, result.lastDay);
+        assertEquals(1, result.segments.size());
+        assertSegment(result.segments.get(0), 4, 4, 5, false);
+    }
+
+    @Test
+    public void layout_whenEndingAtNextYearMidnight_excludesJanuaryFirst() {
+        CalendarBarLayout.Result december = CalendarBarLayout.layout(
+                2026, 12, "2026-12-31T10:00:00", "2027-01-01T00:00:00");
+        CalendarBarLayout.Result january = CalendarBarLayout.layout(
+                2027, 1, "2026-12-31T10:00:00", "2027-01-01T00:00:00");
+
+        assertFalse(december.isEmpty());
+        assertEquals(31, december.firstDay);
+        assertEquals(31, december.lastDay);
+        assertEquals(1, december.segments.size());
+        assertSegment(december.segments.get(0), 5, 4, 4, false);
+        assertEmpty(january);
+    }
+
     private static void assertSegment(
             CalendarBarLayout.Segment actual, int row, int startCol, int endCol, boolean continued) {
         assertEquals("row", row, actual.row);
