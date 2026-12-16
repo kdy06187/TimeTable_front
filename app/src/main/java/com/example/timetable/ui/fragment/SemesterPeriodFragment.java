@@ -17,6 +17,7 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
+import androidx.fragment.app.FragmentManager;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.example.timetable.R;
@@ -83,7 +84,10 @@ public class SemesterPeriodFragment extends Fragment implements ErrorMessageHost
         tvStatus = view.findViewById(R.id.tv_semester_period_status);
         rowsContainer = view.findViewById(R.id.layout_semester_rows);
         ImageButton btnBack = view.findViewById(R.id.btn_back_semester_period);
-        btnBack.setOnClickListener(v -> getParentFragmentManager().popBackStack());
+        btnBack.setOnClickListener(v -> {
+            FragmentManager fm = getParentFragmentManager();
+            if (!fm.isStateSaved()) fm.popBackStack();
+        });
         keepAboveNavigationBar(view.findViewById(R.id.scroll_semester_period));
 
         if (savedInstanceState != null) restoreDraft(savedInstanceState);

@@ -139,7 +139,7 @@ public final class SemesterPeriod {
         List<String> overlapping = findOverlapping(semester, candidate, saved, order);
         if (overlapping.isEmpty()) return Validation.ok();
 
-        String message = overlapMessage(candidate, overlapping, saved, order);
+        String message = overlapMessage(candidate, overlapping, saved);
         return new Validation(Problem.OVERLAPS, overlapping, message);
     }
 
@@ -172,7 +172,7 @@ public final class SemesterPeriod {
 
     // 겹친 학기가 하나면 어느 날짜로 옮기면 되는지까지 알려 준다.
     static String overlapMessage(SemesterPeriod candidate, List<String> overlapping,
-                                 Map<String, SemesterPeriod> saved, List<String> order) {
+                                 Map<String, SemesterPeriod> saved) {
         String lead = joinNames(overlapping)
                 + particleWaGwa(overlapping.get(overlapping.size() - 1))
                 + " 기간이 겹칩니다. ";

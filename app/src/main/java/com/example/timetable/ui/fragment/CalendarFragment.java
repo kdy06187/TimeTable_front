@@ -47,7 +47,6 @@ import com.example.timetable.viewmodel.ScheduleViewModel;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
-import com.prolificinteractive.materialcalendarview.MaterialCalendarView;
 
 import com.example.timetable.R;
 
@@ -57,7 +56,6 @@ import java.util.List;
 import java.util.Map;
 
 public class CalendarFragment extends Fragment {
-    private MaterialCalendarView calendarView;
     private CustomCalendarView customCalendarView;
     private TextView tvCurrentMonth;
     private ScheduleViewModel scheduleViewModel;
