@@ -1,7 +1,7 @@
-# TimeTable & Calendar (v1.1)
+# TimeTable & Calendar (v1.2)
 
 ## 프로젝트 소개
-- 안드로이드 권장 아키텍처인 **MVVM 패턴**을 기반으로 설계하고, Canvas API를 활용한 자체 캘린더 렌더링과 라이트/다크 모드 지원, 비동기 데이터 흐름 및 오류 복구(비관적 갱신)에 집중한 시간표 및 일정 관리 애플리케이션 (v1.1)
+- 안드로이드 권장 아키텍처인 **MVVM 패턴**을 기반으로 설계하고, Canvas API를 활용한 자체 캘린더 렌더링과 라이트/다크 모드 지원, 비동기 데이터 흐름 및 오류 복구(비관적 갱신)에 집중한 시간표 및 일정 관리 애플리케이션 (v1.2)
 
 ## Tech Stack
 | 분류 | 기술 스택 | 비고 |
@@ -22,6 +22,7 @@
 * **동적 그리드 및 렌더링 :** 화면 크기(`onSizeChanged`)에 맞춰 `cellWidth`와 `cellHeight`를 계산하고, Canvas에 직접 선과 날짜, 요일 헤더를 렌더링
 * **터치 이벤트 :** 사용자의 터치 이벤트(`MotionEvent`) 좌표(X, Y)를 나눗셈과 나머지 연산을 통해 바둑판 그리드 상의 특정 날짜로 정확히 매핑
 * **연속 일정 바 렌더링 :** 일정이 여러 주에 걸쳐 있을 경우, 주차별로 바(Bar)를 분리하고 둥근 모서리(`drawRoundRect`)와 텍스트를 정밀하게 계산
+* **오늘 날짜 표시 (v1.2) :** 오늘 날짜 칸의 테두리를 강조하고 날짜 숫자에 동그라미를 그리며, 날짜·시각·시간대 변경 시 자동으로 갱신
 
 ### 2. 지능형 일정 필터링 및 UX 최적화
 다중 날짜 범위(Range)에 걸친 일정을 완벽하게 처리하기 위한 알고리즘과 UX
@@ -43,7 +44,8 @@
 | 모듈명 | 구현 상세 | 주요 소스 |
 | :--- | :--- | :--- |
 | **TimetableFragment** | `RelativeLayout` 내 동적 뷰 생성을 통한 10교시 시간표 그리드 배치. 이러닝 과목 별도 리스트 렌더링, 교시 시각 표시·설정(`PeriodTimeBottomSheet`), 과목별 기기 색상 저장(`ColorPalette`·`ColorStore`·`PaletteColors`). | `TimetableFragment.java` |
-| **CalendarFragment** | 커스텀 캘린더(`CustomCalendarView`) 및 달 넘김 바 계산(`CalendarBarLayout`) 연동, `BottomSheetDialog`를 통한 일자별 상세 일정 조회 기능 제공. | `CalendarFragment.java` |
+| **CalendarFragment** | 커스텀 캘린더(`CustomCalendarView`·오늘 날짜 표시) 및 달 넘김 바 계산(`CalendarBarLayout`) 연동, 학기 기간 설정(`SemesterPeriodFragment`) 연동, 날짜 선택 시 `BottomSheetDialog`의 하루 타임라인(`TimelineLayout`·`DayTimeline`·`DailyClassFinder`)으로 수업+일정·종일 줄·겹침 나란히 배치 제공. | `CalendarFragment.java` |
+| **SemesterPeriodFragment** | 과목이 있는 학기별 개강일·종강일을 한 화면 목록에서 `DatePicker`로 설정·삭제하고 휴대폰 안(`SemesterPeriodStore`)에만 저장. 기간 겹침·순서 검증(`SemesterPeriod`). | `SemesterPeriodFragment.java` |
 | **GpaFragment** | 순수 계산 클래스 `GpaCalculator`를 활용한 실시간 GPA 및 취득 학점 계산, 성적 `"미입력"` 상태 지원, 졸업 학점 기기 설정(`GraduationCredits`·`GraduationCreditsStore`). | `GpaFragment.java` |
 | **ScheduleAddFragment** | `newInstance` 팩토리 메서드로 생성/수정 모드를 단일 프래그먼트에서 처리, 일정 겹침 안내(`ScheduleOverlap`) 및 새 일정 기본 1시간 설정(`ScheduleDefaultTime`). | `ScheduleAddFragment.java` |
 
@@ -82,8 +84,10 @@
 
 - 사용한 기술과 구현한 기능
 
-    - **커스텀 렌더링과 일정 바** : 월별 이동, 주말 컬러 디테일 적용, 달이 넘어가는 연속 일정 바(Bar) 표시
+    - **커스텀 렌더링과 일정 바** : 월별 이동, 오늘 날짜 표시(테두리·숫자 동그라미), 주말 컬러 디테일 적용, 달이 넘어가는 연속 일정 바(Bar) 표시
         - ![캘린더](img/calendar%20(4).png)
+    - **학기 기간 설정 (v1.2) :** 캘린더 상단 설정 버튼에서 학기별 개강일·종강일을 `DatePicker`로 입력·수정·삭제(휴대폰에만 저장, 학기 기간 겹침 저장 차단)
+    - **하루 타임라인 (v1.2) :** 날짜를 누르면 하루 타임라인 바텀 시트에 그날의 수업(설정된 학기 기간·교시 시각 반영)과 일정을 시간 위치에 맞춰 함께 표시, 여러 날·하루 전체 일정은 상단 종일 줄에 모으고 동시간대 겹치는 블록은 나란히 배치
     - **일정 작성/수정 폼 :** 특정 날짜 및 +버튼 클릭 시 호출되며 DatePicker 및 TimePicker 연동, 시작일과 종료일의 논리적 오류를 자동으로 교정
         - ![캘린더](img/calendar%20(2).png)
         - ![캘린더](img/calendar%20(5).png)
@@ -145,7 +149,8 @@ timetable-front/
 │     │  │  ├─ repository/                         # 서버 통신 및 오류 매핑 계층
 │     │  │  ├─ ui/                                 # MainActivity, fragment/, dialog/, widget/
 │     │  │  ├─ utils/                              # CustomCalendarView, CalendarBarLayout, GpaCalculator,
-│     │  │  │                                      # ColorPalette, PaletteColors, ScheduleOverlap 등 순수 계산·저장 유틸
+│     │  │  │                                      # ColorPalette, PaletteColors, ScheduleOverlap,
+│     │  │  │                                      # SemesterPeriodStore, DailyClassFinder, DayTimeline 등 순수 계산·저장 유틸
 │     │  │  └─ viewmodel/                          # CourseViewModel, ScheduleViewModel, RequestStateViewModel, Event
 │     │  └─ res/
 │     │     └─ xml/network_security_config.xml     # 평문 HTTP 제한(10.0.2.2 예외)
