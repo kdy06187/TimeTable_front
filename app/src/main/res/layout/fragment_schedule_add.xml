@@ -93,24 +93,41 @@
                         android:id="@+id/tv_start_date"
                         style="@style/Widget.Material3.Button.TonalButton"
                         android:layout_width="0dp"
-                        android:layout_height="@dimen/touch_min"
+                        android:layout_height="wrap_content"
+                        android:minHeight="@dimen/touch_min"
                         android:layout_weight="1"
+                        android:paddingStart="@dimen/space_m"
+                        android:paddingEnd="@dimen/space_m"
                         android:insetTop="0dp"
                         android:insetBottom="0dp"
-                        android:text="2026. 3. 25. (수)"
+                        android:text="3. 25. (수)"
                         android:textSize="@dimen/text_body" />
 
-                    <Button
+                    <com.google.android.material.button.MaterialButton
                         android:id="@+id/tv_start_time"
                         style="@style/Widget.Material3.Button.TonalButton"
                         android:layout_width="wrap_content"
-                        android:layout_height="@dimen/touch_min"
+                        android:layout_height="wrap_content"
+                        android:minWidth="@dimen/time_button_min_width"
+                        android:minHeight="@dimen/touch_min"
                         android:layout_marginStart="@dimen/space_s"
+                        android:paddingStart="@dimen/space_m"
+                        android:paddingEnd="@dimen/space_m"
                         android:insetTop="0dp"
                         android:insetBottom="0dp"
                         android:text="오전 9:00"
-                        android:textSize="@dimen/text_body" />
+                        android:textSize="@dimen/text_body"
+                        app:strokeColor="?attr/colorPrimary" />
                 </LinearLayout>
+
+                <!-- 위 시간 버튼을 누르면 펼쳐진다. 왼쪽은 "시작"·"종료" 글자 폭만큼 비운다 -->
+                <com.example.timetable.ui.widget.TimeWheelView
+                    android:id="@+id/time_wheel_start"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="40dp"
+                    android:layout_marginBottom="@dimen/space_m"
+                    android:visibility="gone" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -129,24 +146,41 @@
                         android:id="@+id/tv_end_date"
                         style="@style/Widget.Material3.Button.TonalButton"
                         android:layout_width="0dp"
-                        android:layout_height="@dimen/touch_min"
+                        android:layout_height="wrap_content"
+                        android:minHeight="@dimen/touch_min"
                         android:layout_weight="1"
+                        android:paddingStart="@dimen/space_m"
+                        android:paddingEnd="@dimen/space_m"
                         android:insetTop="0dp"
                         android:insetBottom="0dp"
-                        android:text="2026. 3. 25. (수)"
+                        android:text="3. 25. (수)"
                         android:textSize="@dimen/text_body" />
 
-                    <Button
+                    <com.google.android.material.button.MaterialButton
                         android:id="@+id/tv_end_time"
                         style="@style/Widget.Material3.Button.TonalButton"
                         android:layout_width="wrap_content"
-                        android:layout_height="@dimen/touch_min"
+                        android:layout_height="wrap_content"
+                        android:minWidth="@dimen/time_button_min_width"
+                        android:minHeight="@dimen/touch_min"
                         android:layout_marginStart="@dimen/space_s"
+                        android:paddingStart="@dimen/space_m"
+                        android:paddingEnd="@dimen/space_m"
                         android:insetTop="0dp"
                         android:insetBottom="0dp"
                         android:text="오전 10:00"
-                        android:textSize="@dimen/text_body" />
+                        android:textSize="@dimen/text_body"
+                        app:strokeColor="?attr/colorPrimary" />
                 </LinearLayout>
+
+                <!-- 위 시간 버튼을 누르면 펼쳐진다. 왼쪽은 "시작"·"종료" 글자 폭만큼 비운다 -->
+                <com.example.timetable.ui.widget.TimeWheelView
+                    android:id="@+id/time_wheel_end"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="40dp"
+                    android:layout_marginTop="@dimen/space_m"
+                    android:visibility="gone" />
 
                 <TextView
                     android:id="@+id/tv_end_time_error"

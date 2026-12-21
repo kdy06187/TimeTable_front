@@ -28,6 +28,12 @@
     <dimen name="top_bar_height">56dp</dimen>
     <dimen name="divider">1dp</dimen>
 
+    <!-- 시간 휠: 세 줄이 보이고 가운데 줄이 고른 값이다 (높이 = 줄 높이 x 3) -->
+    <dimen name="time_wheel_row_height">48dp</dimen>
+    <dimen name="time_wheel_height">144dp</dimen>
+    <!-- 휠을 돌리는 동안 "9:00"과 "10:00" 사이에서 버튼 폭이 흔들리지 않게 한다 -->
+    <dimen name="time_button_min_width">108dp</dimen>
+
     <!-- 시간표 격자: 블록 위치 계산도 이 값을 쓴다 -->
     <dimen name="timetable_row_height">52dp</dimen>
     <dimen name="timetable_label_width">38dp</dimen>

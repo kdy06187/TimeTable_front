@@ -1,14 +1,14 @@
 package com.example.timetable.ui.fragment;
 
 import android.app.DatePickerDialog;
-import android.app.TimePickerDialog;
+import android.graphics.Rect;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Button;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.TextView;
@@ -36,13 +36,16 @@ import com.example.timetable.ui.ErrorMessageHost;
 import com.example.timetable.ui.ErrorSnackbar;
 import com.example.timetable.ui.dialog.DeleteConfirmDialog;
 import com.example.timetable.ui.widget.ColorPickerView;
+import com.example.timetable.ui.widget.TimeWheelView;
 import com.example.timetable.utils.ColorStore;
 import com.example.timetable.utils.DeleteConfirmText;
+import com.example.timetable.utils.ScheduleDateLabel;
 import com.example.timetable.utils.ScheduleDefaultTime;
 import com.example.timetable.utils.ScheduleOverlap;
 import com.example.timetable.viewmodel.CourseViewModel;
 import com.example.timetable.viewmodel.RequestStateViewModel;
 import com.example.timetable.viewmodel.ScheduleViewModel;
+import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.text.ParseException;
@@ -59,13 +62,24 @@ public class ScheduleAddFragment extends Fragment implements ErrorMessageHost {
     private static final String STATE_END_MILLIS = "end_millis";
     private static final String STATE_COLOR = "selected_color";
     private static final String STATE_EDIT_TARGET_FILLED = "edit_target_filled";
+    private static final String STATE_OPEN_WHEEL = "open_wheel";
+
+    private static final int WHEEL_NONE = 0;
+    private static final int WHEEL_START = 1;
+    private static final int WHEEL_END = 2;
+    private static final int OPEN_BUTTON_STROKE_DP = 2;
+
+    private static final String END_BEFORE_START_MESSAGE = "종료 시간은 시작 시간보다 빠를 수 없습니다.";
 
     // 현재 모드를 기억할 변수 (null이면 생성 모드, 값이 있으면 수정 모드)
     private Long currentScheduleId;
 
     private TextView tvTopTitle; // 상단 "새 일정" or "일정 수정" 텍스트
     private EditText etTitle, etMemo; // 실제 입력창
-    private TextView tvStartDate, tvStartTime, tvEndDate, tvEndTime;
+    private TextView tvStartDate, tvEndDate;
+    private MaterialButton btnStartTime, btnEndTime;
+    private TimeWheelView startWheel, endWheel;
+    private int openWheel = WHEEL_NONE;
     private TextView tvTitleError, tvEndTimeError;
 
     private Calendar startCalendar, endCalendar;
@@ -125,9 +139,11 @@ public class ScheduleAddFragment extends Fragment implements ErrorMessageHost {
         colorStore = new ColorStore(requireContext());
 
         tvStartDate = view.findViewById(R.id.tv_start_date);
-        tvStartTime = view.findViewById(R.id.tv_start_time);
+        btnStartTime = view.findViewById(R.id.tv_start_time);
         tvEndDate = view.findViewById(R.id.tv_end_date);
-        tvEndTime = view.findViewById(R.id.tv_end_time);
+        btnEndTime = view.findViewById(R.id.tv_end_time);
+        startWheel = view.findViewById(R.id.time_wheel_start);
+        endWheel = view.findViewById(R.id.time_wheel_end);
         tvTitleError = view.findViewById(R.id.tv_title_error);
         tvEndTimeError = view.findViewById(R.id.tv_end_time_error);
 
@@ -140,13 +156,15 @@ public class ScheduleAddFragment extends Fragment implements ErrorMessageHost {
         // 종료 시각은 생성 모드의 setupInitialData에서 시작 시각을 정한 뒤 한 번만 계산한다.
         startCalendar = Calendar.getInstance();
         endCalendar = Calendar.getInstance();
-        // 피커는 시·분만 바꾸므로, 남은 초가 있으면 같은 시각끼리 비교해도 앞뒤가 갈린다.
+        // 휠은 시·분만 바꾸므로, 남은 초가 있으면 같은 시각끼리 비교해도 앞뒤가 갈린다.
         clearSecondsAndMillis(startCalendar);
         clearSecondsAndMillis(endCalendar);
 
         setupInitialData();
         // 제목·메모 칸은 안드로이드가 스스로 되살린다. 날짜·시간과 색만 직접 되살린다.
         if (savedInstanceState != null) restoreDateTimeAndColor(savedInstanceState);
+        showOnlyWheel(savedInstanceState != null
+                ? savedInstanceState.getInt(STATE_OPEN_WHEEL, WHEEL_NONE) : WHEEL_NONE);
         btnDelete.setVisibility(currentScheduleId != null ? View.VISIBLE : View.GONE);
         // 이미 채운 뒤 다시 만들어진 화면은 사용자가 고치던 내용을 저장된 일정으로 덮어쓰지 않는다(일정이 있는지만 확인).
         editTargetFilled = savedInstanceState != null
@@ -156,10 +174,12 @@ public class ScheduleAddFragment extends Fragment implements ErrorMessageHost {
         requestState = new ViewModelProvider(this).get(RequestStateViewModel.class);
         requestState.getState().observe(getViewLifecycleOwner(), this::applyRequestState);
         // 리스너 설정
-        tvStartDate.setOnClickListener(v-> showDatePicker(startCalendar,true));
-        tvEndDate.setOnClickListener(v-> showDatePicker(endCalendar,false));
-        tvStartTime.setOnClickListener(v-> showTimePicker(startCalendar,true));
-        tvEndTime.setOnClickListener(v-> showTimePicker(endCalendar,false));
+        tvStartDate.setOnClickListener(v-> showDatePicker(true));
+        tvEndDate.setOnClickListener(v-> showDatePicker(false));
+        btnStartTime.setOnClickListener(v -> toggleWheel(WHEEL_START));
+        btnEndTime.setOnClickListener(v -> toggleWheel(WHEEL_END));
+        startWheel.setOnTimeChangedListener((hourOfDay, minute) -> onTimePicked(true, hourOfDay, minute));
+        endWheel.setOnTimeChangedListener((hourOfDay, minute) -> onTimePicked(false, hourOfDay, minute));
 
         etTitle.addTextChangedListener(new TextWatcher() {
             @Override
@@ -215,7 +235,7 @@ public class ScheduleAddFragment extends Fragment implements ErrorMessageHost {
             return;
         }
         if (startCalendar.after(endCalendar)) {
-            showFieldError(tvEndTimeError, "종료 시간은 시작 시간보다 빠를 수 없습니다.", tvEndTime);
+            showFieldError(tvEndTimeError, END_BEFORE_START_MESSAGE, btnEndTime);
             return;
         }
         if (requestState.isRunning() || isOverlapDialogShowing()) return;
@@ -403,6 +423,7 @@ public class ScheduleAddFragment extends Fragment implements ErrorMessageHost {
         outState.putLong(STATE_START_MILLIS, startCalendar.getTimeInMillis());
         outState.putLong(STATE_END_MILLIS, endCalendar.getTimeInMillis());
         outState.putInt(STATE_COLOR, colorPicker.getSelectedNumber());
+        outState.putInt(STATE_OPEN_WHEEL, openWheel);
     }
 
     private void restoreDateTimeAndColor(Bundle state) {
@@ -437,6 +458,7 @@ public class ScheduleAddFragment extends Fragment implements ErrorMessageHost {
             // [생성 모드]
             if (tvTopTitle != null) tvTopTitle.setText("새 일정");
             colorPicker.setSelectedNumber(colorStore.nextScheduleColor());
+            Calendar now = Calendar.getInstance();
             String selectedDate = getArguments().getString(ARG_SELECTED_DATE);
             // 만약 특정 날짜(selectedDate)를 넘겨받았다면 해당 날짜로 세팅하는 로직 (선택사항)
             if (selectedDate != null) {
@@ -444,10 +466,13 @@ public class ScheduleAddFragment extends Fragment implements ErrorMessageHost {
                     SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd", Locale.KOREAN);
                     startCalendar.setTime(dateFormat.parse(selectedDate));
                 } catch (ParseException e) {
-                    // 날짜 없이 들어오면(빈 문자열) 지금 시각에서 시작한다.
+                    // 날짜 없이 들어오면(빈 문자열) 오늘로 둔다.
                     e.printStackTrace();
                 }
             }
+            startCalendar.set(Calendar.HOUR_OF_DAY, ScheduleDefaultTime.startHourFor(
+                    now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE)));
+            startCalendar.set(Calendar.MINUTE, 0);
             endCalendar.setTimeInMillis(ScheduleDefaultTime.endMillisFor(startCalendar.getTimeInMillis()));
         }
 
@@ -468,6 +493,8 @@ public class ScheduleAddFragment extends Fragment implements ErrorMessageHost {
         clearSecondsAndMillis(startCalendar);
         clearSecondsAndMillis(endCalendar);
         updateDateTimeViews();
+        // 불러오기 전에 펼쳐 둔 휠이 있으면 새 값으로 다시 맞춘다.
+        showOnlyWheel(openWheel);
         return true;
     }
 
@@ -476,63 +503,99 @@ public class ScheduleAddFragment extends Fragment implements ErrorMessageHost {
         calendar.set(Calendar.MILLISECOND, 0);
     }
 
-    // 날짜 및 시간 선택 리스너 설정 메서드
-    private void showDatePicker(Calendar targetCalendar,boolean isStart) {
-        // 날짜 선택 다이얼로그 구현
+    private void showDatePicker(boolean isStart) {
+        showOnlyWheel(WHEEL_NONE);
+        Calendar shown = isStart ? startCalendar : endCalendar;
         DatePickerDialog dialog = new DatePickerDialog(requireContext(),
                 (view, year, month, dayOfMonth) -> {
-                    targetCalendar.set(Calendar.YEAR, year);
-                    targetCalendar.set(Calendar.MONTH, month);
-                    targetCalendar.set(Calendar.DAY_OF_MONTH, dayOfMonth);
-                    // 디테일: 시작일을 종료일보다 뒤로 밀면, 종료일을 시작일과 똑같이 맞춰줌
-                    if (isStart && startCalendar.after(endCalendar)) {
-                        endCalendar.set(Calendar.YEAR, year);
-                        endCalendar.set(Calendar.MONTH, month);
-                        endCalendar.set(Calendar.DAY_OF_MONTH, dayOfMonth);
-                    }
-                    tvEndTimeError.setVisibility(View.GONE);
-                    updateDateTimeViews();
+                    Calendar picked = copyOf(isStart ? startCalendar : endCalendar);
+                    picked.set(year, month, dayOfMonth);
+                    applyPicked(isStart, picked);
                 },
-                targetCalendar.get(Calendar.YEAR),
-                targetCalendar.get(Calendar.MONTH),
-                targetCalendar.get(Calendar.DAY_OF_MONTH));
+                shown.get(Calendar.YEAR),
+                shown.get(Calendar.MONTH),
+                shown.get(Calendar.DAY_OF_MONTH));
         dialog.show();
     }
-    // 시간 선택 다이얼로그 구현 메서드
-    private void showTimePicker(Calendar targetCalendar,boolean isStart) {
-        // 시간 선택 다이얼로그 구현
-        TimePickerDialog dialog = new TimePickerDialog(requireContext(),
-                (view, hourOfDay, minute) -> {
-                    targetCalendar.set(Calendar.HOUR_OF_DAY, hourOfDay);
-                    targetCalendar.set(Calendar.MINUTE, minute);
-                    if (isStart && startCalendar.after(endCalendar)) {
-                        endCalendar.set(Calendar.HOUR_OF_DAY, hourOfDay + 1);
-                        endCalendar.set(Calendar.MINUTE, minute);
-                    }
-                    tvEndTimeError.setVisibility(View.GONE);
-                    updateDateTimeViews();
-                },
-                targetCalendar.get(Calendar.HOUR_OF_DAY),
-                targetCalendar.get(Calendar.MINUTE),
-                true);
-        dialog.show();
+
+    // 휠이 도는 동안 계속 불린다. 여기서 휠에 값을 다시 넣으면 돌던 휠이 멈추므로 글자만 바꾼다.
+    private void onTimePicked(boolean isStart, int hourOfDay, int minute) {
+        Calendar picked = copyOf(isStart ? startCalendar : endCalendar);
+        picked.set(Calendar.HOUR_OF_DAY, hourOfDay);
+        picked.set(Calendar.MINUTE, minute);
+        applyPicked(isStart, picked);
+    }
+
+    // 시작을 옮기면 일정 길이를 유지하며 종료도 옮기고, 종료를 바꾸면 시작은 그대로 둔다.
+    private void applyPicked(boolean isStart, Calendar picked) {
+        long pickedMillis = picked.getTimeInMillis();
+        if (isStart) {
+            endCalendar.setTimeInMillis(ScheduleDefaultTime.movedEndMillis(
+                    startCalendar.getTimeInMillis(), endCalendar.getTimeInMillis(), pickedMillis));
+            startCalendar.setTimeInMillis(pickedMillis);
+        } else {
+            endCalendar.setTimeInMillis(pickedMillis);
+        }
+        updateDateTimeViews();
+    }
+
+    private static Calendar copyOf(Calendar calendar) {
+        return (Calendar) calendar.clone();
+    }
+
+    private void toggleWheel(int wheel) {
+        hideKeyboard();
+        boolean isClosing = openWheel == wheel;
+        showOnlyWheel(isClosing ? WHEEL_NONE : wheel);
+        if (!isClosing) scrollToWheel(wheel == WHEEL_START ? startWheel : endWheel);
+    }
+
+    private void showOnlyWheel(int wheel) {
+        openWheel = wheel;
+        showWheel(startWheel, btnStartTime, startCalendar, wheel == WHEEL_START);
+        showWheel(endWheel, btnEndTime, endCalendar, wheel == WHEEL_END);
+    }
+
+    private void showWheel(TimeWheelView wheelView, MaterialButton timeButton, Calendar time, boolean isOpen) {
+        if (isOpen) wheelView.setTime(time.get(Calendar.HOUR_OF_DAY), time.get(Calendar.MINUTE));
+        wheelView.setVisibility(isOpen ? View.VISIBLE : View.GONE);
+        float density = getResources().getDisplayMetrics().density;
+        timeButton.setStrokeWidth(isOpen ? Math.round(OPEN_BUTTON_STROKE_DP * density) : 0);
+        ViewCompat.setStateDescription(timeButton, isOpen ? "펼쳐짐" : "접힘");
+    }
+
+    // 막 펼친 휠은 아직 크기가 없으므로 배치가 끝난 다음 차례에 화면 안으로 들인다.
+    private void scrollToWheel(View wheelView) {
+        wheelView.post(() -> wheelView.requestRectangleOnScreen(
+                new Rect(0, 0, wheelView.getWidth(), wheelView.getHeight())));
+    }
+
+    private void hideKeyboard() {
+        InputMethodManager keyboard = requireContext().getSystemService(InputMethodManager.class);
+        keyboard.hideSoftInputFromWindow(etTitle.getWindowToken(), 0);
     }
 
     // 화면 갱신 메서드 (선택된 날짜와 시간을 텍스트뷰에 표시)
     private void updateDateTimeViews() {
-        // "yyyy. M. d. (E)" -> E가 바로 '월, 화, 수' 같은 요일을 뽑아주는 마법의 알파벳입니다!
-        SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy. M. d. (E)", Locale.KOREAN);
+        int currentYear = Calendar.getInstance().get(Calendar.YEAR);
+        tvStartDate.setText(ScheduleDateLabel.of(startCalendar, currentYear));
+        tvEndDate.setText(ScheduleDateLabel.of(endCalendar, currentYear));
 
         // "a h:mm" -> a는 '오전/오후', h는 시간(1~12), mm은 분(00~59)을 의미합니다.
         SimpleDateFormat timeFormat = new SimpleDateFormat("a h:mm", Locale.KOREAN);
+        btnStartTime.setText(timeFormat.format(startCalendar.getTime()));
+        btnEndTime.setText(timeFormat.format(endCalendar.getTime()));
 
-        // 1. 시작 및 종료 날짜 세팅 (요일 포함)
-        tvStartDate.setText(dateFormat.format(startCalendar.getTime()));
-        tvEndDate.setText(dateFormat.format(endCalendar.getTime()));
-
-        // 2. 시작 및 종료 시간 세팅
-        tvStartTime.setText(timeFormat.format(startCalendar.getTime()));
-        tvEndTime.setText(timeFormat.format(endCalendar.getTime()));
+        updateEndTimeError();
     }
 
+    private void updateEndTimeError() {
+        if (!startCalendar.after(endCalendar)) {
+            tvEndTimeError.setVisibility(View.GONE);
+        } else if (tvEndTimeError.getVisibility() != View.VISIBLE) {
+            // 휠이 도는 동안 스크린 리더가 같은 안내를 되풀이하지 않게 처음 한 번만 띄운다.
+            tvEndTimeError.setText(END_BEFORE_START_MESSAGE);
+            tvEndTimeError.setVisibility(View.VISIBLE);
+        }
+    }
 }
