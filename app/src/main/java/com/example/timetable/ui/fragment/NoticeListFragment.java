@@ -33,11 +33,15 @@ public class NoticeListFragment extends LmsTabFragment implements NoticeAdapter.
         adapter = new NoticeAdapter(this);
         list.setLayoutManager(new LinearLayoutManager(requireContext()));
         list.setAdapter(adapter);
+        // 바뀐 줄을 새 뷰로 갈아 끼우는 애니메이션을 끄면 누른 제목 줄의 화면 읽기 초점이 남는다.
+        list.setItemAnimator(null);
 
         // 여기서는 그리기만 한다. 받기까지 시키면 오류가 날 때마다 끝없이 다시 요청한다.
         viewModel.getStatus().observe(getViewLifecycleOwner(), status -> render());
         viewModel.getNoticesState().observe(getViewLifecycleOwner(), state -> render());
         viewModel.getDisconnectIncomplete().observe(getViewLifecycleOwner(), value -> render());
+        viewModel.getCollapsedNoticeCourseIds()
+                .observe(getViewLifecycleOwner(), adapter::showCollapsed);
     }
 
     @Override
@@ -67,7 +71,7 @@ public class NoticeListFragment extends LmsTabFragment implements NoticeAdapter.
                 viewModel.getStatus().getValue(), viewModel.getNoticesState().getValue(),
                 viewModel.getDisconnectIncomplete().getValue(), now);
         showFrame(screen.frame());
-        adapter.show(screen, now);
+        adapter.show(screen, viewModel.getCollapsedNoticeCourseIds().getValue(), now);
     }
 
     @Override
@@ -83,6 +87,11 @@ public class NoticeListFragment extends LmsTabFragment implements NoticeAdapter.
     @Override
     public void onNoticeClick(CourseNotice item) {
         openFullScreen(NoticeDetailFragment.newInstance(item.courseId(), item.notice().id()));
+    }
+
+    @Override
+    public void onSectionClick(long courseId) {
+        viewModel.toggleNoticeCourseCollapsed(courseId);
     }
 
     @Override

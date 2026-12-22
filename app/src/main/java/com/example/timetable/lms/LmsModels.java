@@ -480,6 +480,31 @@ public final class LmsModels {
         }
     }
 
+    /** 한 과목 아래 모아 보일 공지들. */
+    public static final class NoticeSection {
+        private final long courseId;
+        private final String courseName;
+        private final List<CourseNotice> notices;
+
+        public NoticeSection(long courseId, String courseName, List<CourseNotice> notices) {
+            this.courseId = courseId;
+            this.courseName = courseName;
+            this.notices = copyOf(notices);
+        }
+
+        public long courseId() {
+            return courseId;
+        }
+
+        public String courseName() {
+            return courseName;
+        }
+
+        public List<CourseNotice> notices() {
+            return notices;
+        }
+    }
+
     private static <T> List<T> copyOf(List<T> items) {
         return Collections.unmodifiableList(new ArrayList<>(items));
     }

@@ -27,15 +27,6 @@
             android:textColor="?attr/colorOnSurface" />
 
         <TextView
-            android:id="@+id/tv_notice_course"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:maxLines="1"
-            android:ellipsize="end"
-            android:textSize="@dimen/text_label"
-            android:textColor="?attr/colorOnSurfaceVariant" />
-
-        <TextView
             android:id="@+id/tv_notice_posted"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -43,5 +34,7 @@
             android:textColor="?attr/colorOnSurfaceVariant" />
     </LinearLayout>
 
-    <View style="@style/Widget.TimeTable.Divider" />
+    <View
+        android:id="@+id/divider_notice"
+        style="@style/Widget.TimeTable.Divider" />
 </LinearLayout>

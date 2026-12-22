@@ -52,6 +52,8 @@ public class LmsViewModel extends ViewModel {
     private final MutableLiveData<Integer> upcomingMissingCount = new MutableLiveData<>(0);
     private final MutableLiveData<NoticesState> notices =
             new MutableLiveData<>(NoticesState.NOT_LOADED);
+    private final MutableLiveData<Set<Long>> collapsedNoticeCourseIds =
+            new MutableLiveData<>(Collections.emptySet());
     // 연결이나 해제로 자료를 비울 때마다 1 오른다. 그 전에 부른 결과가 늦게 와서 되살리지 않게 한다.
     private int dataVersion;
     // LMS가 요청을 받지 못한다고 답한 시각. 쉬지 않아도 되면 null.
@@ -124,9 +126,14 @@ public class LmsViewModel extends ViewModel {
         return onlyMissing;
     }
 
-    /** 과목별 보기에서 접은 과목의 번호. 저장하지 않으므로 앱을 새로 켜면 모두 펼쳐진다. */
+    /** 과제 탭의 과목별 보기에서 접은 과목의 번호. 저장하지 않으므로 앱을 새로 켜면 모두 펼쳐진다. */
     public LiveData<Set<Long>> getCollapsedCourseIds() {
         return collapsedCourseIds;
+    }
+
+    /** 공지 탭에서 접은 과목의 번호. 과제 탭과 따로 접히고, 똑같이 저장하지 않는다. */
+    public LiveData<Set<Long>> getCollapsedNoticeCourseIds() {
+        return collapsedNoticeCourseIds;
     }
 
     /** 과제 탭에 붙일 숫자. */
@@ -196,6 +203,7 @@ public class LmsViewModel extends ViewModel {
         startWork(Work.DISCONNECTING);
         resetData(AssignmentsState.EMPTY, NoticesState.EMPTY);
         collapsedCourseIds.setValue(Collections.emptySet());
+        collapsedNoticeCourseIds.setValue(Collections.emptySet());
         repository.disconnect(allDeleted -> finishWork(() -> {
             disconnectIncomplete.setValue(!allDeleted);
             if (allDeleted) {
@@ -214,9 +222,13 @@ public class LmsViewModel extends ViewModel {
 
     /** 펼친 과목은 접고, 접은 과목은 펼친다. */
     public void toggleCourseCollapsed(long courseId) {
-        Set<Long> next = new HashSet<>(collapsedCourseIds.getValue());
+        collapsedCourseIds.setValue(toggled(collapsedCourseIds.getValue(), courseId));
+    }
+
+    private static Set<Long> toggled(Set<Long> courseIds, long courseId) {
+        Set<Long> next = new HashSet<>(courseIds);
         if (!next.remove(courseId)) next.add(courseId);
-        collapsedCourseIds.setValue(Collections.unmodifiableSet(next));
+        return Collections.unmodifiableSet(next);
     }
 
     /** 앱이나 탭을 열 때 부른다. 받은 지 30분이 지났고, LMS 오류로 쉬는 중이 아닐 때만 받는다. */
@@ -335,6 +347,11 @@ public class LmsViewModel extends ViewModel {
     }
 
     // ============================ 공지 ============================
+
+    /** 펼친 과목은 접고, 접은 과목은 펼친다. */
+    public void toggleNoticeCourseCollapsed(long courseId) {
+        collapsedNoticeCourseIds.setValue(toggled(collapsedNoticeCourseIds.getValue(), courseId));
+    }
 
     /** 공지 탭을 열 때 부른다. 받은 지 30분이 지났고, LMS 오류로 쉬는 중이 아닐 때만 받는다. */
     public void refreshNoticesIfStale() {

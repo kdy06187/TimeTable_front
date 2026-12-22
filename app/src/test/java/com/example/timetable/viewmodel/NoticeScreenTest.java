@@ -44,7 +44,7 @@ public class NoticeScreenTest {
         assertFalse(screen.frame().listVisible());
         assertNull(screen.frame().noticeMessage());
         assertNull(screen.receivedText());
-        assertTrue(NoticeLine.of(screen).isEmpty());
+        assertTrue(NoticeLine.of(screen, Collections.emptySet()).isEmpty());
     }
 
     @Test
@@ -64,7 +64,7 @@ public class NoticeScreenTest {
         assertFalse(screen.frame().listVisible());
         assertNull(screen.frame().noticeMessage());
         assertNull(screen.receivedText());
-        assertTrue(NoticeLine.of(screen).isEmpty());
+        assertTrue(NoticeLine.of(screen, Collections.emptySet()).isEmpty());
     }
 
     @Test
@@ -206,7 +206,7 @@ public class NoticeScreenTest {
         assertTrue(zeroCourses.rows().isEmpty());
         assertEquals("활성 과목이 없습니다", zeroCourses.emptyMessage());
         assertEquals("12월 22일 09:30에 LMS에서 받음", zeroCourses.receivedText());
-        List<NoticeLine> zeroCourseLines = NoticeLine.of(zeroCourses);
+        List<NoticeLine> zeroCourseLines = NoticeLine.of(zeroCourses, Collections.emptySet());
         assertEquals(2, zeroCourseLines.size());
         assertEquals(NoticeLine.Type.EMPTY, zeroCourseLines.get(0).type());
         assertEquals("활성 과목이 없습니다", zeroCourseLines.get(0).text());
@@ -243,7 +243,7 @@ public class NoticeScreenTest {
         assertEquals("1개 과목을 불러오지 못했습니다: 창의설계", screen.frame().noticeMessage());
         assertEquals(Action.REFRESH, screen.frame().noticeAction());
 
-        List<NoticeLine> lines = NoticeLine.of(screen);
+        List<NoticeLine> lines = NoticeLine.of(screen, Collections.emptySet());
         assertEquals(2, lines.size());
         assertEquals(NoticeLine.Type.MESSAGE, lines.get(0).type());
         assertEquals(NoticeLine.Type.RECEIVED, lines.get(1).type());
@@ -313,14 +313,18 @@ public class NoticeScreenTest {
         assertEquals(1L, screen.rows().get(1).notice().id());
         assertEquals("12월 21일 10:15에 LMS에서 받음", screen.receivedText());
 
-        List<NoticeLine> lines = NoticeLine.of(screen);
-        assertEquals(4, lines.size());
+        List<NoticeLine> lines = NoticeLine.of(screen, Collections.emptySet());
+        assertEquals(6, lines.size());
         assertEquals(NoticeLine.Type.MESSAGE, lines.get(0).type());
-        assertEquals(NoticeLine.Type.NOTICE, lines.get(1).type());
-        assertEquals(2L, lines.get(1).notice().notice().id());
+        assertEquals(NoticeLine.Type.SECTION, lines.get(1).type());
+        assertEquals(2L, lines.get(1).section().courseId());
         assertEquals(NoticeLine.Type.NOTICE, lines.get(2).type());
-        assertEquals(1L, lines.get(2).notice().notice().id());
-        assertEquals(NoticeLine.Type.RECEIVED, lines.get(3).type());
+        assertEquals(2L, lines.get(2).notice().notice().id());
+        assertEquals(NoticeLine.Type.SECTION, lines.get(3).type());
+        assertEquals(1L, lines.get(3).section().courseId());
+        assertEquals(NoticeLine.Type.NOTICE, lines.get(4).type());
+        assertEquals(1L, lines.get(4).notice().notice().id());
+        assertEquals(NoticeLine.Type.RECEIVED, lines.get(5).type());
     }
 
     @Test

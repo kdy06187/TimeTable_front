@@ -1,9 +1,12 @@
 package com.example.timetable.lms;
 
 import com.example.timetable.lms.LmsModels.CourseNotice;
+import com.example.timetable.lms.LmsModels.NoticeSection;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import okhttp3.HttpUrl;
 
@@ -23,6 +26,28 @@ public final class NoticeRules {
         List<CourseNotice> result = new ArrayList<>(notices);
         result.sort(NoticeRules::compareNewestFirst);
         return result;
+    }
+
+    /** 과목별로 묶는다. 가장 새 공지가 있는 과목이 먼저이고, 공지가 없는 과목은 나오지 않는다. */
+    public static List<NoticeSection> sections(List<CourseNotice> notices) {
+        // 이름이 같은 과목이 있을 수 있어 번호로 묶는다.
+        // 최신순으로 넣으므로 과목이 처음 나온 순서가 곧 섹션 순서가 된다.
+        Map<Long, List<CourseNotice>> byCourse = new LinkedHashMap<>();
+        for (CourseNotice item : sorted(notices)) {
+            List<CourseNotice> group = byCourse.get(item.courseId());
+            if (group == null) {
+                group = new ArrayList<>();
+                byCourse.put(item.courseId(), group);
+            }
+            group.add(item);
+        }
+
+        List<NoticeSection> sections = new ArrayList<>();
+        for (List<CourseNotice> group : byCourse.values()) {
+            CourseNotice first = group.get(0);
+            sections.add(new NoticeSection(first.courseId(), first.courseName(), group));
+        }
+        return sections;
     }
 
     private static int compareNewestFirst(CourseNotice a, CourseNotice b) {

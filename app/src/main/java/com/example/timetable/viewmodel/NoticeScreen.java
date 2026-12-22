@@ -2,10 +2,12 @@ package com.example.timetable.viewmodel;
 
 import com.example.timetable.lms.LmsModels.CourseNotice;
 import com.example.timetable.lms.LmsModels.NoticeData;
+import com.example.timetable.lms.LmsModels.NoticeSection;
 import com.example.timetable.lms.LmsRepository.Status;
 import com.example.timetable.lms.NoticeRules;
 import com.example.timetable.utils.AssignmentText;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -13,7 +15,7 @@ import java.util.List;
 public final class NoticeScreen {
 
     private final LmsTabFrame frame;
-    private List<CourseNotice> rows = Collections.emptyList();
+    private List<NoticeSection> sections = Collections.emptyList();
     private String emptyMessage;
     private String receivedText;
 
@@ -33,9 +35,9 @@ public final class NoticeScreen {
 
     private void fillList(NoticesState state, long now) {
         NoticeData data = state.data();
-        rows = NoticeRules.sorted(data.allNotices());
+        sections = NoticeRules.sections(data.allNotices());
         receivedText = AssignmentText.received(data.oldestFetchedAt(), now);
-        if (rows.isEmpty()) emptyMessage = emptyMessageOf(state);
+        if (sections.isEmpty()) emptyMessage = emptyMessageOf(state);
     }
 
     private static String emptyMessageOf(NoticesState state) {
@@ -49,8 +51,17 @@ public final class NoticeScreen {
         return frame;
     }
 
-    /** 화면에 나오는 순서 그대로의 공지들. */
+    /** 과목별로 묶은 공지들. */
+    public List<NoticeSection> sections() {
+        return sections;
+    }
+
+    /** 모두 펼쳤을 때 화면에 나오는 순서 그대로의 공지들. */
     public List<CourseNotice> rows() {
+        List<CourseNotice> rows = new ArrayList<>();
+        for (NoticeSection section : sections) {
+            rows.addAll(section.notices());
+        }
         return rows;
     }
 

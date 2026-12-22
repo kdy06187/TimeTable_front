@@ -8,17 +8,14 @@ import android.text.style.StyleSpan;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat;
-import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.timetable.R;
 import com.example.timetable.adapter.LmsRowHolders.MessageHolder;
+import com.example.timetable.adapter.LmsRowHolders.SectionHolder;
 import com.example.timetable.adapter.LmsRowHolders.TextHolder;
 import com.example.timetable.lms.AssignmentRules;
 import com.example.timetable.lms.LmsModels.Assignment;
@@ -65,7 +62,8 @@ public class AssignmentAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
         if (screen == null) return;
         List<AssignmentLine> oldLines = lines;
         lines = AssignmentLine.of(screen, collapsedCourseIds);
-        DiffUtil.calculateDiff(new CollapseDiff(oldLines, lines), false).dispatchUpdatesTo(this);
+        LmsRowHolders.notifyCollapseChanged(this, oldLines, lines,
+                AssignmentLine::isSameLine, AssignmentLine::collapsed);
     }
 
     @Override
@@ -128,19 +126,9 @@ public class AssignmentAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 
     private void bindSection(SectionHolder holder, AssignmentLine line) {
         CourseSection section = line.section();
-        boolean collapsed = line.collapsed();
-        View view = holder.itemView;
-        holder.course.setText(section.courseName());
-        holder.count.setText(AssignmentText.sectionCount(section));
-        // 아래쪽 화살표를 돌려 접혔을 때 오른쪽을 가리키게 한다.
-        holder.arrow.setRotation(collapsed ? -90 : 0);
-
-        view.setOnClickListener(v -> listener.onSectionClick(section.courseId()));
-        view.setContentDescription(AssignmentText.spokenSection(section));
-        ViewCompat.setStateDescription(view, collapsed ? "접힘" : "펼쳐짐");
-        // 동작을 null로 두면 읽는 말만 바뀌고, 누르면 위의 클릭이 그대로 실행된다.
-        ViewCompat.replaceAccessibilityAction(view, AccessibilityActionCompat.ACTION_CLICK,
-                collapsed ? "펼치기" : "접기", null);
+        holder.bind(section.courseName(), AssignmentText.sectionCount(section),
+                AssignmentText.spokenSection(section), line.collapsed(),
+                () -> listener.onSectionClick(section.courseId()));
     }
 
     private void bindAssignment(AssignmentHolder holder, CourseAssignment item) {
@@ -180,50 +168,6 @@ public class AssignmentAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
                     Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
         return text.append(" · ").append(AssignmentText.due(assignment.dueAt(), now));
-    }
-
-    /** 같은 자료에서 접힌 과목만 달라진 두 목록을 비교한다. */
-    private static final class CollapseDiff extends DiffUtil.Callback {
-        private final List<AssignmentLine> before;
-        private final List<AssignmentLine> after;
-
-        CollapseDiff(List<AssignmentLine> before, List<AssignmentLine> after) {
-            this.before = before;
-            this.after = after;
-        }
-
-        @Override
-        public int getOldListSize() {
-            return before.size();
-        }
-
-        @Override
-        public int getNewListSize() {
-            return after.size();
-        }
-
-        @Override
-        public boolean areItemsTheSame(int oldPosition, int newPosition) {
-            return before.get(oldPosition).isSameLine(after.get(newPosition));
-        }
-
-        @Override
-        public boolean areContentsTheSame(int oldPosition, int newPosition) {
-            return before.get(oldPosition).collapsed() == after.get(newPosition).collapsed();
-        }
-    }
-
-    private static final class SectionHolder extends RecyclerView.ViewHolder {
-        final TextView course;
-        final TextView count;
-        final ImageView arrow;
-
-        SectionHolder(View view) {
-            super(view);
-            course = view.findViewById(R.id.tv_section_course);
-            count = view.findViewById(R.id.tv_section_count);
-            arrow = view.findViewById(R.id.iv_section_arrow);
-        }
     }
 
     private static final class AssignmentHolder extends RecyclerView.ViewHolder {
