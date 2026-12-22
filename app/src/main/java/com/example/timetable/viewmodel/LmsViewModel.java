@@ -13,9 +13,12 @@ import com.example.timetable.lms.AssignmentRules;
 import com.example.timetable.lms.LmsError;
 import com.example.timetable.lms.LmsModels;
 import com.example.timetable.lms.LmsRepository;
+import com.example.timetable.utils.CalendarDate;
 
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /** LMS 연결 상태와 과제 자료를 과제 탭, 상세 화면, 연결 화면이 함께 본다. 토큰은 저장소로 넘기기만 하고 여기에 두지 않는다. */
@@ -109,6 +112,13 @@ public class LmsViewModel extends ViewModel {
     /** 과제 탭에 붙일 숫자. */
     public LiveData<Integer> getUpcomingMissingCount() {
         return upcomingMissingCount;
+    }
+
+    /** 지금 보일 과제의 마감을 한국 날짜별로 묶은 것. 자료가 없으면 비어 있다. */
+    public Map<CalendarDate, List<LmsModels.CourseAssignment>> deadlinesByDate() {
+        LmsModels.AssignmentData data = assignments.getValue().onlyVisible(now()).data();
+        if (data == null) return Collections.emptyMap();
+        return AssignmentRules.byDueDate(data.allAssignments());
     }
 
     public long now() {

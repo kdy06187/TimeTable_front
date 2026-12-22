@@ -15,9 +15,12 @@ import androidx.core.content.ContextCompat;
 
 import com.example.timetable.R;
 import com.example.timetable.entity.Schedule;
+import com.example.timetable.lms.AssignmentRules;
+import com.example.timetable.lms.LmsModels.CourseAssignment;
 
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,6 +34,9 @@ public class CustomCalendarView extends View {
     private Paint weekdayTextPaint; // 요일 텍스트
     private Paint barPaint; // 일정 바
     private Paint barTextPaint; // 일정 텍스트
+    private Paint chipFillPaint; // 막대를 덮는 마감 칩의 바탕
+    private Paint chipBorderPaint; // 마감 칩 테두리
+    private Paint chipTextPaint; // 마감 칩 글자
     private Paint todayCirclePaint; // 오늘 숫자 뒤 채운 동그라미
     private Paint todayBorderPaint; // 오늘 칸 테두리
 
@@ -39,6 +45,8 @@ public class CustomCalendarView extends View {
     private int sundayColor;
     private int saturdayColor;
     private int todayTextColor;
+    private int chipTextColor;
+    private int chipDoneTextColor;
 
     // dimens.xml에서 읽은 크기(px로 바뀐 값)
     private float weekdayBaselineOffset;
@@ -67,6 +75,7 @@ public class CustomCalendarView extends View {
     private List<Schedule> scheduleList = new ArrayList<>();
     // 일정 id → 색 번호(1~8). 없으면 색 없음으로 그린다.
     private Map<Long, Integer> scheduleColors = new HashMap<>();
+    private Map<CalendarDate, List<CourseAssignment>> deadlines = Collections.emptyMap();
 
     private final String[] WEEK_DAYS = {"일", "월", "화", "수", "목", "금", "토"};
 
@@ -104,6 +113,11 @@ public class CustomCalendarView extends View {
         barTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         barTextPaint.setTextAlign(Paint.Align.LEFT);
 
+        chipFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        chipBorderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        chipBorderPaint.setStyle(Paint.Style.STROKE);
+        chipTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
         todayCirclePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         todayCirclePaint.setStyle(Paint.Style.FILL);
 
@@ -118,6 +132,8 @@ public class CustomCalendarView extends View {
         textPaint.setTextSize(res.getDimension(R.dimen.cal_date_text));
         weekdayTextPaint.setTextSize(res.getDimension(R.dimen.cal_weekday_text));
         barTextPaint.setTextSize(barTextSize(res));
+        chipTextPaint.setTextSize(barTextSize(res));
+        chipBorderPaint.setStrokeWidth(res.getDimension(R.dimen.cal_deadline_border));
         todayBorderPaint.setStrokeWidth(res.getDimension(R.dimen.cal_today_border));
 
         weekdayBaselineOffset = res.getDimension(R.dimen.cal_weekday_baseline_offset);
@@ -187,6 +203,11 @@ public class CustomCalendarView extends View {
         barPaint.setColor(ContextCompat.getColor(context, R.color.color_bar));
         barTextPaint.setColor(ContextCompat.getColor(context, R.color.color_on_accent));
 
+        chipTextColor = textColor;
+        chipDoneTextColor = ContextCompat.getColor(context, R.color.color_text_sub);
+        chipFillPaint.setColor(ContextCompat.getColor(context, R.color.color_bg));
+        chipBorderPaint.setColor(ContextCompat.getColor(context, R.color.color_field_border));
+
         int accent = ContextCompat.getColor(context, R.color.color_accent);
         todayCirclePaint.setColor(accent);
         todayBorderPaint.setColor(accent);
@@ -220,6 +241,12 @@ public class CustomCalendarView extends View {
 
     public void setScheduleColors(Map<Long, Integer> colors){
         this.scheduleColors = colors != null ? colors : new HashMap<>();
+        invalidate();
+    }
+
+    /** 날짜별 마감. 하루 안에서는 앞의 것부터 보인다. */
+    public void setDeadlines(Map<CalendarDate, List<CourseAssignment>> deadlines){
+        this.deadlines = deadlines != null ? deadlines : Collections.emptyMap();
         invalidate();
     }
 
@@ -286,7 +313,8 @@ public class CustomCalendarView extends View {
         drawWeekDays(canvas);
         drawTodayCircle(canvas, todayCell);
         drawDates(canvas, today);
-        drawSchedules(canvas);
+        int[] usedLevels = drawSchedules(canvas);
+        drawDeadlines(canvas, usedLevels);
         drawTodayBorder(canvas, todayCell);
     }
 
@@ -374,12 +402,11 @@ public class CustomCalendarView extends View {
         barTextPaint.setColor(PaletteColors.text(getContext(), colorNumber));
     }
 
-    // 일정 바 그리기
-    private void drawSchedules(Canvas canvas){
-        if (scheduleList == null || scheduleList.isEmpty()) return;
-
+    /** 일정 바를 그리고, 날짜(1~31)마다 바가 쓴 층 수를 돌려준다. */
+    private int[] drawSchedules(Canvas canvas){
         // 🌟 핵심 개조: 복잡한 Map이나 String 파싱 대신, 1일~31일의 층수를 기억할 '정수 배열' 사용!
         int[] dailyLevels = new int[32];
+        if (scheduleList == null) return dailyLevels;
 
         int drawYear = calendar.get(Calendar.YEAR);
         int drawMonth = calendar.get(Calendar.MONTH) + 1;
@@ -392,7 +419,7 @@ public class CustomCalendarView extends View {
 
             int level = highestLevel(dailyLevels, layout.firstDay, layout.lastDay);
             // 0층이면 barTop, 1층이면 그 아래 한 칸... 겹치는 일정은 아래로 내려간다.
-            float levelTopOffset = barTop + (level * (barHeight + barSpacing));
+            float levelTopOffset = topOfLevel(level);
 
             applyScheduleColor(schedule);
             for (CalendarBarLayout.Segment segment : layout.segments) {
@@ -403,6 +430,12 @@ public class CustomCalendarView extends View {
                 dailyLevels[d] = level + 1;
             }
         }
+        return dailyLevels;
+    }
+
+    // 칸 위 → 그 층 막대·칩의 위
+    private float topOfLevel(int level) {
+        return barTop + (level * (barHeight + barSpacing));
     }
 
     // 구간 안에서 이미 쌓인 가장 높은 층. 새 바는 그 바로 아래 층에 그린다.
@@ -428,7 +461,66 @@ public class CustomCalendarView extends View {
         canvas.drawRoundRect(new RectF(left, top, right, bottom), barCorner, barCorner, barPaint);
         canvas.drawText(text, left + barTextPadding, top + barTextBaseline, barTextPaint);
     }
+
+    // ====================마감 칩==========================================
+    private void drawDeadlines(Canvas canvas, int[] usedLevels) {
+        CalendarMonth shown = new CalendarMonth(getCurrentYear(), getCurrentMonth());
+        int maxLevels = CalendarBarLayout.maxLevels(cellHeight, barTop, barHeight, barSpacing);
+
+        for (Map.Entry<CalendarDate, List<CourseAssignment>> entry : deadlines.entrySet()) {
+            CalendarDate date = entry.getKey();
+            if (!shown.contains(date)) continue;
+            List<CourseAssignment> items = entry.getValue();
+            AssignmentRules.Chips chips = AssignmentRules.chipsForDay(
+                    items.size(), usedLevels[date.getDay()], maxLevels);
+            drawDayChips(canvas, cellOf(date), items, chips);
+        }
+    }
+
+    private void drawDayChips(Canvas canvas, int[] cell, List<CourseAssignment> items,
+                              AssignmentRules.Chips chips) {
+        int level = chips.firstLevel();
+        for (CourseAssignment item : items.subList(0, chips.separateCount())) {
+            boolean done = AssignmentRules.isDone(item.assignment());
+            drawChip(canvas, chipBox(cell, level), item.courseName(), done, false);
+            level++;
+        }
+        if (chips.combinedCount() == 0) return;
+
+        List<CourseAssignment> combined = items.subList(chips.separateCount(), items.size());
+        drawChip(canvas, chipBox(cell, level), AssignmentText.combinedChip(chips),
+                allDone(combined), chips.coversBar());
+    }
+
+    private static boolean allDone(List<CourseAssignment> items) {
+        for (CourseAssignment item : items) {
+            if (!AssignmentRules.isDone(item.assignment())) return false;
+        }
+        return true;
+    }
+
+    private RectF chipBox(int[] cell, int level) {
+        float top = (cell[0] * cellHeight) + topOfLevel(level);
+        float left = (cell[1] * cellWidth) + barInset;
+        float right = ((cell[1] + 1) * cellWidth) - barInset;
+        return new RectF(left, top, right, top + barHeight);
+    }
+
+    private void drawChip(Canvas canvas, RectF box, String text, boolean done, boolean filled) {
+        if (filled) canvas.drawRoundRect(box, barCorner, barCorner, chipFillPaint);
+
+        // 선은 좌표 양쪽으로 절반씩 퍼지므로, 그만큼 들여야 막대와 같은 크기가 된다.
+        float borderWidth = chipBorderPaint.getStrokeWidth();
+        RectF border = new RectF(box);
+        border.inset(borderWidth / 2f, borderWidth / 2f);
+        canvas.drawRoundRect(border, barCorner, barCorner, chipBorderPaint);
+
+        chipTextPaint.setColor(done ? chipDoneTextColor : chipTextColor);
+        chipTextPaint.setStrikeThruText(done);
+        canvas.save();
+        // 긴 과목명이 테두리와 옆 칸 위로 넘치지 않게 한다.
+        canvas.clipRect(box.left + borderWidth, box.top, box.right - borderWidth, box.bottom);
+        canvas.drawText(text, box.left + barTextPadding, box.top + barTextBaseline, chipTextPaint);
+        canvas.restore();
+    }
 }
-
-
-

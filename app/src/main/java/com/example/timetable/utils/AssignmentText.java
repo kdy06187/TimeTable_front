@@ -55,6 +55,12 @@ public final class AssignmentText {
                 + status(assignment, now) + ", " + spokenDue(assignment.dueAt(), now);
     }
 
+    /** 달력 칸의 합친 칩. 과목명 칩이 함께 보이면 "외 2개", 합친 칩뿐이면 "마감 3개" */
+    public static String combinedChip(AssignmentRules.Chips chips) {
+        String prefix = chips.separateCount() > 0 ? "외 " : "마감 ";
+        return prefix + chips.combinedCount() + "개";
+    }
+
     /** "25개" */
     public static String sectionCount(CourseSection section) {
         return section.assignments().size() + "개";

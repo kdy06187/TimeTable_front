@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 하루 창의 마감 한 줄. 달력의 마감 칩처럼 테두리만 두어 색을 채운 일정과 구분한다 -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:minHeight="@dimen/touch_min"
+    android:layout_marginBottom="@dimen/timeline_block_gap"
+    android:gravity="center_vertical"
+    android:paddingStart="@dimen/space_s"
+    android:paddingEnd="@dimen/space_s"
+    android:paddingTop="@dimen/space_xs"
+    android:paddingBottom="@dimen/space_xs"
+    android:background="@drawable/bg_day_deadline"
+    android:foreground="?attr/selectableItemBackground"
+    android:clickable="true"
+    android:focusable="true"
+    android:textSize="@dimen/text_label"
+    android:textColor="?attr/colorOnSurface"
+    tools:text="23:59 마감 · 자료구조 · 실습 보고서 · 미제출" />

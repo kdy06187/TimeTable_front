@@ -1,6 +1,9 @@
 package com.example.timetable.utils;
 
 import com.example.timetable.entity.Course;
+import com.example.timetable.lms.LmsModels.Assignment;
+import com.example.timetable.lms.LmsModels.CourseAssignment;
+import com.example.timetable.lms.LmsTime;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -31,6 +34,31 @@ public final class DaySheetRules {
         String counts = classPart + " · 일정 " + scheduleCount + "개";
         if (semester == null) return counts;
         return semester + " · " + counts;
+    }
+
+    /** 마감이 있을 때만 끝에 " · 마감 1개"를 붙인다. */
+    public static String subtitle(String semester, int classCount, int scheduleCount,
+                                  boolean coursesLoaded, int deadlineCount) {
+        String text = subtitle(semester, classCount, scheduleCount, coursesLoaded);
+        return deadlineCount == 0 ? text : text + " · 마감 " + deadlineCount + "개";
+    }
+
+    /** "23:59 마감 · 자료구조 · 실습 보고서 · 미제출". 마감일이 있는 과제만 넘긴다. */
+    public static String deadlineLine(CourseAssignment item, long now) {
+        Assignment assignment = item.assignment();
+        return LmsTime.koreanTime(assignment.dueAt()) + " 마감 · " + item.courseName()
+                + " · " + assignment.name() + " · " + AssignmentText.status(assignment, now);
+    }
+
+    /** 타임라인은 수업·일정이 없다고 확인되었을 때만 숨긴다. 아직 못 불러왔으면 보인다. */
+    public static boolean showsTimeline(boolean timelineEmpty, Boolean coursesLoaded, Boolean schedulesLoaded) {
+        return !showsEmptyState(timelineEmpty, coursesLoaded, schedulesLoaded);
+    }
+
+    /** 낼 과제가 있는 날에 "쉬는 날입니다"라고 하지 않도록 마감도 없을 때만 안내한다. */
+    public static boolean showsEmptyState(boolean timelineEmpty, Boolean coursesLoaded,
+                                          Boolean schedulesLoaded, int deadlineCount) {
+        return deadlineCount == 0 && showsEmptyState(timelineEmpty, coursesLoaded, schedulesLoaded);
     }
 
     /** 빈 안내는 정말 비었을 때만: 수업과 일정 목록을 둘 다 불러온 뒤에도 아무것도 없을 때. */

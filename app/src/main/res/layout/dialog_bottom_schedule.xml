@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 하루 창: 머리 / 기간 밖 안내 / 종일 줄 / 타임라인(이 부분만 스크롤) / 범례 / 일정 추가 버튼 -->
+<!-- 하루 창: 머리 / 기간 밖 안내 / 마감 줄 / 종일 줄 / 타임라인(이 부분만 스크롤) / 범례 / 일정 추가 버튼 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
@@ -77,6 +77,45 @@
             android:minHeight="@dimen/touch_min"
             android:textColor="?attr/colorOnSurface"
             android:text="학기 기간 설정하기" />
+    </LinearLayout>
+
+    <!-- 마감 줄: 종일 줄과 같은 모양·높이 제한을 쓴다 -->
+    <LinearLayout
+        android:id="@+id/layout_deadline"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:paddingStart="@dimen/space_s"
+        android:paddingEnd="@dimen/space_l"
+        android:paddingTop="@dimen/space_xs"
+        android:paddingBottom="@dimen/space_xs"
+        android:visibility="gone"
+        tools:visibility="visible">
+
+        <TextView
+            android:id="@+id/tv_deadline_label"
+            android:layout_width="@dimen/timeline_label_width"
+            android:layout_height="wrap_content"
+            android:minHeight="@dimen/touch_min"
+            android:gravity="center_vertical"
+            android:paddingStart="@dimen/space_xs"
+            android:paddingEnd="@dimen/space_xs"
+            android:text="마감"
+            android:textSize="@dimen/timeline_label_text"
+            android:textColor="?attr/colorOnSurfaceVariant" />
+
+        <ScrollView
+            android:id="@+id/scroll_deadline"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1">
+
+            <LinearLayout
+                android:id="@+id/layout_deadline_rows"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </ScrollView>
     </LinearLayout>
 
     <!-- 종일 줄: 칩이 많으면 3개 높이까지만 보이고 그 안에서 스크롤 -->

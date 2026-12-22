@@ -131,6 +131,14 @@ public final class CalendarBarLayout {
         return calendar.get(Calendar.DAY_OF_WEEK) - 1;
     }
 
+    /** 날짜 칸 하나에 막대가 몇 층까지 온전히 들어가는지. 칸이 아주 낮아도 1층은 쓴다. */
+    public static int maxLevels(float cellHeight, float barTop, float barHeight, float barSpacing) {
+        // 마지막 막대 아래에는 간격이 없어도 되므로 간격 하나를 더한 높이로 나눈다.
+        float room = cellHeight - barTop + barSpacing;
+        int levels = (int) (room / (barHeight + barSpacing));
+        return Math.max(1, levels);
+    }
+
     public static int daysInMonth(int year, int month) {
         Calendar calendar = Calendar.getInstance();
         calendar.clear();

@@ -27,10 +27,12 @@ import androidx.lifecycle.ViewModelProvider;
 
 import com.example.timetable.entity.Course;
 import com.example.timetable.entity.Schedule;
+import com.example.timetable.lms.LmsModels.CourseAssignment;
 import com.example.timetable.ui.ErrorMessageHost;
 import com.example.timetable.ui.ErrorSnackbar;
 import com.example.timetable.ui.widget.TimelineBlockView;
 import com.example.timetable.ui.widget.TimelineLayout;
+import com.example.timetable.utils.AssignmentText;
 import com.example.timetable.utils.CalendarDate;
 import com.example.timetable.utils.CalendarMonth;
 import com.example.timetable.utils.ColorStore;
@@ -43,6 +45,7 @@ import com.example.timetable.utils.PeriodTimeStore;
 import com.example.timetable.utils.SemesterPeriodStore;
 
 import com.example.timetable.viewmodel.CourseViewModel;
+import com.example.timetable.viewmodel.LmsViewModel;
 import com.example.timetable.viewmodel.ScheduleViewModel;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
@@ -51,6 +54,7 @@ import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.example.timetable.R;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -60,18 +64,22 @@ public class CalendarFragment extends Fragment {
     private TextView tvCurrentMonth;
     private ScheduleViewModel scheduleViewModel;
     private CourseViewModel courseViewModel;
+    private LmsViewModel lmsViewModel;
     private List<Course> currentCourses = new ArrayList<>();
 
 
     private List<Schedule> currentSchedules = new ArrayList<>();
     private Map<Long, Integer> scheduleColors = new HashMap<>();
+    private Map<CalendarDate, List<CourseAssignment>> currentDeadlines = Collections.emptyMap();
     private ColorStore colorStore;
     private FloatingActionButton fabAddSchedule;
     private BottomSheetDialog dateSheetDialog;
 
-    private static final int MAX_VISIBLE_ALL_DAY = 3;
-    // 종일 칸의 최대 높이(화면 높이 대비). 가로 모드·큰 글꼴에서 타임라인과 아래 버튼이 밀려나지 않게 한다.
-    private static final float ALL_DAY_HEIGHT_RATIO = 0.25f;
+    private static final int MAX_VISIBLE_ROWS = 3;
+    // 마감 칸·종일 칸 각각의 최대 높이(화면 높이 대비). 큰 글꼴에서 타임라인과 아래 버튼이 밀려나지 않게 한다.
+    private static final float ROWS_HEIGHT_RATIO = 0.25f;
+    // 화면 높이가 이보다 낮으면(가로 모드, 화면 분할) 두 칸이 위의 높이를 반씩 나눠 쓴다.
+    private static final int LOW_SCREEN_HEIGHT_DP = 480;
     // 하루 창 타임라인 영역의 최대 높이(화면 높이 대비). 가로 모드에서도 아래 버튼이 보이게 한다.
     private static final float TIMELINE_HEIGHT_RATIO = 0.6f;
 
@@ -79,7 +87,7 @@ public class CalendarFragment extends Fragment {
     private final BroadcastReceiver dateChangeReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
-            if (customCalendarView != null) customCalendarView.invalidate();
+            if (customCalendarView != null) showDeadlines();
         }
     };
 
@@ -92,6 +100,9 @@ public class CalendarFragment extends Fragment {
         //============================ViewModel 설정 ===================
         scheduleViewModel = new ViewModelProvider(requireActivity()).get(ScheduleViewModel.class);
         courseViewModel = new ViewModelProvider(requireActivity()).get(CourseViewModel.class);
+
+        lmsViewModel = new ViewModelProvider(requireActivity(),
+                new LmsViewModel.Factory(requireContext())).get(LmsViewModel.class);
 
         //===================================뷰 초기화==========================================
 
@@ -112,7 +123,7 @@ public class CalendarFragment extends Fragment {
         // 🌟 3. 이전 달 / 다음 달 버튼 클릭 이벤트
         btnPrevMonth.setOnClickListener(v -> moveMonth(scheduleViewModel.getDisplayedMonth().previous()));
         btnNextMonth.setOnClickListener(v -> moveMonth(scheduleViewModel.getDisplayedMonth().next()));
-        view.findViewById(R.id.btn_semester_period).setOnClickListener(v -> openSemesterPeriod());
+        view.findViewById(R.id.btn_semester_period).setOnClickListener(v -> openFullScreen(new SemesterPeriodFragment()));
 
         //======================================================================================
         fabAddSchedule = view.findViewById(R.id.fab_add_schedule);
@@ -139,6 +150,9 @@ public class CalendarFragment extends Fragment {
         courseViewModel.getAllCourses().observe(getViewLifecycleOwner(), courses ->
                 currentCourses = courses != null ? courses : new ArrayList<>());
 
+        // LMS 오류와 연결 안내는 과제 탭이 맡으므로 여기서는 받아 둔 마감만 본다.
+        lmsViewModel.getAssignments().observe(getViewLifecycleOwner(), state -> showDeadlines());
+
         // ViewModel이 처음 만들어질 때 이미 조회하므로, 첫 조회가 실패했을 때만 다시 불러온다.
         scheduleViewModel.refetchIfNotLoaded();
         courseViewModel.refetchIfNotLoaded();
@@ -163,29 +177,18 @@ public class CalendarFragment extends Fragment {
 
     // 일정 추가 화면 열기. str은 미리 채울 날짜("yyyy-MM-dd", 없으면 "")
     public void showScheduleEditer(String str){
-        openScheduleScreen(ScheduleAddFragment.newInstanceForCreate(str));
+        openFullScreen(ScheduleAddFragment.newInstanceForCreate(str));
     }
 
-    // 일정 추가·수정 화면을 달력 위에 덮어 연다. 연타·상태 저장 처리는 학기 기간 화면과 같다.
-    private void openScheduleScreen(ScheduleAddFragment screen) {
+    // 달력 위에 덮어 연다. 뒤로 가면 달력으로 돌아온다.
+    private void openFullScreen(Fragment screen) {
         FragmentManager fragmentManager = requireActivity().getSupportFragmentManager();
-        if (fragmentManager.isStateSaved()) return;
-        if (fragmentManager.findFragmentById(R.id.full_screen_container) instanceof ScheduleAddFragment) return;
-        fragmentManager.beginTransaction()
-                .replace(R.id.full_screen_container, screen)
-                .addToBackStack(null)
-                .commit();
-        fragmentManager.executePendingTransactions();
-    }
-    // 학기 기간 화면을 달력 위에 덮어 연다. 뒤로 가면 달력으로 돌아온다.
-    private void openSemesterPeriod() {
-        FragmentManager fragmentManager = requireActivity().getSupportFragmentManager();
-        // 연타하면 같은 화면이 두 겹 쌓여 뒤로 가기를 두 번 눌러야 하므로 이미 열려 있으면 무시한다.
+        // 연타하면 같은 화면이 두 겹 쌓여 뒤로 가기를 두 번 눌러야 하므로 이미 열린 화면이 있으면 무시한다.
         // 상태 저장 뒤에 화면을 바꾸면 예외가 난다.
         if (fragmentManager.isStateSaved()) return;
-        if (fragmentManager.findFragmentById(R.id.full_screen_container) instanceof SemesterPeriodFragment) return;
+        if (fragmentManager.findFragmentById(R.id.full_screen_container) != null) return;
         fragmentManager.beginTransaction()
-                .replace(R.id.full_screen_container, new SemesterPeriodFragment())
+                .replace(R.id.full_screen_container, screen)
                 .addToBackStack(null)
                 .commit();
         // commit은 다음 차례에 실행되므로, 바로 실행해 두어야 같은 순간의 두 번째 누름이 위 검사에 걸린다.
@@ -203,6 +206,10 @@ public class CalendarFragment extends Fragment {
                 new SemesterPeriodStore(requireContext()).loadAll(),
                 new PeriodTimeStore(requireContext()).load(),
                 currentSchedules);
+        // 달력을 보는 사이 마감이 지났을 수 있어, 칩과 창이 서로 다르지 않게 함께 다시 구한다.
+        showDeadlines();
+        List<CourseAssignment> deadlines = currentDeadlines.get(date);
+        if (deadlines == null) deadlines = Collections.emptyList();
         // 시간표 탭에서 아직 열어 보지 않은 학기여도 같은 색 규칙으로 배정되게 학기 전체 과목을 넘긴다.
         Map<Long, Integer> courseColors = colorStore.ensureCourseColors(
                 DaySheetRules.coursesOf(timeline.semester, currentCourses));
@@ -216,16 +223,21 @@ public class CalendarFragment extends Fragment {
         View sheetView = getLayoutInflater().inflate(R.layout.dialog_bottom_schedule, null);
         bottomSheetDialog.setContentView(sheetView);
 
-        boolean showEmpty = DaySheetRules.showsEmptyState(timeline.isEmpty(),
-                courseViewModel.getHasLoaded().getValue(),
-                scheduleViewModel.getHasLoaded().getValue());
+        Boolean coursesLoaded = courseViewModel.getHasLoaded().getValue();
+        Boolean schedulesLoaded = scheduleViewModel.getHasLoaded().getValue();
+        boolean showTimeline = DaySheetRules.showsTimeline(
+                timeline.isEmpty(), coursesLoaded, schedulesLoaded);
+        boolean showEmpty = DaySheetRules.showsEmptyState(
+                timeline.isEmpty(), coursesLoaded, schedulesLoaded, deadlines.size());
         TimelineLayout timelineLayout = sheetView.findViewById(R.id.timeline_day);
 
-        bindDayHeader(sheetView, date, timeline);
+        bindDayHeader(sheetView, date, timeline, deadlines.size());
         bindNoPeriodNotice(sheetView, timeline);
-        bindAllDay(sheetView, timeline, timelineLayout.getLabelWidth());
-        showEmptyState(sheetView, showEmpty);
-        if (!showEmpty) bindTimeline(sheetView, timeline, courseColors);
+        int rowsHeightLimit = rowsHeightLimit(!deadlines.isEmpty() && !timeline.allDay.isEmpty());
+        bindDeadlines(sheetView, deadlines, timelineLayout.getLabelWidth(), rowsHeightLimit);
+        bindAllDay(sheetView, timeline, timelineLayout.getLabelWidth(), rowsHeightLimit);
+        showTimelineOrEmpty(sheetView, showTimeline, showEmpty);
+        if (showTimeline) bindTimeline(sheetView, timeline, courseColors);
         sheetView.findViewById(R.id.btn_add_day_schedule).setOnClickListener(v -> {
             closeDateSheet();
             showScheduleEditer(date.format());
@@ -235,7 +247,7 @@ public class CalendarFragment extends Fragment {
         bottomSheetDialog.getBehavior().setSkipCollapsed(true);
         bottomSheetDialog.getBehavior().setState(BottomSheetBehavior.STATE_EXPANDED);
         bottomSheetDialog.show();
-        if (showEmpty) return;
+        if (!showTimeline) return;
 
         NestedScrollView scrollTimeline = sheetView.findViewById(R.id.scroll_timeline);
         // 배치가 끝나기 전에 스크롤하면 무시되므로 다음 차례로 미룬다.
@@ -243,7 +255,8 @@ public class CalendarFragment extends Fragment {
                 scrollTimeline.scrollTo(0, timelineLayout.yOfMinute(timeline.firstScrollMinute())));
     }
 
-    private void bindDayHeader(View sheetView, CalendarDate date, DayTimeline timeline) {
+    private void bindDayHeader(View sheetView, CalendarDate date, DayTimeline timeline,
+                               int deadlineCount) {
         TextView tvTitle = sheetView.findViewById(R.id.tv_day_title);
         tvTitle.setText(DaySheetRules.title(date));
         ViewCompat.setAccessibilityHeading(tvTitle, true);
@@ -251,7 +264,8 @@ public class CalendarFragment extends Fragment {
         boolean coursesLoaded = Boolean.TRUE.equals(courseViewModel.getHasLoaded().getValue());
         TextView tvSubtitle = sheetView.findViewById(R.id.tv_day_subtitle);
         tvSubtitle.setText(DaySheetRules.subtitle(
-                timeline.semester, timeline.classCount, timeline.scheduleCount, coursesLoaded));
+                timeline.semester, timeline.classCount, timeline.scheduleCount, coursesLoaded,
+                deadlineCount));
 
         sheetView.findViewById(R.id.btn_close_day_sheet).setOnClickListener(v -> closeDateSheet());
     }
@@ -261,12 +275,37 @@ public class CalendarFragment extends Fragment {
         sheetView.findViewById(R.id.layout_no_period).setVisibility(show ? View.VISIBLE : View.GONE);
         sheetView.findViewById(R.id.btn_open_semester_period).setOnClickListener(v -> {
             closeDateSheet();
-            openSemesterPeriod();
+            openFullScreen(new SemesterPeriodFragment());
         });
     }
 
+    private void bindDeadlines(View sheetView, List<CourseAssignment> deadlines, int labelWidth,
+                               int heightLimit) {
+        if (deadlines.isEmpty()) return;
+        sheetView.findViewById(R.id.layout_deadline).setVisibility(View.VISIBLE);
+        sheetView.findViewById(R.id.tv_deadline_label).getLayoutParams().width = labelWidth;
+
+        long now = lmsViewModel.now();
+        LinearLayout rows = sheetView.findViewById(R.id.layout_deadline_rows);
+        for (CourseAssignment item : deadlines) {
+            TextView row = (TextView) getLayoutInflater()
+                    .inflate(R.layout.item_day_deadline, rows, false);
+            row.setText(DaySheetRules.deadlineLine(item, now));
+            row.setContentDescription(AssignmentText.spoken(item, now));
+            row.setOnClickListener(v -> openAssignmentDetail(item));
+            rows.addView(row);
+        }
+        limitRowsHeight(sheetView.findViewById(R.id.scroll_deadline), rows, heightLimit);
+    }
+
+    private void openAssignmentDetail(CourseAssignment item) {
+        closeDateSheet();
+        openFullScreen(AssignmentDetailFragment.newInstance(
+                item.courseId(), item.assignment().id()));
+    }
+
     /** labelWidth: 타임라인 시각 열 폭. "종일" 글자 칸을 같은 폭으로 두어 칩과 블록의 왼쪽 끝을 맞춘다. */
-    private void bindAllDay(View sheetView, DayTimeline timeline, int labelWidth) {
+    private void bindAllDay(View sheetView, DayTimeline timeline, int labelWidth, int heightLimit) {
         if (timeline.allDay.isEmpty()) return;
         sheetView.findViewById(R.id.layout_all_day).setVisibility(View.VISIBLE);
         View label = sheetView.findViewById(R.id.tv_all_day_label);
@@ -277,7 +316,7 @@ public class CalendarFragment extends Fragment {
             chips.addView(createAllDayChip(chips, entry));
         }
         ScrollView scrollAllDay = sheetView.findViewById(R.id.scroll_all_day);
-        limitAllDayHeight(scrollAllDay, chips);
+        limitRowsHeight(scrollAllDay, chips, heightLimit);
     }
 
     private View createAllDayChip(LinearLayout chips, DayTimeline.Entry entry) {
@@ -291,47 +330,56 @@ public class CalendarFragment extends Fragment {
         return chip;
     }
 
-    /** 종일 칩은 3개 높이까지, 그리고 화면 높이의 일정 비율까지만 보이고 넘치면 그 안에서 스크롤한다. */
-    private void limitAllDayHeight(ScrollView scrollAllDay, LinearLayout chips) {
-        int screenLimit = (int) (getResources().getDisplayMetrics().heightPixels * ALL_DAY_HEIGHT_RATIO);
-        // 칩 높이는 글꼴 크기에 따라 달라서, 그려진 뒤의 실제 높이로 정한다.
-        chips.post(() -> {
-            int countLimit = chips.getHeight();
-            if (chips.getChildCount() > MAX_VISIBLE_ALL_DAY) {
-                countLimit = chips.getChildAt(MAX_VISIBLE_ALL_DAY - 1).getBottom();
-            }
-            // 아직 배치되지 않았으면(높이 0) 줄이지 않는다. 0을 넣으면 종일 칸이 사라진다.
-            if (countLimit <= 0) return;
-            int height = Math.min(countLimit, screenLimit);
-            if (height >= chips.getHeight()) return;
+    /** 마감 칸·종일 칸 하나가 쓸 수 있는 최대 높이(px). */
+    private int rowsHeightLimit(boolean bothShown) {
+        float limit = getResources().getDisplayMetrics().heightPixels * ROWS_HEIGHT_RATIO;
+        boolean lowScreen = getResources().getConfiguration().screenHeightDp < LOW_SCREEN_HEIGHT_DP;
+        if (bothShown && lowScreen) limit /= 2;
+        // 낮은 화면에서도 한 줄은 잘리지 않게 한다.
+        int oneRow = getResources().getDimensionPixelSize(R.dimen.touch_min);
+        return Math.max(oneRow, (int) limit);
+    }
 
-            ViewGroup.LayoutParams params = scrollAllDay.getLayoutParams();
+    /** 세 줄 높이와 heightLimit 중 작은 쪽까지만 보이고, 넘치면 그 안에서 스크롤한다. */
+    private void limitRowsHeight(ScrollView scroll, LinearLayout rows, int heightLimit) {
+        // 줄 높이는 글꼴 크기에 따라 달라서, 그려진 뒤의 실제 높이로 정한다.
+        rows.post(() -> {
+            int countLimit = rows.getHeight();
+            if (rows.getChildCount() > MAX_VISIBLE_ROWS) {
+                countLimit = rows.getChildAt(MAX_VISIBLE_ROWS - 1).getBottom();
+            }
+            // 아직 배치되지 않았으면(높이 0) 줄이지 않는다. 0을 넣으면 칸이 사라진다.
+            if (countLimit <= 0) return;
+            int height = Math.min(countLimit, heightLimit);
+            if (height >= rows.getHeight()) return;
+
+            ViewGroup.LayoutParams params = scroll.getLayoutParams();
             params.height = height;
-            scrollAllDay.setLayoutParams(params);
-            keepSheetStillWhileTouching(scrollAllDay, chips);
+            scroll.setLayoutParams(params);
+            keepSheetStillWhileTouching(scroll, rows);
         });
     }
 
-    private void keepSheetStillWhileTouching(ScrollView scrollAllDay, LinearLayout chips) {
-        // 아래 창은 끌기 동작을 먼저 가로채 창을 움직이므로, 종일 칸을 만지는 동안은 창이 가로채지 못하게 막아
+    private void keepSheetStillWhileTouching(ScrollView scroll, LinearLayout rows) {
+        // 아래 창은 끌기 동작을 먼저 가로채 창을 움직이므로, 이 칸을 만지는 동안은 창이 가로채지 못하게 막아
         // 칸 안에서 스크롤되게 한다. 손가락을 다시 대면(DOWN) 안드로이드가 이 막음을 풀어 준다.
         View.OnTouchListener keepSheetStill = (v, event) -> {
             if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
-                scrollAllDay.getParent().requestDisallowInterceptTouchEvent(true);
+                scroll.getParent().requestDisallowInterceptTouchEvent(true);
             }
             return false;
         };
-        scrollAllDay.setOnTouchListener(keepSheetStill);
-        for (int i = 0; i < chips.getChildCount(); i++) {
-            chips.getChildAt(i).setOnTouchListener(keepSheetStill);
+        scroll.setOnTouchListener(keepSheetStill);
+        for (int i = 0; i < rows.getChildCount(); i++) {
+            rows.getChildAt(i).setOnTouchListener(keepSheetStill);
         }
     }
 
-    // 정말 빈 날은 타임라인·범례 대신 안내를 보인다.
-    private void showEmptyState(View sheetView, boolean showEmpty) {
+    // 정말 빈 날은 타임라인·범례 대신 안내를 보인다. 마감만 있는 날은 셋 다 숨긴다.
+    private void showTimelineOrEmpty(View sheetView, boolean showTimeline, boolean showEmpty) {
         sheetView.findViewById(R.id.layout_day_empty).setVisibility(showEmpty ? View.VISIBLE : View.GONE);
-        sheetView.findViewById(R.id.scroll_timeline).setVisibility(showEmpty ? View.GONE : View.VISIBLE);
-        sheetView.findViewById(R.id.tv_timeline_legend).setVisibility(showEmpty ? View.GONE : View.VISIBLE);
+        sheetView.findViewById(R.id.scroll_timeline).setVisibility(showTimeline ? View.VISIBLE : View.GONE);
+        sheetView.findViewById(R.id.tv_timeline_legend).setVisibility(showTimeline ? View.VISIBLE : View.GONE);
     }
 
     private void bindTimeline(View sheetView, DayTimeline timeline, Map<Long, Integer> courseColors) {
@@ -375,7 +423,7 @@ public class CalendarFragment extends Fragment {
     private void openScheduleEdit(@Nullable Schedule schedule) {
         if (schedule == null || schedule.getId() == null) return;
         closeDateSheet();
-        openScheduleScreen(ScheduleAddFragment.newInstanceForEdit(schedule.getId()));
+        openFullScreen(ScheduleAddFragment.newInstanceForEdit(schedule.getId()));
     }
 
     /** 일정마다 저장된 색을 읽고, 색이 없는 일정은 기본 색(마지막 색의 다음)으로 배정·저장한다. */
@@ -398,6 +446,13 @@ public class CalendarFragment extends Fragment {
         tvCurrentMonth.setText(month.getYear() + "년 " + month.getMonth() + "월");
     }
 
+    // 지난 학기 과제는 마감이 지나면 숨기므로, 자료가 그대로여도 시간이 지나면 결과가 달라진다.
+    // 달력 전체를 다시 그리므로 오늘 표시도 함께 새로워진다.
+    private void showDeadlines() {
+        currentDeadlines = lmsViewModel.deadlinesByDate();
+        customCalendarView.setDeadlines(currentDeadlines);
+    }
+
     // 화면이 보이는 동안만 받는다. 시스템이 보내는 방송이라 NOT_EXPORTED로 등록해도 전달된다.
     @Override
     public void onStart() {
@@ -408,13 +463,14 @@ public class CalendarFragment extends Fragment {
         filter.addAction(Intent.ACTION_TIMEZONE_CHANGED);
         ContextCompat.registerReceiver(requireContext(), dateChangeReceiver, filter,
                 ContextCompat.RECEIVER_NOT_EXPORTED);
+        lmsViewModel.refreshIfStale();
     }
 
     // 다른 앱에 갔다 오는 사이 날짜가 바뀌었을 수 있다.
     @Override
     public void onResume() {
         super.onResume();
-        customCalendarView.invalidate();
+        showDeadlines();
     }
 
     @Override
