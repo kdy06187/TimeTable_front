@@ -44,6 +44,22 @@ final class LmsDtos {
         Submission submission;
     }
 
+    static final class Notice {
+        Long id;
+        String title;
+        /** 본문 HTML */
+        String message;
+        @SerializedName("posted_at")
+        String postedAt;
+        @SerializedName("html_url")
+        String htmlUrl;
+        List<Attachment> attachments;
+    }
+
+    /** 있는지만 보므로 값은 읽지 않는다. */
+    static final class Attachment {
+    }
+
     static final class Submission {
         @SerializedName("workflow_state")
         String workflowState;

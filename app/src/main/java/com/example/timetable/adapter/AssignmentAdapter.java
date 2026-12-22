@@ -8,7 +8,6 @@ import android.text.style.StyleSpan;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.TextView;
 
@@ -19,6 +18,8 @@ import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.timetable.R;
+import com.example.timetable.adapter.LmsRowHolders.MessageHolder;
+import com.example.timetable.adapter.LmsRowHolders.TextHolder;
 import com.example.timetable.lms.AssignmentRules;
 import com.example.timetable.lms.LmsModels.Assignment;
 import com.example.timetable.lms.LmsModels.CourseAssignment;
@@ -98,7 +99,7 @@ public class AssignmentAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
         View view = LayoutInflater.from(parent.getContext()).inflate(viewType, parent, false);
         if (viewType == R.layout.item_assignment) return new AssignmentHolder(view);
         if (viewType == R.layout.item_assignment_section) return new SectionHolder(view);
-        if (viewType == R.layout.item_assignment_notice) return new NoticeHolder(view);
+        if (viewType == R.layout.item_assignment_notice) return new MessageHolder(view);
         return new TextHolder(view);
     }
 
@@ -112,8 +113,9 @@ public class AssignmentAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
                     isSectionTitle(position + 1) ? View.GONE : View.VISIBLE);
         } else if (holder instanceof SectionHolder) {
             bindSection((SectionHolder) holder, line);
-        } else if (holder instanceof NoticeHolder) {
-            bindNotice((NoticeHolder) holder, line.text());
+        } else if (holder instanceof MessageHolder) {
+            ((MessageHolder) holder).bind(line.text(), screen.noticeAction(),
+                    listener::onNoticeAction);
         } else {
             ((TextHolder) holder).text.setText(line.text());
         }
@@ -152,15 +154,6 @@ public class AssignmentAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
                 overdue ? R.drawable.ic_error_small : 0, 0, 0, 0);
         holder.itemView.setContentDescription(AssignmentText.spoken(item, now));
         holder.itemView.setOnClickListener(v -> listener.onAssignmentClick(item));
-    }
-
-    private void bindNotice(NoticeHolder holder, String message) {
-        AssignmentScreen.Action action = screen.noticeAction();
-        holder.message.setText(message);
-        holder.action.setText(action.label());
-        holder.action.setVisibility(
-                action == AssignmentScreen.Action.NONE ? View.GONE : View.VISIBLE);
-        holder.action.setOnClickListener(v -> listener.onNoticeAction(action));
     }
 
     private boolean isOverdueMissing(Assignment assignment) {
@@ -245,26 +238,6 @@ public class AssignmentAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
             course = view.findViewById(R.id.tv_assignment_course);
             state = view.findViewById(R.id.tv_assignment_state);
             divider = view.findViewById(R.id.divider_assignment);
-        }
-    }
-
-    private static final class NoticeHolder extends RecyclerView.ViewHolder {
-        final TextView message;
-        final Button action;
-
-        NoticeHolder(View view) {
-            super(view);
-            message = view.findViewById(R.id.tv_notice_message);
-            action = view.findViewById(R.id.btn_notice_action);
-        }
-    }
-
-    private static final class TextHolder extends RecyclerView.ViewHolder {
-        final TextView text;
-
-        TextHolder(View view) {
-            super(view);
-            text = (TextView) view;
         }
     }
 }

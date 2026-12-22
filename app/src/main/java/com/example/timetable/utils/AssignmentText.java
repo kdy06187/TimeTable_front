@@ -72,11 +72,15 @@ public final class AssignmentText {
     }
 
     private static String spokenDue(Long dueAt, long now) {
-        if (dueAt == null) return due(null, now);
-        String[] hourAndMinute = LmsTime.koreanTime(dueAt).split(":");
-        return date(dueAt, now) + " " + weekday(dueAt) + "요일 "
+        return dueAt == null ? due(null, now) : spokenDateTime(dueAt, now) + " 마감";
+    }
+
+    /** 화면 읽기용. "12월 24일 목요일 23시 59분" */
+    static String spokenDateTime(long millis, long now) {
+        String[] hourAndMinute = LmsTime.koreanTime(millis).split(":");
+        return date(millis, now) + " " + weekday(millis) + "요일 "
                 + Integer.parseInt(hourAndMinute[0]) + "시 "
-                + Integer.parseInt(hourAndMinute[1]) + "분 마감";
+                + Integer.parseInt(hourAndMinute[1]) + "분";
     }
 
     /** "2개 과목을 불러오지 못했습니다: 자료구조, 창의설계" */

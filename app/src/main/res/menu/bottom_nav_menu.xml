@@ -18,4 +18,9 @@
         android:id="@+id/nav_assignment"
         android:icon="@drawable/ic_nav_assignment"
         android:title="과제" />
+
+    <item
+        android:id="@+id/nav_notice"
+        android:icon="@drawable/ic_nav_notice"
+        android:title="공지" />
 </menu>

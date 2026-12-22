@@ -126,8 +126,79 @@ public final class LmsModels {
         }
     }
 
+    /** 과제든 공지든, 한 과목에서 받은 자료가 공통으로 가진 값. */
+    public interface CourseInfo {
+        long id();
+
+        String name();
+
+        /** 모르면 Term.UNKNOWN. null은 아니다. */
+        Term term();
+
+        long fetchedAt();
+
+        /** false이면 내용이 없는 것이 아니라 있는지 모르는 것이다. */
+        default boolean isReceived() {
+            return fetchedAt() != NEVER;
+        }
+    }
+
+    /** 활성 과목 전체에서 받은 자료. 과제와 공지가 같은 기준으로 받은 시각과 빠진 과목을 따진다. */
+    public abstract static class FetchedCourses<C extends CourseInfo> {
+        private final long fetchedAt;
+        private final List<C> courses;
+
+        FetchedCourses(long fetchedAt, List<C> courses) {
+            this.fetchedAt = fetchedAt;
+            this.courses = copyOf(courses);
+        }
+
+        /** 과목을 끝까지 돌며 받은 마지막 시각. 없으면 NEVER. */
+        public long fetchedAt() {
+            return fetchedAt;
+        }
+
+        public List<C> courses() {
+            return courses;
+        }
+
+        /** 보여 줄 것이 있는지. 활성 과목이 0개인 것도 제대로 받은 결과다. */
+        public boolean hasReceived() {
+            if (courses.isEmpty()) return true;
+            for (C course : courses) {
+                if (course.isReceived()) return true;
+            }
+            return false;
+        }
+
+        /** 받은 과목들의 시각 중 가장 오래된 것. 받은 과목이 없으면 전체 받은 시각. */
+        public long oldestFetchedAt() {
+            long oldest = Long.MAX_VALUE;
+            for (C course : courses) {
+                if (course.isReceived()) oldest = Math.min(oldest, course.fetchedAt());
+            }
+            return oldest == Long.MAX_VALUE ? fetchedAt : oldest;
+        }
+
+        public List<String> neverReceivedNames() {
+            List<String> names = new ArrayList<>();
+            for (C course : courses) {
+                if (!course.isReceived()) names.add(course.name());
+            }
+            return names;
+        }
+
+        /** 없으면 null. */
+        public C findCourse(long courseId) {
+            for (C course : courses) {
+                if (course.id() == courseId) return course;
+            }
+            return null;
+        }
+    }
+
     /** 과목 하나와 그 과제들. */
-    public static final class Course {
+    public static final class Course implements CourseInfo {
         private final long id;
         private final String name;
         private final Term term;
@@ -160,26 +231,24 @@ public final class LmsModels {
             return new Course(id, name, term, newFetchedAt, newAssignments);
         }
 
+        @Override
         public long id() {
             return id;
         }
 
+        @Override
         public String name() {
             return name;
         }
 
-        /** 모르면 Term.UNKNOWN. null은 아니다. */
+        @Override
         public Term term() {
             return term;
         }
 
+        @Override
         public long fetchedAt() {
             return fetchedAt;
-        }
-
-        /** false이면 과제가 없는 것이 아니라 있는지 모르는 것이다. */
-        public boolean isReceived() {
-            return fetchedAt != NEVER;
         }
 
         public List<Assignment> assignments() {
@@ -188,61 +257,15 @@ public final class LmsModels {
     }
 
     /** 활성 과목 전체와 그 과제들. */
-    public static final class AssignmentData {
-        private final long fetchedAt;
-        private final List<Course> courses;
+    public static final class AssignmentData extends FetchedCourses<Course> {
 
         public AssignmentData(long fetchedAt, List<Course> courses) {
-            this.fetchedAt = fetchedAt;
-            this.courses = copyOf(courses);
-        }
-
-        /** 과목을 끝까지 돌며 받은 마지막 시각. 없으면 NEVER. */
-        public long fetchedAt() {
-            return fetchedAt;
-        }
-
-        public List<Course> courses() {
-            return courses;
-        }
-
-        /** 보여 줄 것이 있는지. 활성 과목이 0개인 것도 제대로 받은 결과다. */
-        public boolean hasReceived() {
-            if (courses.isEmpty()) return true;
-            for (Course course : courses) {
-                if (course.isReceived()) return true;
-            }
-            return false;
-        }
-
-        /** 받은 과목들의 시각 중 가장 오래된 것. 받은 과목이 없으면 전체 받은 시각. */
-        public long oldestFetchedAt() {
-            long oldest = Long.MAX_VALUE;
-            for (Course course : courses) {
-                if (course.isReceived()) oldest = Math.min(oldest, course.fetchedAt());
-            }
-            return oldest == Long.MAX_VALUE ? fetchedAt : oldest;
-        }
-
-        public List<String> neverReceivedNames() {
-            List<String> names = new ArrayList<>();
-            for (Course course : courses) {
-                if (!course.isReceived()) names.add(course.name());
-            }
-            return names;
-        }
-
-        /** 없으면 null. */
-        public Course findCourse(long courseId) {
-            for (Course course : courses) {
-                if (course.id() == courseId) return course;
-            }
-            return null;
+            super(fetchedAt, courses);
         }
 
         public List<CourseAssignment> allAssignments() {
             List<CourseAssignment> all = new ArrayList<>();
-            for (Course course : courses) {
+            for (Course course : courses()) {
                 for (Assignment assignment : course.assignments()) {
                     all.add(new CourseAssignment(course.id(), course.name(), assignment));
                 }
@@ -309,6 +332,151 @@ public final class LmsModels {
 
         public List<CourseAssignment> assignments() {
             return assignments;
+        }
+    }
+
+    // ============================ 공지 ============================
+
+    public static final class Notice {
+        private final long id;
+        private final String title;
+        private final Long postedAt;
+        private final String messageHtml;
+        private final boolean hasAttachment;
+        private final String htmlUrl;
+
+        public Notice(long id, String title, Long postedAt, String messageHtml,
+                      boolean hasAttachment, String htmlUrl) {
+            this.id = id;
+            this.title = title;
+            this.postedAt = postedAt;
+            this.messageHtml = messageHtml;
+            this.hasAttachment = hasAttachment;
+            this.htmlUrl = htmlUrl;
+        }
+
+        public long id() {
+            return id;
+        }
+
+        public String title() {
+            return title;
+        }
+
+        /** 게시 시각이 없거나 읽지 못했으면 null. */
+        public Long postedAt() {
+            return postedAt;
+        }
+
+        /** LMS가 준 그대로의 HTML. 보이기 전에 NoticeRules.clean을 거친다. 없으면 빈 글자. */
+        public String messageHtml() {
+            return messageHtml;
+        }
+
+        public boolean hasAttachment() {
+            return hasAttachment;
+        }
+
+        /** LMS 주소가 아니면 null. */
+        public String htmlUrl() {
+            return htmlUrl;
+        }
+    }
+
+    /** 과목 하나와 그 공지들. */
+    public static final class NoticeCourse implements CourseInfo {
+        private final long id;
+        private final String name;
+        private final Term term;
+        private final long fetchedAt;
+        private final List<Notice> notices;
+
+        public NoticeCourse(long id, String name, Term term, long fetchedAt,
+                            List<Notice> notices) {
+            this.id = id;
+            this.name = name;
+            this.term = term;
+            this.fetchedAt = fetchedAt;
+            this.notices = copyOf(notices);
+        }
+
+        public NoticeCourse withTerm(Term newTerm) {
+            return new NoticeCourse(id, name, newTerm, fetchedAt, notices);
+        }
+
+        @Override
+        public long id() {
+            return id;
+        }
+
+        @Override
+        public String name() {
+            return name;
+        }
+
+        @Override
+        public Term term() {
+            return term;
+        }
+
+        @Override
+        public long fetchedAt() {
+            return fetchedAt;
+        }
+
+        public List<Notice> notices() {
+            return notices;
+        }
+    }
+
+    /** 활성 과목 전체와 그 공지들. */
+    public static final class NoticeData extends FetchedCourses<NoticeCourse> {
+
+        public NoticeData(long fetchedAt, List<NoticeCourse> courses) {
+            super(fetchedAt, courses);
+        }
+
+        public List<CourseNotice> allNotices() {
+            List<CourseNotice> all = new ArrayList<>();
+            for (NoticeCourse course : courses()) {
+                for (Notice notice : course.notices()) {
+                    all.add(new CourseNotice(course.id(), course.name(), notice));
+                }
+            }
+            return all;
+        }
+
+        /** 없으면 null. */
+        public CourseNotice find(long courseId, long noticeId) {
+            for (CourseNotice item : allNotices()) {
+                if (item.courseId() == courseId && item.notice().id() == noticeId) return item;
+            }
+            return null;
+        }
+    }
+
+    /** 여러 과목을 섞어 보여 줄 때 어느 과목의 공지인지 함께 들고 다닌다. */
+    public static final class CourseNotice {
+        private final long courseId;
+        private final String courseName;
+        private final Notice notice;
+
+        public CourseNotice(long courseId, String courseName, Notice notice) {
+            this.courseId = courseId;
+            this.courseName = courseName;
+            this.notice = notice;
+        }
+
+        public long courseId() {
+            return courseId;
+        }
+
+        public String courseName() {
+            return courseName;
+        }
+
+        public Notice notice() {
+            return notice;
         }
     }
 

@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.Executor;
+import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 
 import okhttp3.HttpUrl;
@@ -13,7 +14,7 @@ import retrofit2.Retrofit;
 import retrofit2.converter.gson.GsonConverterFactory;
 
 /**
- * LMS 연결·해제·상태 확인과 과제 받기. 파일·키스토어·통신은 모두 배경 스레드 하나에서 차례로 하고,
+ * LMS 연결·해제·상태 확인과 과제·공지 받기. 파일·키스토어·통신은 모두 배경 스레드 하나에서 차례로 하고,
  * 결과는 메인 실행기로 돌려준다.
  */
 public final class LmsRepository {
@@ -74,6 +75,37 @@ public final class LmsRepository {
         void onCancelled();
     }
 
+    public interface CachedNoticesCallback {
+        /** @param saved 저장된 자료가 없으면 null */
+        void onLoaded(LmsModels.NoticeData saved);
+    }
+
+    public interface NoticeRefreshCallback {
+        void onFinished(FetchResult<LmsModels.NoticeData> result);
+
+        /** 받는 사이에 연결이 바뀜. 오류가 아니다. */
+        void onCancelled();
+    }
+
+    /**
+     * 과목마다 받아 저장하는 자료 한 종류. 과제와 공지는 이 부분만 다르고,
+     * 받는 순서와 실패했을 때의 규칙은 똑같다.
+     */
+    private interface CourseSource<C extends LmsModels.CourseInfo,
+            D extends LmsModels.FetchedCourses<C>> {
+        /** 없으면 null. */
+        D readSaved();
+
+        boolean save(D data);
+
+        D dataOf(long fetchedAt, List<C> courses);
+
+        C receive(LmsModels.Course course, long startNumber) throws Exception;
+
+        /** @param previous 예전에 받은 자료. 없으면 null */
+        C withoutNew(LmsModels.Course course, C previous);
+    }
+
     private final HttpUrl baseUrl;
     private final TokenStore tokens;
     private final LmsCacheStore cache;
@@ -84,6 +116,8 @@ public final class LmsRepository {
     private final LmsCallGuard guard = new LmsCallGuard();
     // 만드는 데 시간이 걸려 처음 받을 때 만든다. 배경 스레드에서만 쓴다.
     private LmsAssignmentLoader assignmentLoader;
+    private final AssignmentSource assignmentSource = new AssignmentSource();
+    private final NoticeSource noticeSource = new NoticeSource();
 
     /**
      * @param background 스레드가 하나인 실행기. 둘 이상이면 저장과 삭제가 섞인다.
@@ -234,28 +268,39 @@ public final class LmsRepository {
         if (before != null) cache.saveSettings(before);
     }
 
-    // ============================ 과제 ============================
+    // ============================ 과제와 공지 ============================
 
     /** 연결 상태와 상관없이 휴대폰에 저장된 자료를 준다. */
     public void loadCachedAssignments(CachedAssignmentsCallback callback) {
+        loadCached(assignmentSource, callback::onLoaded);
+    }
+
+    /** 연결 상태와 상관없이 휴대폰에 저장된 자료를 준다. */
+    public void loadCachedNotices(CachedNoticesCallback callback) {
+        loadCached(noticeSource, callback::onLoaded);
+    }
+
+    private <D extends LmsModels.FetchedCourses<?>> void loadCached(
+            CourseSource<?, D> source, Consumer<D> onLoaded) {
         long startNumber = guard.currentNumber();
         background.execute(() -> {
-            LmsModels.AssignmentData saved = readSavedSafely();
+            D saved = readSavedSafely(source);
             // 읽은 뒤에 해제되었으면 이미 지운 자료이므로 돌려주지 않는다.
-            main.execute(() -> callback.onLoaded(guard.isCurrent(startNumber) ? saved : null));
+            main.execute(() -> onLoaded.accept(guard.isCurrent(startNumber) ? saved : null));
         });
     }
 
-    private LmsModels.AssignmentData readSavedSafely() {
+    private static <D extends LmsModels.FetchedCourses<?>> D readSavedSafely(
+            CourseSource<?, D> source) {
         try {
-            return cache.readAssignments();
+            return source.readSaved();
         } catch (RuntimeException e) {
             return null;
         }
     }
 
     /** 받은 지 30분이 지났는지. 휴대폰 시계를 되돌려 받은 시각이 미래가 된 것도 오래된 것으로 본다. */
-    public boolean isStale(LmsModels.AssignmentData data) {
+    public boolean isStale(LmsModels.FetchedCourses<?> data) {
         if (data.fetchedAt() == LmsModels.NEVER) return true;
         long age = now() - data.fetchedAt();
         return age < 0 || age >= FRESH_MILLIS;
@@ -263,43 +308,58 @@ public final class LmsRepository {
 
     /** @param force false이면 받은 지 30분이 지났을 때만 받는다 */
     public void refreshAssignments(boolean force, RefreshCallback callback) {
+        refreshInBackground(assignmentSource, force,
+                result -> callback.onFinished(new RefreshResult(result)), callback::onCancelled);
+    }
+
+    /** @param force false이면 받은 지 30분이 지났을 때만 받는다 */
+    public void refreshNotices(boolean force, NoticeRefreshCallback callback) {
+        refreshInBackground(noticeSource, force, callback::onFinished, callback::onCancelled);
+    }
+
+    private <C extends LmsModels.CourseInfo, D extends LmsModels.FetchedCourses<C>>
+            void refreshInBackground(CourseSource<C, D> source, boolean force,
+                                     Consumer<FetchResult<D>> onFinished, Runnable onCancelled) {
         long startNumber = guard.currentNumber();
         background.execute(() -> {
-            RefreshResult result = refreshSafely(force, startNumber);
+            FetchResult<D> result = refreshSafely(source, force, startNumber);
             main.execute(() -> {
                 // 다 받은 뒤 화면에 전하기 직전에 해제될 수도 있다.
                 if (result == null || !guard.isCurrent(startNumber)) {
-                    callback.onCancelled();
+                    onCancelled.run();
                 } else {
-                    callback.onFinished(result);
+                    onFinished.accept(result);
                 }
             });
         });
     }
 
     /** 취소되었으면 null. */
-    private RefreshResult refreshSafely(boolean force, long startNumber) {
+    private <C extends LmsModels.CourseInfo, D extends LmsModels.FetchedCourses<C>>
+            FetchResult<D> refreshSafely(CourseSource<C, D> source, boolean force,
+                                         long startNumber) {
         try {
-            return refresh(force, startNumber);
+            return refresh(source, force, startNumber);
         } catch (LmsCallGuard.CancelledException e) {
             return null;
         } catch (RuntimeException e) {
             // 콜백이 오지 않으면 화면이 "받는 중"에 갇히므로 예상 못 한 오류도 결과로 바꾼다.
-            return new RefreshResult(readStatusSafely(), readSavedSafely(),
+            return new FetchResult<>(readStatusSafely(), readSavedSafely(source),
                     Collections.emptyList(), LmsError.Kind.BAD_RESPONSE);
         }
     }
 
-    private RefreshResult refresh(boolean force, long startNumber)
+    private <C extends LmsModels.CourseInfo, D extends LmsModels.FetchedCourses<C>>
+            FetchResult<D> refresh(CourseSource<C, D> source, boolean force, long startNumber)
             throws LmsCallGuard.CancelledException {
         guard.check(startNumber);
-        LmsModels.AssignmentData saved = cache.readAssignments();
+        D saved = source.readSaved();
         Status status = readStatus();
         if (status != Status.CONNECTED) {
-            return new RefreshResult(status, saved, Collections.emptyList(), null);
+            return new FetchResult<>(status, saved, Collections.emptyList(), null);
         }
         if (!force && saved != null && !isStale(saved)) {
-            return new RefreshResult(status, saved, saved.neverReceivedNames(), null);
+            return new FetchResult<>(status, saved, saved.neverReceivedNames(), null);
         }
 
         List<LmsModels.Course> courses;
@@ -308,24 +368,26 @@ public final class LmsRepository {
         } catch (Exception e) {
             LmsError.Kind error = courseListError(errorOrCancel(e, startNumber));
             rejectTokenIfExpired(error, startNumber);
-            return new RefreshResult(statusAfter(error), saved, Collections.emptyList(), error);
+            return new FetchResult<>(statusAfter(error), saved, Collections.emptyList(), error);
         }
-        return refreshCourses(courses, saved, startNumber);
+        return refreshCourses(source, courses, saved, startNumber);
     }
 
-    private RefreshResult refreshCourses(List<LmsModels.Course> courses,
-                                         LmsModels.AssignmentData saved, long startNumber)
+    private <C extends LmsModels.CourseInfo, D extends LmsModels.FetchedCourses<C>>
+            FetchResult<D> refreshCourses(CourseSource<C, D> source,
+                                          List<LmsModels.Course> courses, D saved,
+                                          long startNumber)
             throws LmsCallGuard.CancelledException {
         // 활성 과목만 새로 담으므로, 빠진 과목의 예전 자료는 여기서 사라진다.
-        List<LmsModels.Course> merged = new ArrayList<>();
+        List<C> merged = new ArrayList<>();
         List<String> failedNames = new ArrayList<>();
         LmsError.Kind stopError = null;
 
         for (LmsModels.Course course : courses) {
-            LmsModels.Course received = null;
+            C received = null;
             if (stopError == null) {
                 try {
-                    received = receive(course, startNumber);
+                    received = source.receive(course, startNumber);
                 } catch (Exception e) {
                     LmsError.Kind error = errorOrCancel(e, startNumber);
                     if (stopsEverything(error)) {
@@ -335,34 +397,92 @@ public final class LmsRepository {
                     }
                 }
             }
-            merged.add(received != null ? received : savedOrEmpty(saved, course));
+            if (received == null) {
+                C previous = saved == null ? null : saved.findCourse(course.id());
+                received = source.withoutNew(course, previous);
+            }
+            merged.add(received);
         }
 
         long lastFinished = saved == null ? LmsModels.NEVER : saved.fetchedAt();
         // 중간에 멈췄으면 시각을 그대로 두어, 다음에 열 때 나머지를 다시 받게 한다.
         long fetchedAt = stopError == null ? now() : lastFinished;
-        LmsModels.AssignmentData data = new LmsModels.AssignmentData(fetchedAt, merged);
+        D data = source.dataOf(fetchedAt, merged);
 
         guard.check(startNumber);
-        boolean stored = cache.saveAssignments(data);
+        boolean stored = source.save(data);
         rejectTokenIfExpired(stopError, startNumber);
         LmsError.Kind error =
                 stopError == null && !stored ? LmsError.Kind.SAVE_FAILED : stopError;
-        return new RefreshResult(statusAfter(error), data, failedNames, error);
+        return new FetchResult<>(statusAfter(error), data, failedNames, error);
     }
 
-    private LmsModels.Course receive(LmsModels.Course course, long startNumber) throws Exception {
-        List<LmsModels.Assignment> assignments =
-                assignmentLoader().loadAssignments(course.id(), startNumber);
-        return course.withAssignments(now(), assignments);
+    // 두 withoutNew 모두, 예전 자료도 없으면 "없음"이 아니라 "받지 못함"으로 보이게 빈 채로 남긴다.
+    // 학기는 방금 받은 과목 목록에 들어 있으므로 새 값을 쓴다.
+    private final class AssignmentSource
+            implements CourseSource<LmsModels.Course, LmsModels.AssignmentData> {
+        @Override
+        public LmsModels.AssignmentData readSaved() {
+            return cache.readAssignments();
+        }
+
+        @Override
+        public boolean save(LmsModels.AssignmentData data) {
+            return cache.saveAssignments(data);
+        }
+
+        @Override
+        public LmsModels.AssignmentData dataOf(long fetchedAt, List<LmsModels.Course> courses) {
+            return new LmsModels.AssignmentData(fetchedAt, courses);
+        }
+
+        @Override
+        public LmsModels.Course receive(LmsModels.Course course, long startNumber)
+                throws Exception {
+            List<LmsModels.Assignment> assignments =
+                    assignmentLoader().loadAssignments(course.id(), startNumber);
+            return course.withAssignments(now(), assignments);
+        }
+
+        @Override
+        public LmsModels.Course withoutNew(LmsModels.Course course, LmsModels.Course previous) {
+            return previous != null ? previous.withTerm(course.term()) : course;
+        }
     }
 
-    // 예전 자료도 없으면 빈 채로 남겨, "과제 없음"이 아니라 "받지 못함"으로 보이게 한다.
-    private static LmsModels.Course savedOrEmpty(LmsModels.AssignmentData saved,
-                                                 LmsModels.Course course) {
-        LmsModels.Course previous = saved == null ? null : saved.findCourse(course.id());
-        // 학기는 방금 받은 과목 목록에 들어 있으므로 새 값을 쓴다.
-        return previous != null ? previous.withTerm(course.term()) : course;
+    private final class NoticeSource
+            implements CourseSource<LmsModels.NoticeCourse, LmsModels.NoticeData> {
+        @Override
+        public LmsModels.NoticeData readSaved() {
+            return cache.readNotices();
+        }
+
+        @Override
+        public boolean save(LmsModels.NoticeData data) {
+            return cache.saveNotices(data);
+        }
+
+        @Override
+        public LmsModels.NoticeData dataOf(long fetchedAt, List<LmsModels.NoticeCourse> courses) {
+            return new LmsModels.NoticeData(fetchedAt, courses);
+        }
+
+        @Override
+        public LmsModels.NoticeCourse receive(LmsModels.Course course, long startNumber)
+                throws Exception {
+            List<LmsModels.Notice> notices =
+                    assignmentLoader().loadNotices(course.id(), startNumber);
+            return new LmsModels.NoticeCourse(course.id(), course.name(), course.term(),
+                    now(), notices);
+        }
+
+        @Override
+        public LmsModels.NoticeCourse withoutNew(LmsModels.Course course,
+                                                 LmsModels.NoticeCourse previous) {
+            if (previous != null) return previous.withTerm(course.term());
+            return new LmsModels.NoticeCourse(course.id(), course.name(), course.term(),
+                    LmsModels.NEVER, Collections.emptyList());
+        }
     }
 
     private LmsAssignmentLoader assignmentLoader() {
@@ -471,14 +591,21 @@ public final class LmsRepository {
     }
 
     /** 과제를 받은 결과. */
-    public static final class RefreshResult {
+    public static final class RefreshResult extends FetchResult<LmsModels.AssignmentData> {
+        private RefreshResult(FetchResult<LmsModels.AssignmentData> result) {
+            super(result.status(), result.data(), result.failedCourseNames(), result.error());
+        }
+    }
+
+    /** 과목을 돌며 받은 결과. */
+    public static class FetchResult<D> {
         private final Status status;
-        private final LmsModels.AssignmentData data;
+        private final D data;
         private final List<String> failedCourseNames;
         private final LmsError.Kind error;
 
-        private RefreshResult(Status status, LmsModels.AssignmentData data,
-                              List<String> failedCourseNames, LmsError.Kind error) {
+        private FetchResult(Status status, D data, List<String> failedCourseNames,
+                            LmsError.Kind error) {
             this.status = status;
             this.data = data;
             this.failedCourseNames = Collections.unmodifiableList(failedCourseNames);
@@ -491,7 +618,7 @@ public final class LmsRepository {
         }
 
         /** 새로 받은 과목과 예전 자료를 합친 것. 보여 줄 자료가 전혀 없으면 null. */
-        public LmsModels.AssignmentData data() {
+        public D data() {
             return data;
         }
 

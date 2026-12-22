@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** LMS 연결 상태와 과제 자료를 과제 탭, 상세 화면, 연결 화면이 함께 본다. 토큰은 저장소로 넘기기만 하고 여기에 두지 않는다. */
+/** LMS 연결 상태와 과제·공지 자료를 과제 탭, 공지 탭, 상세 화면, 연결 화면이 함께 본다. 토큰은 저장소로 넘기기만 하고 여기에 두지 않는다. */
 public class LmsViewModel extends ViewModel {
 
     public enum Work { NONE, CONNECTING, DISCONNECTING }
@@ -48,10 +48,14 @@ public class LmsViewModel extends ViewModel {
     private final MutableLiveData<Set<Long>> collapsedCourseIds =
             new MutableLiveData<>(Collections.emptySet());
     private final MutableLiveData<Integer> upcomingMissingCount = new MutableLiveData<>(0);
+    private final MutableLiveData<NoticesState> notices =
+            new MutableLiveData<>(NoticesState.NOT_LOADED);
     // 연결이나 해제로 자료를 비울 때마다 1 오른다. 그 전에 부른 결과가 늦게 와서 되살리지 않게 한다.
-    private int assignmentsVersion;
+    private int dataVersion;
     // LMS가 요청을 받지 못한다고 답한 시각. 쉬지 않아도 되면 null.
-    private Long autoRefreshPausedAt;
+    // 한쪽이 성공해도 다른 쪽의 쉼이 풀리지 않게 따로 기억한다.
+    private Long assignmentsPausedAt;
+    private Long noticesPausedAt;
 
     public LmsViewModel(LmsRepository repository) {
         this.repository = repository;
@@ -62,11 +66,13 @@ public class LmsViewModel extends ViewModel {
     private void loadSaved() {
         loadCachedAssignments();
         repository.loadStatus(this::onStatusLoaded);
+        loadCachedNotices();
     }
 
     private void onStatusLoaded(LmsRepository.Status newStatus) {
         status.setValue(newStatus);
         refreshIfStale();
+        if (isNoticeScreenOpen()) refreshNoticesIfStale();
     }
 
     public LiveData<LmsRepository.Status> getStatus() {
@@ -99,6 +105,11 @@ public class LmsViewModel extends ViewModel {
         return assignments;
     }
 
+    /** 공지 탭의 자료. 안내 문구인 getNotice와는 다르다. */
+    public LiveData<NoticesState> getNoticesState() {
+        return notices;
+    }
+
     /** true이면 미제출만, false이면 전체를 보인다. */
     public LiveData<Boolean> getOnlyMissing() {
         return onlyMissing;
@@ -128,8 +139,9 @@ public class LmsViewModel extends ViewModel {
     public void refreshStatus() {
         if (isWorking() || status.getValue() == LmsRepository.Status.CHECKING) return;
         clearMessages();
-        autoRefreshPausedAt = null;
+        clearPauses();
         assignments.setValue(assignments.getValue().withoutError());
+        notices.setValue(notices.getValue().withoutError());
         status.setValue(LmsRepository.Status.CHECKING);
         repository.loadStatus(this::onStatusLoaded);
     }
@@ -141,19 +153,25 @@ public class LmsViewModel extends ViewModel {
             @Override
             public void onSuccess() {
                 // 다른 사람의 토큰일 수 있어 메모리의 자료를 버리고 저장된 것을 다시 읽는다.
-                resetAssignments(AssignmentsState.NOT_LOADED);
+                resetData(AssignmentsState.NOT_LOADED, NoticesState.NOT_LOADED);
                 loadCachedAssignments();
+                loadCachedNotices();
                 finishWork(() -> {
                     disconnectIncomplete.setValue(false);
                     connectedEvent.setValue(new Event<>(true));
                     refreshAssignments();
+                    // 공지 탭 위에 연결 화면을 연 것이면 탭을 여는 신호가 다시 오지 않는다.
+                    if (isNoticeScreenOpen()) refreshNotices();
                 });
             }
 
             @Override
             public void onFailure(LmsError.Kind kind) {
                 // 저장하다 실패하면 예전 사용자의 자료가 이미 지워졌을 수 있다.
-                if (kind == LmsError.Kind.SAVE_FAILED) loadCachedAssignments();
+                if (kind == LmsError.Kind.SAVE_FAILED) {
+                    loadCachedAssignments();
+                    loadCachedNotices();
+                }
                 finishWork(() -> errorMessage.setValue(kind.message()));
             }
 
@@ -167,7 +185,7 @@ public class LmsViewModel extends ViewModel {
     public void disconnect() {
         if (isWorking()) return;
         startWork(Work.DISCONNECTING);
-        resetAssignments(AssignmentsState.EMPTY);
+        resetData(AssignmentsState.EMPTY, NoticesState.EMPTY);
         collapsedCourseIds.setValue(Collections.emptySet());
         repository.disconnect(allDeleted -> finishWork(() -> {
             disconnectIncomplete.setValue(!allDeleted);
@@ -198,12 +216,18 @@ public class LmsViewModel extends ViewModel {
         updateMissingCount();
         if (isAutoRefreshPaused()) return;
         LmsModels.AssignmentData data = assignments.getValue().data();
-        if (canRefresh() && (data == null || repository.isStale(data))) startRefresh(false);
+        if (canRefreshAssignments() && (data == null || repository.isStale(data))) {
+            startRefresh(false);
+        }
     }
 
     private boolean isAutoRefreshPaused() {
-        if (autoRefreshPausedAt == null) return false;
-        long elapsed = now() - autoRefreshPausedAt;
+        return isPaused(assignmentsPausedAt) || isPaused(noticesPausedAt);
+    }
+
+    private boolean isPaused(Long pausedAt) {
+        if (pausedAt == null) return false;
+        long elapsed = now() - pausedAt;
         // 휴대폰 시계를 되돌리면 음수가 된다. 그때는 쉬지 않아야 오래 막히지 않는다.
         return elapsed >= 0 && elapsed < AUTO_REFRESH_PAUSE_MILLIS;
     }
@@ -217,57 +241,74 @@ public class LmsViewModel extends ViewModel {
 
     /** 새로고침 버튼. 쉬는 중에도 받는다. */
     public void refreshAssignments() {
-        if (canRefresh()) startRefresh(true);
+        if (canRefreshAssignments()) startRefresh(true);
     }
 
-    private boolean canRefresh() {
+    private boolean canRefreshAssignments() {
+        return canRequest() && !assignments.getValue().refreshing();
+    }
+
+    private boolean canRequest() {
         // 해제하다 일부가 남으면 "연결됨"으로 읽힐 수 있지만, 사용자는 이미 끊으려 했으므로 받지 않는다.
         return status.getValue() == LmsRepository.Status.CONNECTED
                 && !isWorking()
-                && !Boolean.TRUE.equals(disconnectIncomplete.getValue())
-                && !assignments.getValue().refreshing();
+                && !Boolean.TRUE.equals(disconnectIncomplete.getValue());
     }
 
     private void startRefresh(boolean force) {
-        int startVersion = assignmentsVersion;
+        int startVersion = dataVersion;
         assignments.setValue(assignments.getValue().startRefresh());
         repository.refreshAssignments(force, new LmsRepository.RefreshCallback() {
             @Override
             public void onFinished(LmsRepository.RefreshResult result) {
-                if (startVersion == assignmentsVersion) showResult(result);
+                if (startVersion == dataVersion) showResult(result);
             }
 
             @Override
             public void onCancelled() {
-                if (startVersion != assignmentsVersion) return;
-                // 이 화면이 모르는 사이에 연결이 바뀐 것이므로 처음부터 다시 읽는다.
-                resetAssignments(AssignmentsState.NOT_LOADED);
-                loadSaved();
+                reloadAfterCancel(startVersion);
             }
         });
     }
 
+    private void reloadAfterCancel(int startVersion) {
+        if (startVersion != dataVersion) return;
+        // 이 화면이 모르는 사이에 연결이 바뀐 것이므로 처음부터 다시 읽는다.
+        resetData(AssignmentsState.NOT_LOADED, NoticesState.NOT_LOADED);
+        loadSaved();
+    }
+
     private void showResult(LmsRepository.RefreshResult result) {
         if (status.getValue() != result.status()) status.setValue(result.status());
-        autoRefreshPausedAt = needsPause(result.error()) ? (Long) now() : null;
-        String message = result.error() == null ? null : result.error().message();
+        assignmentsPausedAt = needsPause(result.error()) ? (Long) now() : null;
         setAssignments(new AssignmentsState(true, result.data(), false,
-                message, result.failedCourseNames()));
+                messageOf(result.error()), result.failedCourseNames()));
+    }
+
+    /** 오류가 없으면 null. */
+    private static String messageOf(LmsError.Kind error) {
+        return error == null ? null : error.message();
     }
 
     private void loadCachedAssignments() {
-        int startVersion = assignmentsVersion;
+        int startVersion = dataVersion;
         repository.loadCachedAssignments(cached -> {
-            if (startVersion == assignmentsVersion) {
+            if (startVersion == dataVersion) {
                 setAssignments(assignments.getValue().withCached(cached));
             }
         });
     }
 
-    private void resetAssignments(AssignmentsState state) {
-        assignmentsVersion++;
-        autoRefreshPausedAt = null;
-        setAssignments(state);
+    private void resetData(AssignmentsState assignmentsState, NoticesState noticesState) {
+        dataVersion++;
+        clearPauses();
+        setAssignments(assignmentsState);
+        notices.setValue(noticesState);
+    }
+
+    private void clearPauses() {
+        assignmentsPausedAt = null;
+        noticesPausedAt = null;
     }
 
     private void setAssignments(AssignmentsState state) {
@@ -281,6 +322,63 @@ public class LmsViewModel extends ViewModel {
         int count = data == null ? 0
                 : AssignmentRules.countUpcomingMissing(data.allAssignments(), now);
         if (upcomingMissingCount.getValue() != count) upcomingMissingCount.setValue(count);
+    }
+
+    // ============================ 공지 ============================
+
+    /** 공지 탭을 열 때 부른다. 받은 지 30분이 지났고, LMS 오류로 쉬는 중이 아닐 때만 받는다. */
+    public void refreshNoticesIfStale() {
+        if (isAutoRefreshPaused()) return;
+        LmsModels.NoticeData data = notices.getValue().data();
+        if (canRefreshNotices() && (data == null || repository.isStale(data))) {
+            startNoticeRefresh(false);
+        }
+    }
+
+    /** 새로고침 버튼. 쉬는 중에도 받는다. */
+    public void refreshNotices() {
+        if (canRefreshNotices()) startNoticeRefresh(true);
+    }
+
+    private boolean canRefreshNotices() {
+        return canRequest() && !notices.getValue().refreshing();
+    }
+
+    // LiveData는 화면에 떠 있는 구독자만 active로 센다. 다른 탭에 있을 때는 공지를 받지 않기 위해 본다.
+    private boolean isNoticeScreenOpen() {
+        return notices.hasActiveObservers();
+    }
+
+    private void startNoticeRefresh(boolean force) {
+        int startVersion = dataVersion;
+        notices.setValue(notices.getValue().startRefresh());
+        repository.refreshNotices(force, new LmsRepository.NoticeRefreshCallback() {
+            @Override
+            public void onFinished(LmsRepository.FetchResult<LmsModels.NoticeData> result) {
+                if (startVersion == dataVersion) showNoticeResult(result);
+            }
+
+            @Override
+            public void onCancelled() {
+                reloadAfterCancel(startVersion);
+            }
+        });
+    }
+
+    private void showNoticeResult(LmsRepository.FetchResult<LmsModels.NoticeData> result) {
+        if (status.getValue() != result.status()) status.setValue(result.status());
+        noticesPausedAt = needsPause(result.error()) ? (Long) now() : null;
+        notices.setValue(new NoticesState(true, result.data(), false,
+                messageOf(result.error()), result.failedCourseNames()));
+    }
+
+    private void loadCachedNotices() {
+        int startVersion = dataVersion;
+        repository.loadCachedNotices(cached -> {
+            if (startVersion == dataVersion) {
+                notices.setValue(notices.getValue().withCached(cached));
+            }
+        });
     }
 
     // ============================ 문구와 작업 상태 ============================

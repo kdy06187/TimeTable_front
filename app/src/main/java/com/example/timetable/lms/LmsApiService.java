@@ -19,4 +19,7 @@ interface LmsApiService {
 
     @GET
     Call<List<LmsDtos.Assignment>> assignments(@Url HttpUrl page);
+
+    @GET
+    Call<List<LmsDtos.Notice>> notices(@Url HttpUrl page);
 }

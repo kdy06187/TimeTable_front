@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 공지 탭 위를 덮는 전체 화면. clickable: 아래 화면이 터치를 받지 않게 막는다 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="?android:attr/colorBackground"
+    android:clickable="true"
+    android:focusable="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="@dimen/top_bar_height"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="@dimen/space_xs">
+
+        <ImageButton
+            android:id="@+id/btn_back_notice_detail"
+            style="@style/Widget.TimeTable.IconButton"
+            android:src="@drawable/ic_chevron_left"
+            android:contentDescription="뒤로" />
+
+        <TextView
+            style="@style/Widget.TimeTable.SheetTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="@dimen/space_xs"
+            android:accessibilityHeading="true"
+            android:text="공지" />
+    </LinearLayout>
+
+    <View style="@style/Widget.TimeTable.Divider" />
+
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/scroll_notice_detail"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false">
+
+        <LinearLayout
+            android:id="@+id/layout_notice_detail_content"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="@dimen/space_l"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/tv_notice_detail_title"
+                style="@style/Widget.TimeTable.SheetTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:accessibilityHeading="true" />
+
+            <TextView
+                style="@style/Widget.TimeTable.FieldLabel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_m"
+                android:text="과목" />
+
+            <TextView
+                android:id="@+id/tv_notice_detail_course"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textSize="@dimen/text_body"
+                android:textColor="?attr/colorOnSurface" />
+
+            <TextView
+                style="@style/Widget.TimeTable.FieldLabel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_m"
+                android:text="게시일" />
+
+            <TextView
+                android:id="@+id/tv_notice_detail_posted"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textSize="@dimen/text_body"
+                android:textColor="?attr/colorOnSurface" />
+
+            <!-- 앱에서 다 보이지 못한 내용이 있을 때만 본문 위에 보인다 -->
+            <LinearLayout
+                android:id="@+id/layout_notice_lms_guide"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_l"
+                android:orientation="vertical"
+                android:padding="@dimen/space_m"
+                android:background="@drawable/bg_notice_row"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textSize="@dimen/text_label"
+                    android:textColor="?attr/colorOnSurface"
+                    android:text="일부 내용은 LMS에서 볼 수 있습니다" />
+
+                <Button
+                    android:id="@+id/btn_notice_open_lms"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minHeight="@dimen/touch_min"
+                    android:layout_gravity="end"
+                    android:layout_marginTop="@dimen/space_s"
+                    android:text="LMS에서 열기" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tv_notice_body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_l"
+                android:textSize="@dimen/text_body"
+                android:textColor="?attr/colorOnSurface"
+                android:textColorLink="?attr/colorPrimary" />
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+</LinearLayout>

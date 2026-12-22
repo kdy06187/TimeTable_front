@@ -42,6 +42,11 @@ final class LmsUrls {
                 + "/assignments?include[]=submission&per_page=50");
     }
 
+    HttpUrl notices(long courseId) {
+        return base.resolve(API_PATH + "courses/" + courseId
+                + "/discussion_topics?only_announcements=true&per_page=50");
+    }
+
     /**
      * 다음 쪽이 없으면 null. 다음 쪽이 LMS 주소가 아니면 예외.
      * 모양이 깨진 항목이 하나라도 있으면 마지막 쪽으로 착각하지 않게 예외를 던진다.

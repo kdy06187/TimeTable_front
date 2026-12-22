@@ -15,6 +15,7 @@ import com.example.timetable.R;
 import com.example.timetable.ui.fragment.AssignmentListFragment;
 import com.example.timetable.ui.fragment.CalendarFragment;
 import com.example.timetable.ui.fragment.GpaFragment;
+import com.example.timetable.ui.fragment.NoticeListFragment;
 import com.example.timetable.ui.fragment.TimetableFragment;
 import com.example.timetable.viewmodel.CourseViewModel;
 import com.example.timetable.viewmodel.LmsViewModel;
@@ -64,6 +65,9 @@ public class MainActivity extends AppCompatActivity {
             }
             else if (id == R.id.nav_assignment) {
                 selectedFragment = new AssignmentListFragment();
+            }
+            else if (id == R.id.nav_notice) {
+                selectedFragment = new NoticeListFragment();
             }
 
             if (selectedFragment != null) {

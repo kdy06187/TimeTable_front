@@ -33,12 +33,14 @@ public final class LmsCacheStore {
     private final File folder;
     private final File settingsFile;
     private final File assignmentsFile;
+    private final File noticesFile;
     private final Gson gson = new Gson();
 
     public LmsCacheStore(File folder) {
         this.folder = folder;
         this.settingsFile = new File(folder, "settings.json");
         this.assignmentsFile = new File(folder, "assignments.json");
+        this.noticesFile = new File(folder, "notices.json");
     }
 
     public SettingsResult readSettings() {
@@ -82,6 +84,23 @@ public final class LmsCacheStore {
     /** 저장하지 못하면 false. */
     public boolean saveAssignments(LmsModels.AssignmentData data) {
         return saveJson(assignmentsFile, AssignmentsJson.of(data));
+    }
+
+    /** 저장된 것이 없거나 읽을 수 없으면 null. */
+    public LmsModels.NoticeData readNotices() {
+        if (!noticesFile.exists()) return null;
+
+        try {
+            NoticesJson json = gson.fromJson(readText(noticesFile), NoticesJson.class);
+            return json == null || !json.isComplete() ? null : json.toData();
+        } catch (IOException | JsonParseException e) {
+            return null;
+        }
+    }
+
+    /** 저장하지 못하면 false. */
+    public boolean saveNotices(LmsModels.NoticeData data) {
+        return saveJson(noticesFile, NoticesJson.of(data));
     }
 
     private boolean saveJson(File target, Object json) {
@@ -291,7 +310,7 @@ public final class LmsCacheStore {
         }
     }
 
-    private static final class TermJson {
+    static final class TermJson {
         Long id;
         String name;
         Long startAt;

@@ -11,13 +11,14 @@ import java.util.Map;
 import okhttp3.HttpUrl;
 
 /**
- * LMS 응답을 앱의 자료로 바꾼다. 번호가 없거나 시각을 읽지 못하면 그 항목만 빼지 않고 예외를 던진다.
+ * LMS 응답을 앱의 자료로 바꾼다. 번호가 없거나 과제 시각을 읽지 못하면 그 항목만 빼지 않고 예외를 던진다.
  * 조용히 빼면 과제가 없는 것처럼 보이기 때문이다.
  */
 final class LmsMapper {
 
     static final String UNNAMED_COURSE = "이름 없는 과목";
     static final String UNNAMED_ASSIGNMENT = "이름 없는 과제";
+    static final String UNTITLED_NOTICE = "제목 없는 공지";
 
     private final LmsUrls urls;
 
@@ -46,7 +47,7 @@ final class LmsMapper {
                 readableTimeOrNull(dto.startAt), readableTimeOrNull(dto.endAt));
     }
 
-    // 학기 날짜는 참고용이라, 읽지 못한다고 과목 목록 전체를 실패로 만들지 않는다.
+    // 학기 날짜와 공지 게시일은 참고용이라, 읽지 못한다고 전체를 실패로 만들지 않는다.
     private static Long readableTimeOrNull(String text) {
         try {
             return timeOrNull(text);
@@ -83,6 +84,26 @@ final class LmsMapper {
                 timeOrNull(dto.submittedAt),
                 Boolean.TRUE.equals(dto.late),
                 Boolean.TRUE.equals(dto.excused));
+    }
+
+    List<LmsModels.Notice> toNotices(List<LmsDtos.Notice> dtos) throws ParseException {
+        Map<Long, LmsModels.Notice> byId = new LinkedHashMap<>();
+        for (LmsDtos.Notice dto : dtos) {
+            if (dto == null) throw missingValue();
+            LmsModels.Notice notice = toNotice(dto);
+            if (!byId.containsKey(notice.id())) byId.put(notice.id(), notice);
+        }
+        return new ArrayList<>(byId.values());
+    }
+
+    private LmsModels.Notice toNotice(LmsDtos.Notice dto) throws ParseException {
+        return new LmsModels.Notice(
+                requireId(dto.id),
+                nameOr(dto.title, UNTITLED_NOTICE),
+                readableTimeOrNull(dto.postedAt),
+                dto.message == null ? "" : dto.message,
+                dto.attachments != null && !dto.attachments.isEmpty(),
+                lmsPageOrNull(dto.htmlUrl));
     }
 
     private static long requireId(Long id) throws ParseException {
