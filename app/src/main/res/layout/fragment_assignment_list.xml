@@ -24,6 +24,12 @@
             android:accessibilityHeading="true"
             android:text="과제" />
 
+        <ImageButton
+            android:id="@+id/btn_assignment_library"
+            style="@style/Widget.TimeTable.IconButton"
+            android:src="@drawable/ic_folder"
+            android:contentDescription="자료함" />
+
         <!-- 새로고침 버튼과 진행 표시가 같은 자리를 번갈아 쓴다 -->
         <FrameLayout
             android:id="@+id/layout_assignment_refresh"

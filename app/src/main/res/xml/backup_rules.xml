@@ -10,4 +10,6 @@
    <include domain="sharedpref" path="."/>
    <exclude domain="sharedpref" path="device.xml"/>
 -->
+    <!-- 25MB를 넘으면 앱 전체의 백업이 멈추므로 큰 자료함은 뺀다. include를 쓰면 나머지가 모두 빠진다 -->
+    <exclude domain="file" path="library/" />
 </full-backup-content>

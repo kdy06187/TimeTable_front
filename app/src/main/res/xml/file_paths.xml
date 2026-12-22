@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 다른 앱에 내줄 수 있는 곳은 자료함 파일이 든 폴더 하나뿐이다. 목록 파일은 들어 있지 않다. -->
+<paths>
+    <files-path
+        name="library"
+        path="library/blobs/" />
+</paths>

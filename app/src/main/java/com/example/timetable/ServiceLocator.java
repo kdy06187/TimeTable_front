@@ -4,6 +4,10 @@ import android.content.Context;
 
 import androidx.core.content.ContextCompat;
 
+import com.example.timetable.library.FileImporter;
+import com.example.timetable.library.LibraryDisk;
+import com.example.timetable.library.LibraryRepository;
+import com.example.timetable.library.LibraryStore;
 import com.example.timetable.lms.LmsCacheStore;
 import com.example.timetable.lms.LmsRepository;
 import com.example.timetable.lms.LmsTokenStore;
@@ -14,7 +18,9 @@ import com.example.timetable.repository.CourseRepository;
 import com.example.timetable.repository.ScheduleRepository;
 
 import java.io.File;
+import java.util.UUID;
 import java.util.concurrent.Executors;
+import java.util.function.Supplier;
 
 import okhttp3.HttpUrl;
 
@@ -23,6 +29,7 @@ public final class ServiceLocator {
     private static CourseRepository courseRepository;
     private static ScheduleRepository scheduleRepository;
     private static LmsRepository lmsRepository;
+    private static LibraryRepository libraryRepository;
 
     private ServiceLocator() {
     }
@@ -64,6 +71,29 @@ public final class ServiceLocator {
                 System::currentTimeMillis);
     }
 
+    public static synchronized LibraryRepository libraryRepository(Context context) {
+        if (libraryRepository == null) {
+            libraryRepository = createLibraryRepository(context.getApplicationContext());
+        }
+        return libraryRepository;
+    }
+
+    private static LibraryRepository createLibraryRepository(Context appContext) {
+        // LMS 폴더 밖이라 연결을 해제해도 지워지지 않는다. 클라우드 백업에서는 빠진다.
+        File folder = new File(appContext.getFilesDir(), "library");
+        LibraryDisk disk = new LibraryDisk();
+        Supplier<String> ids = () -> UUID.randomUUID().toString();
+        LmsRepository lms = lmsRepository(appContext);
+        return new LibraryRepository(
+                new LibraryStore(folder, disk, ids, System::currentTimeMillis),
+                new FileImporter(folder, disk, ids, FileImporter.MAX_FILE_BYTES),
+                onLoaded -> lms.loadCachedAssignments(onLoaded::accept),
+                Executors.newSingleThreadExecutor(),
+                Executors.newSingleThreadExecutor(),
+                ContextCompat.getMainExecutor(appContext),
+                System::currentTimeMillis);
+    }
+
     public static synchronized void setCourseRepositoryForTest(CourseRepository repository) {
         courseRepository = repository;
     }
@@ -76,9 +106,14 @@ public final class ServiceLocator {
         lmsRepository = repository;
     }
 
+    public static synchronized void setLibraryRepositoryForTest(LibraryRepository repository) {
+        libraryRepository = repository;
+    }
+
     public static synchronized void reset() {
         courseRepository = null;
         scheduleRepository = null;
         lmsRepository = null;
+        libraryRepository = null;
     }
 }

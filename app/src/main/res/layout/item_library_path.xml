@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:minWidth="@dimen/touch_min"
+    android:minHeight="@dimen/touch_min"
+    android:gravity="center"
+    android:maxLines="1"
+    android:paddingHorizontal="@dimen/space_s"
+    android:textSize="@dimen/text_label"
+    android:textColor="?attr/colorOnSurfaceVariant"
+    android:background="?attr/selectableItemBackground"
+    app:drawableTint="?attr/colorOnSurfaceVariant" />

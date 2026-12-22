@@ -20,6 +20,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /** LMS 연결 상태와 과제·공지 자료를 과제 탭, 공지 탭, 상세 화면, 연결 화면이 함께 본다. 토큰은 저장소로 넘기기만 하고 여기에 두지 않는다. */
 public class LmsViewModel extends ViewModel {
@@ -33,6 +34,7 @@ public class LmsViewModel extends ViewModel {
     private static final long AUTO_REFRESH_PAUSE_MILLIS = 5 * 60 * 1000L;
 
     private final LmsRepository repository;
+    private final Consumer<LmsModels.AssignmentData> onAssignmentsReceived;
     private final MutableLiveData<LmsRepository.Status> status =
             new MutableLiveData<>(LmsRepository.Status.CHECKING);
     private final MutableLiveData<Work> work = new MutableLiveData<>(Work.NONE);
@@ -58,7 +60,14 @@ public class LmsViewModel extends ViewModel {
     private Long noticesPausedAt;
 
     public LmsViewModel(LmsRepository repository) {
+        this(repository, data -> { });
+    }
+
+    /** @param onAssignmentsReceived 과제 자료를 새로 받을 때마다 알릴 곳 */
+    public LmsViewModel(LmsRepository repository,
+                        Consumer<LmsModels.AssignmentData> onAssignmentsReceived) {
         this.repository = repository;
+        this.onAssignmentsReceived = onAssignmentsReceived;
         loadSaved();
     }
 
@@ -283,6 +292,7 @@ public class LmsViewModel extends ViewModel {
         assignmentsPausedAt = needsPause(result.error()) ? (Long) now() : null;
         setAssignments(new AssignmentsState(true, result.data(), false,
                 messageOf(result.error()), result.failedCourseNames()));
+        if (result.data() != null) onAssignmentsReceived.accept(result.data());
     }
 
     /** 오류가 없으면 null. */
@@ -422,7 +432,8 @@ public class LmsViewModel extends ViewModel {
         @NonNull
         @Override
         public <T extends ViewModel> T create(@NonNull Class<T> modelClass) {
-            return modelClass.cast(new LmsViewModel(ServiceLocator.lmsRepository(context)));
+            return modelClass.cast(new LmsViewModel(ServiceLocator.lmsRepository(context),
+                    data -> ServiceLocator.libraryRepository(context).syncCourses(data)));
         }
     }
 }

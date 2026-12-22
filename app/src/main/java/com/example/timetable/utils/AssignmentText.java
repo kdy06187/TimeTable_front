@@ -94,7 +94,8 @@ public final class AssignmentText {
         return text.toString();
     }
 
-    private static String date(long millis, long now) {
+    /** "12월 22일" */
+    static String date(long millis, long now) {
         CalendarDate date = LmsTime.koreanDate(millis);
         boolean thisYear = date.getYear() == LmsTime.koreanDate(now).getYear();
         String year = thisYear ? "" : date.getYear() + "년 ";

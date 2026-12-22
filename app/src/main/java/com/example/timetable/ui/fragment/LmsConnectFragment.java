@@ -177,7 +177,7 @@ public class LmsConnectFragment extends Fragment {
         if (confirmDialog != null && confirmDialog.isShowing()) return;
         confirmDialog = DeleteConfirmDialog.show(requireContext(),
                 "LMS 연결을 해제할까요?",
-                "이 휴대폰에 저장한 토큰과 LMS 자료를 지웁니다.",
+                "이 휴대폰에 저장한 토큰과 LMS 자료를 지웁니다. 자료함의 파일은 남습니다.",
                 "연결 해제",
                 this::disconnect);
     }

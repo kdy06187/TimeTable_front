@@ -9,6 +9,8 @@
         <include .../>
         <exclude .../>
         -->
+        <!-- 25MB를 넘으면 앱 전체의 백업이 멈추므로 뺀다. 새 휴대폰으로 직접 옮길 때는 빼지 않는다 -->
+        <exclude domain="file" path="library/" />
     </cloud-backup>
     <!--
     <device-transfer>

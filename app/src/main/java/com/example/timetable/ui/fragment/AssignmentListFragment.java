@@ -42,6 +42,8 @@ public class AssignmentListFragment extends LmsTabFragment implements Assignment
         filterGroup.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
             if (isChecked) onFilterChosen(checkedId == R.id.btn_filter_missing);
         });
+        view.findViewById(R.id.btn_assignment_library)
+                .setOnClickListener(v -> openFullScreen(new LibraryFragment()));
         observeViewModel();
     }
 
