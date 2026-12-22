@@ -13,14 +13,19 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 public final class DeleteConfirmDialog {
     private DeleteConfirmDialog() {}
 
-    // "삭제"를 눌렀을 때만 onConfirm이 불린다. 창 밖 터치·뒤로 가기는 "취소"처럼 아무 일도 하지 않는다.
+    // 확인 버튼("삭제" 등)을 눌렀을 때만 onConfirm이 불린다. 창 밖 터치·뒤로 가기는 "취소"처럼 아무 일도 하지 않는다.
     // 화면이 먼저 사라지면 창이 남지 않도록, 돌려받은 창을 부른 쪽이 닫아야 한다.
     public static AlertDialog show(Context context, String title, String message, Runnable onConfirm) {
+        return show(context, title, message, "삭제", onConfirm);
+    }
+
+    public static AlertDialog show(Context context, String title, String message,
+                                   String confirmLabel, Runnable onConfirm) {
         AlertDialog dialog = new MaterialAlertDialogBuilder(context)
                 .setTitle(title)
                 .setMessage(message)
                 .setNegativeButton("취소", null)
-                .setPositiveButton("삭제", (d, which) -> onConfirm.run())
+                .setPositiveButton(confirmLabel, (d, which) -> onConfirm.run())
                 .show();
         emphasizeButtons(dialog);
         return dialog;

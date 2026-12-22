@@ -11,6 +11,11 @@ import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
 import java.text.ParseException;
 
+import javax.net.ssl.SSLException;
+import javax.net.ssl.SSLHandshakeException;
+import javax.net.ssl.SSLPeerUnverifiedException;
+import javax.net.ssl.SSLProtocolException;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -69,6 +74,18 @@ public class LmsErrorTest {
     }
 
     @Test
+    public void ofResponse_classifies403ByConnectingAndRateLimit() {
+        assertEquals(LmsError.Kind.BAD_TOKEN,
+                LmsError.ofResponse(403, null, "application/json", "{\"message\":\"forbidden\"}", true));
+        assertEquals(LmsError.Kind.BAD_TOKEN,
+                LmsError.ofResponse(403, null, null, null, true));
+        assertEquals(LmsError.Kind.TOO_MANY,
+                LmsError.ofResponse(403, null, "text/plain", "403 Forbidden (Rate Limit Exceeded)", true));
+        assertEquals(LmsError.Kind.NO_PERMISSION,
+                LmsError.ofResponse(403, null, "application/json", "{\"message\":\"forbidden\"}", false));
+    }
+
+    @Test
     public void ofResponse_handlesAllNullInputsSafely() {
         assertNull(LmsError.ofResponse(200, null, null, null, false));
         assertEquals(LmsError.Kind.NO_PERMISSION, LmsError.ofResponse(401, null, null, null, false));
@@ -112,6 +129,18 @@ public class LmsErrorTest {
                 LmsError.ofException(new LmsTokenStore.SaveException(new IOException("disk full"))));
         assertEquals(LmsError.Kind.STORAGE,
                 LmsError.ofException(new LmsTokenStore.StorageException(new IOException("keystore busy"))));
+    }
+
+    @Test
+    public void ofException_classifiesSslVerificationErrorsAsUnsafeConnectionAndOtherSslAsOffline() {
+        assertEquals(LmsError.Kind.UNSAFE_CONNECTION,
+                LmsError.ofException(new SSLHandshakeException("certificate check failed")));
+        assertEquals(LmsError.Kind.UNSAFE_CONNECTION,
+                LmsError.ofException(new SSLPeerUnverifiedException("hostname mismatch")));
+        assertEquals(LmsError.Kind.OFFLINE,
+                LmsError.ofException(new SSLException("connection reset")));
+        assertEquals(LmsError.Kind.OFFLINE,
+                LmsError.ofException(new SSLProtocolException("protocol error")));
     }
 
     @Test

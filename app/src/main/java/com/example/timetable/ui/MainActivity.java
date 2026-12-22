@@ -12,6 +12,7 @@ import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.example.timetable.R;
+import com.example.timetable.ui.fragment.AssignmentListFragment;
 import com.example.timetable.ui.fragment.CalendarFragment;
 import com.example.timetable.ui.fragment.GpaFragment;
 import com.example.timetable.ui.fragment.TimetableFragment;
@@ -52,6 +53,9 @@ public class MainActivity extends AppCompatActivity {
             }
             else if (id == R.id.nav_calendar) {
                 selectedFragment = new CalendarFragment(); // 빈 캘린더 프래그먼트
+            }
+            else if (id == R.id.nav_assignment) {
+                selectedFragment = new AssignmentListFragment();
             }
 
             if (selectedFragment != null) {

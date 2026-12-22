@@ -24,7 +24,7 @@ import javax.crypto.spec.GCMParameterSpec;
  * LMS 토큰을 암호화해 백업되지 않는 파일에 둔다. 파일 모양은 버전 1바이트 + IV 12바이트 + 암호문.
  * 잠금이 객체마다 따로라서 앱에서는 하나만 만들어 함께 쓴다.
  */
-public final class LmsTokenStore {
+public final class LmsTokenStore implements LmsRepository.TokenStore {
 
     /** 암호 열쇠를 보관하는 곳. 안드로이드 밖에서도 시험할 수 있게 분리했다. */
     interface KeySource {
@@ -71,6 +71,7 @@ public final class LmsTokenStore {
     }
 
     /** 실패하면 예외를 던지고, 예전에 저장한 토큰 파일은 그대로 둔다. */
+    @Override
     public synchronized void save(String token) throws IOException {
         String cleaned = LmsAuthInterceptor.cleanToken(token);
         if (cleaned == null) throw new SaveException(null);
@@ -91,6 +92,7 @@ public final class LmsTokenStore {
     }
 
     /** 화면에는 토큰 없이 상태만 알려 준다. */
+    @Override
     public State state() {
         return read().state();
     }
@@ -131,6 +133,7 @@ public final class LmsTokenStore {
     }
 
     /** 하나라도 남으면 false. 앞에서 실패해도 나머지는 끝까지 지운다. */
+    @Override
     public synchronized boolean clear() {
         boolean fileGone = deleteFile(file);
         boolean tempGone = deleteFile(tempFile);

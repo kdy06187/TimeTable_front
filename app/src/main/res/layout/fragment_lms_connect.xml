@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 과제 탭 위를 덮는 전체 화면. clickable: 아래 화면이 터치를 받지 않게 막는다 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="?android:attr/colorBackground"
+    android:clickable="true"
+    android:focusable="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/top_bar_height"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="@dimen/space_xs">
+
+        <ImageButton
+            android:id="@+id/btn_back_lms_connect"
+            style="@style/Widget.TimeTable.IconButton"
+            android:src="@drawable/ic_chevron_left"
+            android:contentDescription="뒤로" />
+
+        <TextView
+            style="@style/Widget.TimeTable.SheetTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="@dimen/space_xs"
+            android:accessibilityHeading="true"
+            android:text="LMS 연결" />
+    </LinearLayout>
+
+    <View style="@style/Widget.TimeTable.Divider" />
+
+    <com.google.android.material.progressindicator.LinearProgressIndicator
+        android:id="@+id/progress_lms_connect"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:indeterminate="true"
+        android:contentDescription="처리하는 중"
+        android:visibility="invisible" />
+
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/scroll_lms_connect"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="@dimen/space_l">
+
+            <TextView
+                android:id="@+id/tv_lms_status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/space_l"
+                android:textSize="@dimen/text_body"
+                android:textColor="?attr/colorOnSurface"
+                android:accessibilityLiveRegion="polite"
+                android:visibility="gone" />
+
+            <!-- 토큰이 자동 완성·화면 상태·키보드 학습에 남지 않게 모두 끈다 -->
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/til_lms_token"
+                style="@style/Widget.TimeTable.TextField"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:importantForAutofill="noExcludeDescendants"
+                android:hint="액세스 토큰"
+                android:visibility="gone">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/et_lms_token"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:importantForAutofill="no"
+                    android:saveEnabled="false"
+                    android:inputType="textPassword"
+                    android:imeOptions="actionDone|flagNoPersonalizedLearning" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <!-- liveRegion: 오류가 나타나면 스크린 리더가 바로 읽는다. 해제 오류도 보여야 해서 입력 묶음 밖에 둔다 -->
+            <TextView
+                android:id="@+id/tv_lms_error"
+                style="@style/Widget.TimeTable.ErrorText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_s"
+                android:accessibilityLiveRegion="polite"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/tv_lms_notice"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_s"
+                android:textSize="@dimen/text_label"
+                android:textColor="?attr/colorOnSurface"
+                android:accessibilityLiveRegion="polite"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:id="@+id/layout_lms_form_guide"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_m"
+                    android:text="학교 비밀번호는 넣지 마세요. LMS 설정에서 만든 액세스 토큰만 넣어 주세요."
+                    android:textSize="@dimen/text_label"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_s"
+                    android:text="토큰을 만들 때 만료일을 정해 두세요. 만료되면 새로 만들어 다시 연결하면 됩니다. 휴대폰을 잃어버렸다면 LMS 설정에서 이 토큰을 삭제하세요."
+                    android:textSize="@dimen/text_label"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+
+                <Button
+                    android:id="@+id/btn_lms_connect"
+                    style="@style/Widget.Material3.Button"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="@dimen/touch_min"
+                    android:layout_marginTop="@dimen/space_l"
+                    android:text="연결" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/btn_lms_retry"
+                style="@style/Widget.Material3.Button"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="@dimen/touch_min"
+                android:layout_marginTop="@dimen/space_s"
+                android:text="다시 시도"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/btn_lms_disconnect"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="@dimen/touch_min"
+                android:layout_marginTop="@dimen/space_s"
+                android:text="연결 해제"
+                android:textColor="?attr/colorError"
+                android:visibility="gone" />
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+</LinearLayout>

@@ -8,6 +8,9 @@ import java.io.IOException;
 import java.text.ParseException;
 import java.util.Locale;
 
+import javax.net.ssl.SSLHandshakeException;
+import javax.net.ssl.SSLPeerUnverifiedException;
+
 /** 응답이나 예외를 화면에 보여 줄 오류 종류로 바꾼다. */
 public final class LmsError {
 
@@ -20,6 +23,7 @@ public final class LmsError {
         BAD_RESPONSE("LMS 응답을 읽지 못했습니다."),
         SERVER("LMS에 문제가 있습니다. 잠시 후 다시 시도해 주세요."),
         OFFLINE("인터넷에 연결할 수 없습니다."),
+        UNSAFE_CONNECTION("안전한 연결을 확인하지 못했습니다. 다른 네트워크에서 다시 시도해 주세요."),
         STORAGE("휴대폰의 보안 저장소를 읽지 못했습니다. 잠시 후 다시 시도해 주세요."),
         SAVE_FAILED("이 휴대폰에 안전하게 저장하지 못했습니다.");
 
@@ -53,7 +57,9 @@ public final class LmsError {
         if (code == 403) {
             // 요청이 너무 많을 때도 403이 올 수 있어 본문으로 구분한다.
             boolean tooMany = containsIgnoreCase(body, "rate limit exceeded");
-            return tooMany ? Kind.TOO_MANY : Kind.NO_PERMISSION;
+            if (tooMany) return Kind.TOO_MANY;
+            // 연결할 때는 과목이 아니라 토큰 주인을 묻는 요청이라 토큰 문제로 본다.
+            return connecting ? Kind.BAD_TOKEN : Kind.NO_PERMISSION;
         }
         if (code == 404) return Kind.NOT_FOUND;
         if (code >= 500 && code < 600) return Kind.SERVER;
@@ -76,8 +82,15 @@ public final class LmsError {
         if (error instanceof LmsUrls.BlockedAddressException) return Kind.BAD_RESPONSE;
         if (error instanceof LmsClient.UnexpectedTokenException) return Kind.BAD_RESPONSE;
         if (isUnreadableData(error)) return Kind.BAD_RESPONSE;
+        if (isUnsafeConnection(error)) return Kind.UNSAFE_CONNECTION;
         if (error instanceof IOException) return Kind.OFFLINE;
         return Kind.BAD_RESPONSE;
+    }
+
+    // 상대가 진짜 LMS인지 인증서로 확인하지 못한 경우다.
+    private static boolean isUnsafeConnection(Throwable error) {
+        return error instanceof SSLHandshakeException
+                || error instanceof SSLPeerUnverifiedException;
     }
 
     private static boolean isUnreadableData(Throwable error) {

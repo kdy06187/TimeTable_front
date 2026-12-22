@@ -13,4 +13,9 @@
         android:id="@+id/nav_calendar"
         android:icon="@drawable/ic_nav_calendar"
         android:title="캘린더" />
+
+    <item
+        android:id="@+id/nav_assignment"
+        android:icon="@drawable/ic_nav_assignment"
+        android:title="과제" />
 </menu>

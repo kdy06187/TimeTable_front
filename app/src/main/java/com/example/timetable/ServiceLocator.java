@@ -1,15 +1,28 @@
 package com.example.timetable;
 
+import android.content.Context;
+
+import androidx.core.content.ContextCompat;
+
+import com.example.timetable.lms.LmsCacheStore;
+import com.example.timetable.lms.LmsRepository;
+import com.example.timetable.lms.LmsTokenStore;
 import com.example.timetable.network.CourseApiService;
 import com.example.timetable.network.RetrofitClient;
 import com.example.timetable.network.ScheduleApiService;
 import com.example.timetable.repository.CourseRepository;
 import com.example.timetable.repository.ScheduleRepository;
 
+import java.io.File;
+import java.util.concurrent.Executors;
+
+import okhttp3.HttpUrl;
+
 // Repository를 한곳에서 만들어 나눠 준다. 테스트는 set...ForTest로 가짜를 넣고 끝나면 reset()한다.
 public final class ServiceLocator {
     private static CourseRepository courseRepository;
     private static ScheduleRepository scheduleRepository;
+    private static LmsRepository lmsRepository;
 
     private ServiceLocator() {
     }
@@ -31,6 +44,25 @@ public final class ServiceLocator {
         return scheduleRepository;
     }
 
+    public static synchronized LmsRepository lmsRepository(Context context) {
+        if (lmsRepository == null) {
+            // 화면(Activity)을 붙잡아 두지 않도록 앱 전체의 Context를 쓴다.
+            lmsRepository = createLmsRepository(context.getApplicationContext());
+        }
+        return lmsRepository;
+    }
+
+    private static LmsRepository createLmsRepository(Context appContext) {
+        // 토큰 파일과 같은 폴더. 백업에서 빠진다.
+        File folder = new File(appContext.getNoBackupFilesDir(), "lms");
+        return new LmsRepository(
+                HttpUrl.get(LmsRepository.PRODUCTION_BASE_URL),
+                new LmsTokenStore(appContext),
+                new LmsCacheStore(folder),
+                Executors.newSingleThreadExecutor(),
+                ContextCompat.getMainExecutor(appContext));
+    }
+
     public static synchronized void setCourseRepositoryForTest(CourseRepository repository) {
         courseRepository = repository;
     }
@@ -39,8 +71,13 @@ public final class ServiceLocator {
         scheduleRepository = repository;
     }
 
+    public static synchronized void setLmsRepositoryForTest(LmsRepository repository) {
+        lmsRepository = repository;
+    }
+
     public static synchronized void reset() {
         courseRepository = null;
         scheduleRepository = null;
+        lmsRepository = null;
     }
 }
