@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingHorizontal="@dimen/space_xl"
+    android:paddingTop="@dimen/space_xl"
+    android:paddingBottom="@dimen/space_s">
+
+    <TextView
+        style="@style/Widget.TimeTable.SheetTitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:accessibilityHeading="true"
+        android:text="어디에 넣을까요?" />
+
+    <!-- 이름이 길어도 끝의 확장자가 보이게 가운데를 줄인다 -->
+    <TextView
+        android:id="@+id/tv_share_files"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_xs"
+        android:ellipsize="middle"
+        android:singleLine="true"
+        android:textSize="@dimen/text_label"
+        android:textColor="?attr/colorOnSurfaceVariant" />
+</LinearLayout>

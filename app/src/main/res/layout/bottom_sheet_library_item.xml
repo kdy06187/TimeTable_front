@@ -32,6 +32,12 @@
             android:text="열기" />
 
         <TextView
+            android:id="@+id/btn_library_item_share"
+            style="@style/Widget.TimeTable.ListAction"
+            app:drawableStartCompat="@drawable/ic_share"
+            android:text="다른 앱으로 공유" />
+
+        <TextView
             android:id="@+id/btn_library_item_rename"
             style="@style/Widget.TimeTable.ListAction"
             app:drawableStartCompat="@drawable/ic_edit"

@@ -12,6 +12,9 @@ public final class LibraryText {
     public static final String DAMAGED = "파일이 손상되었습니다";
     public static final String ONLY_ON_THIS_PHONE =
             "파일은 이 휴대폰 안에만 있습니다. 앱을 지우면 함께 사라집니다.";
+    public static final String ONLY_FILES = "파일만 넣을 수 있습니다";
+    public static final String SHARE_WAS_CUT =
+            "넣기가 도중에 끊겼을 수 있습니다. 자료함에서 들어간 파일을 확인해 주세요.";
 
     private LibraryText() {
     }
@@ -73,6 +76,18 @@ public final class LibraryText {
         String gone = result.folderWasGone() ? "고른 폴더가 없어져 " : "";
         String done = gone + result.folderName() + "에 " + result.added() + "개를 넣었습니다.";
         return failed == null ? done : done + " " + failed;
+    }
+
+    /** @param leftOut 개수가 넘어서 넣지 않은 수 */
+    public static String shared(ImportResult result, int leftOut) {
+        if (leftOut == 0 || result.cancelled()) return imported(result);
+        return imported(result) + "\n\n한 번에 " + SharedFiles.MAX_FILES + "개까지 넣을 수 있어 "
+                + leftOut + "개는 뺐습니다.";
+    }
+
+    /** @param name 하나일 때 보일 이름. 모르면 null */
+    public static String sharedFiles(int count, String name) {
+        return count == 1 && name != null ? name : "파일 " + count + "개";
     }
 
     /** 실패가 없으면 null. */

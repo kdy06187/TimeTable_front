@@ -51,6 +51,10 @@ public class LibraryViewModel extends ViewModel {
         public boolean cancelling() {
             return cancelling;
         }
+
+        ImportProgress toCancelling() {
+            return new ImportProgress(number, total, true);
+        }
     }
 
     private static final String KEY_FOLDER = "library_folder";
@@ -214,7 +218,7 @@ public class LibraryViewModel extends ViewModel {
     public void cancelImport() {
         ImportProgress progress = importProgress.getValue();
         if (progress == null) return;
-        importProgress.setValue(new ImportProgress(progress.number, progress.total, true));
+        importProgress.setValue(progress.toCancelling());
         importJob.cancel();
     }
 

@@ -1,5 +1,7 @@
 <resources>
     <string name="app_name">TimeTable</string>
+    <!-- 다른 앱의 공유 목록에 보이는 이름 -->
+    <string name="share_to_library">자료함에 넣기</string>
 
     <!-- 과제 탭 숫자를 화면 읽기로 읽을 때 -->
     <plurals name="missing_assignment_count">

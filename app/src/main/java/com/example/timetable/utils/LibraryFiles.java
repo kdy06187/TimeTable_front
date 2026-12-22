@@ -1,6 +1,8 @@
 package com.example.timetable.utils;
 
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ComponentName;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
@@ -13,15 +15,20 @@ import android.provider.OpenableColumns;
 import android.webkit.MimeTypeMap;
 
 import androidx.core.content.FileProvider;
+import androidx.core.content.IntentCompat;
 
 import com.example.timetable.library.FileImporter;
 import com.example.timetable.library.FileSource;
 import com.example.timetable.library.LibraryException;
 import com.example.timetable.library.LibraryNames;
+import com.example.timetable.ui.ShareActivity;
 
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 /** 자료함 파일을 다른 앱과 주고받는다. */
 public final class LibraryFiles {
@@ -35,12 +42,34 @@ public final class LibraryFiles {
 
     /** 이 파일 하나를 읽을 권한만 주고 다른 앱으로 연다. 열 앱이 없으면 false. */
     public static boolean open(Context context, File file, String displayName) {
-        // 디스크 이름은 번호라서 다른 앱에 보일 이름을 따로 넘긴다.
-        Uri uri = FileProvider.getUriForFile(context, context.getPackageName() + PROVIDER_SUFFIX,
-                file, displayName);
         Intent intent = new Intent(Intent.ACTION_VIEW)
-                .setDataAndType(uri, typeOf(displayName))
+                .setDataAndType(addressOf(context, file, displayName), typeOf(displayName))
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        return start(context, intent);
+    }
+
+    /** 이 파일 하나를 읽을 권한만 주고, 보낼 앱을 고르는 창을 띄운다. 띄우지 못하면 false. */
+    public static boolean share(Context context, File file, String displayName) {
+        Uri uri = addressOf(context, file, displayName);
+        Intent send = new Intent(Intent.ACTION_SEND)
+                .setType(typeOf(displayName))
+                .putExtra(Intent.EXTRA_STREAM, uri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        // 읽기 권한은 EXTRA_STREAM이 아니라 ClipData에 든 주소에 붙는다.
+        send.setClipData(ClipData.newRawUri(displayName, uri));
+        ComponentName[] ourselves = {new ComponentName(context, ShareActivity.class)};
+        Intent chooser = Intent.createChooser(send, null)
+                .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, ourselves);
+        return start(context, chooser);
+    }
+
+    private static Uri addressOf(Context context, File file, String displayName) {
+        // 디스크 이름은 번호라서 다른 앱에 보일 이름을 따로 넘긴다.
+        return FileProvider.getUriForFile(context, context.getPackageName() + PROVIDER_SUFFIX,
+                file, displayName);
+    }
+
+    private static boolean start(Context context, Intent intent) {
         try {
             context.startActivity(intent);
             return true;
@@ -53,6 +82,40 @@ public final class LibraryFiles {
         String type = MimeTypeMap.getSingleton()
                 .getMimeTypeFromExtension(LibraryNames.plainExtensionOf(fileName));
         return type == null ? UNKNOWN_TYPE : type;
+    }
+
+    /** 다른 앱이 공유한 주소. 어떤 앱이든 보낼 수 있으므로 형식이 틀린 값은 없는 것으로 본다. */
+    public static SharedFiles<Uri> sharedIn(Intent intent) {
+        return SharedFiles.choose(streamsOf(intent), clipsOf(intent));
+    }
+
+    private static List<Uri> streamsOf(Intent intent) {
+        try {
+            if (!Intent.ACTION_SEND_MULTIPLE.equals(intent.getAction())) {
+                return Collections.singletonList(IntentCompat.getParcelableExtra(
+                        intent, Intent.EXTRA_STREAM, Uri.class));
+            }
+            // Android 버전에 따라 다른 형식이 섞인 목록이 올 수 있어 하나씩 확인한다.
+            List<?> values = IntentCompat.getParcelableArrayListExtra(
+                    intent, Intent.EXTRA_STREAM, Uri.class);
+            List<Uri> uris = new ArrayList<>();
+            if (values == null) return uris;
+            for (Object value : values) {
+                if (value instanceof Uri) uris.add((Uri) value);
+            }
+            return uris;
+        } catch (RuntimeException e) {
+            // 우리 앱에 없는 클래스가 들어 있으면 값을 꺼내기만 해도 오류가 난다.
+            return Collections.emptyList();
+        }
+    }
+
+    private static List<Uri> clipsOf(Intent intent) {
+        List<Uri> uris = new ArrayList<>();
+        ClipData clips = intent.getClipData();
+        if (clips == null) return uris;
+        for (int i = 0; i < clips.getItemCount(); i++) uris.add(clips.getItemAt(i).getUri());
+        return uris;
     }
 
     /** 다른 앱이 준 주소를 자료함에 넣을 파일로 바꾼다. 읽는 것은 복사할 때 한다. */

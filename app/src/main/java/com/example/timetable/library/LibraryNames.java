@@ -29,7 +29,7 @@ public final class LibraryNames {
     }
 
     /** 밖에서 온 파일 이름을 화면에 보일 이름으로 다듬는다. */
-    static String cleanIncoming(String raw) {
+    public static String cleanIncoming(String raw) {
         String name = trim(removeUnsafe(raw == null ? "" : raw, true));
         if (name.isEmpty() || isOnlyDots(name)) return NAMELESS_FILE;
         return fit(name, extensionOf(name), "", MAX_FILE_NAME_LENGTH);

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 뒤의 원래 앱이 비친다. 자료함을 읽는 동안만 가운데 표시를 보이고, 나머지는 창으로 띄운다 -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/card_share_loading"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:visibility="gone">
+
+        <com.google.android.material.progressindicator.CircularProgressIndicator
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_margin="@dimen/space_xl"
+            android:indeterminate="true"
+            android:contentDescription="자료함을 읽는 중" />
+    </com.google.android.material.card.MaterialCardView>
+</FrameLayout>

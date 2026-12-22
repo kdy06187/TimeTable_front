@@ -2,6 +2,7 @@ package com.example.timetable.ui;
 
 import android.content.Context;
 import android.content.res.Resources;
+import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
@@ -16,6 +17,7 @@ import com.example.timetable.library.LibraryNode;
 import com.example.timetable.library.LibraryTree;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.Consumer;
@@ -41,6 +43,49 @@ public final class FolderPicker {
         return show(context, "어디로 옮길까요?", tree, moving, onPicked);
     }
 
+    /** 취소나 뒤로 가기로 닫으면 onCancelled를 부른다. 폴더는 돌려받은 창에 따로 채운다. */
+    public static ShareWindow showForShare(Context context, Consumer<String> onPicked,
+                                           Runnable onCancelled) {
+        PlaceAdapter adapter = new PlaceAdapter(context, null, new ArrayList<>(), null);
+        View title = LayoutInflater.from(context).inflate(R.layout.dialog_share_title, null);
+        AlertDialog dialog = new MaterialAlertDialogBuilder(context)
+                .setCustomTitle(title)
+                .setAdapter(adapter, (d, which) -> onPicked.accept(adapter.getItem(which).id()))
+                .setNegativeButton("취소", (d, which) -> onCancelled.run())
+                .setOnCancelListener(d -> onCancelled.run())
+                .show();
+        // 창 밖을 잘못 건드려 공유가 취소되지 않게 한다.
+        dialog.setCanceledOnTouchOutside(false);
+        // 다른 앱이 이 창을 가린 채 사용자가 모르게 폴더를 누르게 하는 일을 막는다.
+        dialog.getWindow().getDecorView().setFilterTouchesWhenObscured(true);
+        return new ShareWindow(dialog, adapter, title.findViewById(R.id.tv_share_files));
+    }
+
+    /** 떠 있는 동안 내용을 바꿀 수 있는 창. */
+    public static final class ShareWindow {
+        private final AlertDialog dialog;
+        private final PlaceAdapter adapter;
+        private final TextView tvFiles;
+
+        private ShareWindow(AlertDialog dialog, PlaceAdapter adapter, TextView tvFiles) {
+            this.dialog = dialog;
+            this.adapter = adapter;
+            this.tvFiles = tvFiles;
+        }
+
+        public AlertDialog dialog() {
+            return dialog;
+        }
+
+        public void showFolders(LibraryTree tree) {
+            adapter.show(tree);
+        }
+
+        public void showFiles(String text) {
+            tvFiles.setText(text);
+        }
+    }
+
     private static AlertDialog show(Context context, String title, LibraryTree tree,
                                     @Nullable LibraryNode moving, Consumer<String> onPicked) {
         List<LibraryNode> folders = tree.foldersExcept(moving == null
@@ -55,7 +100,7 @@ public final class FolderPicker {
     }
 
     private static final class PlaceAdapter extends ArrayAdapter<LibraryNode> {
-        private final LibraryTree tree;
+        private LibraryTree tree;
         private final String currentFolderId;
 
         PlaceAdapter(Context context, LibraryTree tree, List<LibraryNode> folders,
@@ -63,6 +108,16 @@ public final class FolderPicker {
             super(context, R.layout.item_library_place, folders);
             this.tree = tree;
             this.currentFolderId = currentFolderId;
+        }
+
+        void show(LibraryTree newTree) {
+            if (newTree == tree) return;
+            tree = newTree;
+            // 비운 순간과 채운 순간을 따로 그리면 스크롤 위치를 잃는다.
+            setNotifyOnChange(false);
+            clear();
+            addAll(newTree.foldersExcept(Collections.emptyList()));
+            notifyDataSetChanged();
         }
 
         @Override

@@ -304,7 +304,26 @@ public class LibraryFragment extends Fragment implements LibraryAdapter.Listener
 
     private void openInOtherApp(LibraryNode node, File file) {
         if (!LibraryFiles.open(requireContext(), file, node.name())) {
-            showMessage("이 파일을 열 수 있는 앱이 없습니다.");
+            offerShare(node);
+        }
+    }
+
+    private void offerShare(LibraryNode node) {
+        // 열기 전 확인 창의 버튼에서 왔으면 그 창이 아직 떠 있다.
+        if (isDialogShowing()) dialog.dismiss();
+        dialog = new MaterialAlertDialogBuilder(requireContext())
+                .setTitle("이 파일을 열 수 있는 앱이 없습니다")
+                .setMessage("다른 앱으로 공유할 수 있습니다.")
+                .setNegativeButton("닫기", null)
+                .setPositiveButton("공유", (d, which) -> shareFile(node))
+                .show();
+    }
+
+    private void shareFile(LibraryNode node) {
+        File file = viewModel.fileToOpen(node);
+        if (file == null) return;
+        if (!LibraryFiles.share(requireContext(), file, node.name())) {
+            showMessage("공유할 앱을 고르는 창을 열지 못했습니다.");
         }
     }
 
@@ -365,6 +384,8 @@ public class LibraryFragment extends Fragment implements LibraryAdapter.Listener
         // 손상된 파일은 삭제만 할 수 있다.
         boolean usable = !viewModel.getState().getValue().isDamaged(node);
         setAction(sheet, R.id.btn_library_item_open, usable, () -> onOpen(node));
+        setAction(sheet, R.id.btn_library_item_share, usable && node.isFile(),
+                () -> shareFile(node));
         setAction(sheet, R.id.btn_library_item_rename, usable, () -> askRename(node));
         setAction(sheet, R.id.btn_library_item_move, usable, () -> askMove(node));
         setAction(sheet, R.id.btn_library_item_delete, true, () -> askDelete(node, ""));

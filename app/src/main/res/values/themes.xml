@@ -38,6 +38,14 @@
 
     <style name="Theme.TimeTable" parent="Base.Theme.TimeTable" />
 
+    <!-- 공유 받기: 원래 앱이 뒤에 비치고 그 위에 창만 뜬다 -->
+    <style name="Theme.TimeTable.Share">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
     <style name="DayHeaderStyle">
         <item name="android:layout_width">0dp</item>
         <item name="android:layout_height">match_parent</item>
