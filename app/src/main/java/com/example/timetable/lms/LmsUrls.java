@@ -33,6 +33,15 @@ final class LmsUrls {
         return url.scheme().equals(base.scheme());
     }
 
+    HttpUrl activeCourses() {
+        return base.resolve(API_PATH + "courses?enrollment_state=active&include[]=term&per_page=50");
+    }
+
+    HttpUrl assignments(long courseId) {
+        return base.resolve(API_PATH + "courses/" + courseId
+                + "/assignments?include[]=submission&per_page=50");
+    }
+
     /**
      * 다음 쪽이 없으면 null. 다음 쪽이 LMS 주소가 아니면 예외.
      * 모양이 깨진 항목이 하나라도 있으면 마지막 쪽으로 착각하지 않게 예외를 던진다.

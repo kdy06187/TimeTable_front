@@ -261,7 +261,8 @@ public class LmsRepositoryTest {
         HttpUrl closedUrl = closedServer.url("/");
         closedServer.shutdown();
 
-        LmsRepository repository = new LmsRepository(closedUrl, tokenStore, cacheStore, DIRECT, DIRECT);
+        LmsRepository repository = new LmsRepository(closedUrl, tokenStore, cacheStore, DIRECT, DIRECT,
+                System::currentTimeMillis);
 
         ConnectOutcome outcome = connectSync(repository, "fake-token-offline");
 
@@ -654,7 +655,8 @@ public class LmsRepositoryTest {
     // ============================ 도우미 ============================
 
     private LmsRepository createRepository(Executor background) {
-        return new LmsRepository(server.url("/"), tokenStore, cacheStore, background, DIRECT);
+        return new LmsRepository(server.url("/"), tokenStore, cacheStore, background, DIRECT,
+                System::currentTimeMillis);
     }
 
     private static MockResponse jsonOk(String body) {
@@ -776,6 +778,12 @@ public class LmsRepositoryTest {
             savedToken = token;
             currentState = LmsTokenStore.State.OK;
             savedHistory.add(token);
+        }
+
+        @Override
+        public synchronized String token() throws IOException {
+            if (savedToken == null) throw new IOException("fake token missing");
+            return savedToken;
         }
 
         @Override

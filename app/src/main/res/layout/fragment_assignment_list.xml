@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
@@ -7,11 +8,13 @@
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="@dimen/top_bar_height"
+        android:layout_height="wrap_content"
+        android:minHeight="@dimen/top_bar_height"
         android:orientation="horizontal"
         android:gravity="center_vertical"
+        android:baselineAligned="false"
         android:paddingStart="@dimen/space_l"
-        android:paddingEnd="@dimen/space_xs">
+        android:paddingEnd="@dimen/space_s">
 
         <TextView
             style="@style/Widget.TimeTable.SheetTitle"
@@ -20,58 +23,134 @@
             android:layout_weight="1"
             android:accessibilityHeading="true"
             android:text="과제" />
-    </LinearLayout>
 
-    <!-- fillViewport: 내용이 짧으면 가운데에 두고, 글꼴이 커서 넘치면 스크롤한다 -->
-    <androidx.core.widget.NestedScrollView
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:fillViewport="true">
+        <!-- 새로고침 버튼과 진행 표시가 같은 자리를 번갈아 쓴다 -->
+        <FrameLayout
+            android:id="@+id/layout_assignment_refresh"
+            android:layout_width="@dimen/touch_min"
+            android:layout_height="@dimen/touch_min"
+            android:visibility="gone">
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:gravity="center"
-            android:padding="@dimen/space_xl">
+            <ImageButton
+                android:id="@+id/btn_assignment_refresh"
+                style="@style/Widget.TimeTable.IconButton"
+                android:src="@drawable/ic_refresh"
+                android:contentDescription="새로고침"
+                android:visibility="gone" />
 
             <com.google.android.material.progressindicator.CircularProgressIndicator
-                android:id="@+id/progress_assignment"
+                android:id="@+id/progress_assignment_refresh"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_gravity="center"
                 android:indeterminate="true"
-                android:contentDescription="LMS 연결 상태를 확인하는 중" />
+                android:contentDescription="과제를 불러오는 중"
+                android:visibility="gone"
+                app:indicatorSize="@dimen/space_xl" />
+        </FrameLayout>
 
-            <TextView
-                android:id="@+id/tv_assignment_message"
+        <Button
+            android:id="@+id/btn_assignment_connection"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minHeight="@dimen/touch_min"
+            android:layout_marginStart="@dimen/space_xs"
+            android:text="LMS 연결"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <com.google.android.material.button.MaterialButtonToggleGroup
+        android:id="@+id/group_assignment_filter"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:paddingHorizontal="@dimen/space_l"
+        android:paddingTop="@dimen/space_xs"
+        android:paddingBottom="@dimen/space_s"
+        android:visibility="gone"
+        app:selectionRequired="true"
+        app:singleSelection="true">
+
+        <!-- saveEnabled=false: 고른 값은 ViewModel만 기억한다 -->
+        <Button
+            android:id="@+id/btn_filter_missing"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:minHeight="@dimen/touch_min"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:saveEnabled="false"
+            android:text="미제출만"
+            app:iconGravity="textStart" />
+
+        <Button
+            android:id="@+id/btn_filter_all"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:minHeight="@dimen/touch_min"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:saveEnabled="false"
+            android:text="전체"
+            app:iconGravity="textStart" />
+    </com.google.android.material.button.MaterialButtonToggleGroup>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/list_assignment"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
+
+        <!-- fillViewport: 내용이 짧으면 가운데에 두고, 글꼴이 커서 넘치면 스크롤한다 -->
+        <androidx.core.widget.NestedScrollView
+            android:id="@+id/layout_assignment_center"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:fillViewport="true">
+
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:orientation="vertical"
                 android:gravity="center"
-                android:textSize="@dimen/text_body"
-                android:textColor="?attr/colorOnSurfaceVariant"
-                android:accessibilityLiveRegion="polite"
-                android:visibility="gone" />
+                android:padding="@dimen/space_xl">
 
-            <Button
-                android:id="@+id/btn_assignment_retry"
-                style="@style/Widget.Material3.Button"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:minHeight="@dimen/touch_min"
-                android:layout_marginTop="@dimen/space_l"
-                android:text="다시 시도"
-                android:visibility="gone" />
+                <com.google.android.material.progressindicator.CircularProgressIndicator
+                    android:id="@+id/progress_assignment"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:indeterminate="true"
+                    android:contentDescription="과제를 불러오는 중" />
 
-            <Button
-                android:id="@+id/btn_assignment_connection"
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:minHeight="@dimen/touch_min"
-                android:layout_marginTop="@dimen/space_l"
-                android:text="LMS 연결"
-                android:visibility="gone" />
-        </LinearLayout>
-    </androidx.core.widget.NestedScrollView>
+                <TextView
+                    android:id="@+id/tv_assignment_message"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:textSize="@dimen/text_body"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    android:accessibilityLiveRegion="polite"
+                    android:visibility="gone" />
+
+                <Button
+                    android:id="@+id/btn_assignment_center"
+                    style="@style/Widget.Material3.Button"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minHeight="@dimen/touch_min"
+                    android:layout_marginTop="@dimen/space_l"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </androidx.core.widget.NestedScrollView>
+    </FrameLayout>
 </LinearLayout>

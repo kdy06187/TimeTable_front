@@ -1,3 +1,8 @@
 <resources>
     <string name="app_name">TimeTable</string>
+
+    <!-- 과제 탭 숫자를 화면 읽기로 읽을 때 -->
+    <plurals name="missing_assignment_count">
+        <item quantity="other">안 낸 과제 %d개</item>
+    </plurals>
 </resources>

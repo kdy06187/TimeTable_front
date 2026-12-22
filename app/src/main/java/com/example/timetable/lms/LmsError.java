@@ -75,6 +75,9 @@ public final class LmsError {
     }
 
     public static Kind ofException(Throwable error) {
+        if (error instanceof LmsResponses.RejectedException) {
+            return ((LmsResponses.RejectedException) error).kind();
+        }
         // 아래 예외 대부분이 IOException의 자식이라 OFFLINE 판단은 맨 뒤에 둔다.
         if (error instanceof LmsAuthInterceptor.MissingTokenException) return Kind.TOKEN_EXPIRED;
         if (error instanceof LmsTokenStore.StorageException) return Kind.STORAGE;

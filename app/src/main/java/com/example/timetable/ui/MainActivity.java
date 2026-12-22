@@ -17,10 +17,13 @@ import com.example.timetable.ui.fragment.CalendarFragment;
 import com.example.timetable.ui.fragment.GpaFragment;
 import com.example.timetable.ui.fragment.TimetableFragment;
 import com.example.timetable.viewmodel.CourseViewModel;
+import com.example.timetable.viewmodel.LmsViewModel;
+import com.google.android.material.badge.BadgeDrawable;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 
 public class MainActivity extends AppCompatActivity {
 
+    private LmsViewModel lmsViewModel;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -33,6 +36,11 @@ public class MainActivity extends AppCompatActivity {
 
         // Activity 범위로 만들어 두면 탭(프래그먼트)들이 같은 과목 목록을 함께 쓴다.
         new ViewModelProvider(this).get(CourseViewModel.class);
+        // 과제 탭을 열지 않아도 탭 숫자가 보이도록 여기서 만든다.
+        lmsViewModel = new ViewModelProvider(this, new LmsViewModel.Factory(this))
+                .get(LmsViewModel.class);
+        lmsViewModel.getUpcomingMissingCount().observe(this,
+                count -> showAssignmentBadge(bottomNav, count));
         // 1. 앱 켜지면 처음에 시간표 보여주기
         if (savedInstanceState == null) {
             getSupportFragmentManager().beginTransaction()
@@ -66,6 +74,22 @@ public class MainActivity extends AppCompatActivity {
             return true;
         });
 
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        lmsViewModel.refreshIfStale();
+    }
+
+    private static void showAssignmentBadge(BottomNavigationView bottomNav, int count) {
+        if (count == 0) {
+            bottomNav.removeBadge(R.id.nav_assignment);
+            return;
+        }
+        BadgeDrawable badge = bottomNav.getOrCreateBadge(R.id.nav_assignment);
+        badge.setNumber(count);
+        badge.setContentDescriptionQuantityStringsResource(R.plurals.missing_assignment_count);
     }
 
     // 위·좌우만 띄운다. 아래는 하단 탭과 일정 입력 화면의 버튼 줄이 스스로 띄우므로 여기서 더하면 두 번 띄워진다.

@@ -120,7 +120,8 @@ public final class LmsTokenStore implements LmsRepository.TokenStore {
         }
     }
 
-    String token() throws IOException {
+    @Override
+    public String token() throws IOException {
         ReadResult result = read();
         switch (result.state()) {
             case OK:

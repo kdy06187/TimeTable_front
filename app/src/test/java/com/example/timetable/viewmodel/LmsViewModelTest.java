@@ -285,7 +285,8 @@ public class LmsViewModelTest {
     }
 
     private LmsRepository createRepository(Executor background) {
-        return new LmsRepository(server.url("/"), tokenStore, cacheStore, background, DIRECT);
+        return new LmsRepository(server.url("/"), tokenStore, cacheStore, background, DIRECT,
+                System::currentTimeMillis);
     }
 
     private static MockResponse jsonOk(String body) {
@@ -335,6 +336,12 @@ public class LmsViewModelTest {
         public void save(String token) throws IOException {
             this.savedToken = token;
             this.currentState = LmsTokenStore.State.OK;
+        }
+
+        // 이 테스트는 연결 상태만 보므로, 연결 뒤에 따라오는 과제 요청은 보내기 전에 막는다.
+        @Override
+        public String token() throws IOException {
+            throw new IOException("과제를 받지 않는 테스트");
         }
 
         @Override

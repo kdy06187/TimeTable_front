@@ -60,7 +60,8 @@ public final class ServiceLocator {
                 new LmsTokenStore(appContext),
                 new LmsCacheStore(folder),
                 Executors.newSingleThreadExecutor(),
-                ContextCompat.getMainExecutor(appContext));
+                ContextCompat.getMainExecutor(appContext),
+                System::currentTimeMillis);
     }
 
     public static synchronized void setCourseRepositoryForTest(CourseRepository repository) {

@@ -9,6 +9,8 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * LMS 폴더에서 토큰을 뺀 나머지 파일을 다룬다. 토큰 파일은 LmsTokenStore만 읽고 지운다.
@@ -24,18 +26,19 @@ public final class LmsCacheStore {
     }
 
     private static final int SETTINGS_VERSION = 1;
+    private static final int ASSIGNMENTS_VERSION = 2;
     private static final String TOKEN_FILE = "token.bin";
     private static final String TOKEN_TEMP_FILE = "token.bin.tmp";
 
     private final File folder;
     private final File settingsFile;
-    private final File settingsTempFile;
+    private final File assignmentsFile;
     private final Gson gson = new Gson();
 
     public LmsCacheStore(File folder) {
         this.folder = folder;
         this.settingsFile = new File(folder, "settings.json");
-        this.settingsTempFile = new File(folder, "settings.json.tmp");
+        this.assignmentsFile = new File(folder, "assignments.json");
     }
 
     public SettingsResult readSettings() {
@@ -60,14 +63,37 @@ public final class LmsCacheStore {
         json.userId = settings.userId();
         json.tokenRejected = settings.tokenRejected();
 
+        return saveJson(settingsFile, json);
+    }
+
+    /** 저장된 것이 없거나 읽을 수 없으면 null. */
+    public LmsModels.AssignmentData readAssignments() {
+        if (!assignmentsFile.exists()) return null;
+
         try {
-            writeText(settingsTempFile, gson.toJson(json));
+            AssignmentsJson json =
+                    gson.fromJson(readText(assignmentsFile), AssignmentsJson.class);
+            return json == null || !json.isComplete() ? null : json.toData();
+        } catch (IOException | JsonParseException e) {
+            return null;
+        }
+    }
+
+    /** 저장하지 못하면 false. */
+    public boolean saveAssignments(LmsModels.AssignmentData data) {
+        return saveJson(assignmentsFile, AssignmentsJson.of(data));
+    }
+
+    private boolean saveJson(File target, Object json) {
+        File tempFile = new File(target.getPath() + ".tmp");
+        try {
+            writeText(tempFile, gson.toJson(json));
         } catch (IOException e) {
-            settingsTempFile.delete();
+            tempFile.delete();
             return false;
         }
-        boolean replaced = replaceFile(settingsTempFile, settingsFile);
-        if (!replaced) settingsTempFile.delete();
+        boolean replaced = replaceFile(tempFile, target);
+        if (!replaced) tempFile.delete();
         return replaced;
     }
 
@@ -113,7 +139,7 @@ public final class LmsCacheStore {
     }
 
     // 덮어쓰기가 안 되는 곳에서는 원본을 지우고 다시 한다.
-    // 그 사이에 꺼지면 "설정 없음"이 되고, 사용자가 다시 연결하면 된다.
+    // 그 사이에 꺼지면 파일이 없는 것이 되고, 다시 연결하거나 다시 받으면 된다.
     private static boolean replaceFile(File source, File target) {
         if (source.renameTo(target)) return true;
         return target.delete() && source.renameTo(target);
@@ -185,6 +211,142 @@ public final class LmsCacheStore {
         boolean isComplete() {
             return version != null && version == SETTINGS_VERSION
                     && userId != null && tokenRejected != null;
+        }
+    }
+
+    private static final class AssignmentsJson {
+        Integer version;
+        Long fetchedAt;
+        List<CourseJson> courses;
+
+        static AssignmentsJson of(LmsModels.AssignmentData data) {
+            AssignmentsJson json = new AssignmentsJson();
+            json.version = ASSIGNMENTS_VERSION;
+            json.fetchedAt = data.fetchedAt();
+            json.courses = new ArrayList<>();
+            for (LmsModels.Course course : data.courses()) {
+                json.courses.add(CourseJson.of(course));
+            }
+            return json;
+        }
+
+        boolean isComplete() {
+            if (version == null || version != ASSIGNMENTS_VERSION
+                    || fetchedAt == null || courses == null) {
+                return false;
+            }
+            for (CourseJson course : courses) {
+                if (course == null || !course.isComplete()) return false;
+            }
+            return true;
+        }
+
+        LmsModels.AssignmentData toData() {
+            List<LmsModels.Course> result = new ArrayList<>();
+            for (CourseJson course : courses) {
+                result.add(course.toCourse());
+            }
+            return new LmsModels.AssignmentData(fetchedAt, result);
+        }
+    }
+
+    private static final class CourseJson {
+        Long id;
+        String name;
+        // 학기는 모를 수 있는 값이라 빠져도 깨진 파일로 보지 않는다.
+        TermJson term;
+        Long fetchedAt;
+        List<AssignmentJson> assignments;
+
+        static CourseJson of(LmsModels.Course course) {
+            CourseJson json = new CourseJson();
+            json.id = course.id();
+            json.name = course.name();
+            json.term = TermJson.of(course.term());
+            json.fetchedAt = course.fetchedAt();
+            json.assignments = new ArrayList<>();
+            for (LmsModels.Assignment assignment : course.assignments()) {
+                json.assignments.add(AssignmentJson.of(assignment));
+            }
+            return json;
+        }
+
+        boolean isComplete() {
+            if (id == null || name == null || fetchedAt == null || assignments == null) {
+                return false;
+            }
+            for (AssignmentJson assignment : assignments) {
+                if (assignment == null || !assignment.isComplete()) return false;
+            }
+            return true;
+        }
+
+        LmsModels.Course toCourse() {
+            List<LmsModels.Assignment> result = new ArrayList<>();
+            for (AssignmentJson assignment : assignments) {
+                result.add(assignment.toAssignment());
+            }
+            LmsModels.Term knownTerm = term == null ? LmsModels.Term.UNKNOWN : term.toTerm();
+            return new LmsModels.Course(id, name, fetchedAt, result).withTerm(knownTerm);
+        }
+    }
+
+    private static final class TermJson {
+        Long id;
+        String name;
+        Long startAt;
+        Long endAt;
+
+        static TermJson of(LmsModels.Term term) {
+            TermJson json = new TermJson();
+            json.id = term.id();
+            json.name = term.name();
+            json.startAt = term.startAt();
+            json.endAt = term.endAt();
+            return json;
+        }
+
+        LmsModels.Term toTerm() {
+            return new LmsModels.Term(id, name, startAt, endAt);
+        }
+    }
+
+    private static final class AssignmentJson {
+        Long id;
+        String name;
+        List<String> submissionTypes;
+        Boolean late;
+        Boolean excused;
+        // 아래 넷은 원래 없을 수 있는 값이라 빠져도 깨진 파일로 보지 않는다.
+        Long dueAt;
+        String htmlUrl;
+        String workflowState;
+        Long submittedAt;
+
+        static AssignmentJson of(LmsModels.Assignment assignment) {
+            AssignmentJson json = new AssignmentJson();
+            json.id = assignment.id();
+            json.name = assignment.name();
+            json.submissionTypes = assignment.submissionTypes();
+            json.dueAt = assignment.dueAt();
+            json.htmlUrl = assignment.htmlUrl();
+            LmsModels.Submission submission = assignment.submission();
+            json.workflowState = submission.workflowState();
+            json.submittedAt = submission.submittedAt();
+            json.late = submission.late();
+            json.excused = submission.excused();
+            return json;
+        }
+
+        boolean isComplete() {
+            return id != null && name != null && late != null && excused != null
+                    && submissionTypes != null && !submissionTypes.contains(null);
+        }
+
+        LmsModels.Assignment toAssignment() {
+            LmsModels.Submission submission =
+                    new LmsModels.Submission(workflowState, submittedAt, late, excused);
+            return new LmsModels.Assignment(id, name, dueAt, htmlUrl, submissionTypes, submission);
         }
     }
 }

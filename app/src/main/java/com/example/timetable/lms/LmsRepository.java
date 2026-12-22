@@ -1,26 +1,32 @@
 package com.example.timetable.lms;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.Executor;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.LongSupplier;
 
 import okhttp3.HttpUrl;
-import okhttp3.ResponseBody;
 import retrofit2.Call;
-import retrofit2.Response;
 import retrofit2.Retrofit;
 import retrofit2.converter.gson.GsonConverterFactory;
 
 /**
- * LMS 연결·해제·상태 확인. 파일·키스토어·통신은 모두 배경 스레드 하나에서 차례로 하고,
+ * LMS 연결·해제·상태 확인과 과제 받기. 파일·키스토어·통신은 모두 배경 스레드 하나에서 차례로 하고,
  * 결과는 메인 실행기로 돌려준다.
  */
 public final class LmsRepository {
 
     public static final String PRODUCTION_BASE_URL = LmsUrls.PRODUCTION_BASE;
 
+    private static final long FRESH_MILLIS = 30 * 60 * 1000L;
+
     public interface TokenStore {
         void save(String token) throws IOException;
+
+        /** 저장된 토큰. 없거나 읽지 못하면 예외. */
+        String token() throws IOException;
 
         LmsTokenStore.State state();
 
@@ -56,25 +62,45 @@ public final class LmsRepository {
         void onFinished(boolean allDeleted);
     }
 
+    public interface CachedAssignmentsCallback {
+        /** @param saved 저장된 자료가 없으면 null */
+        void onLoaded(LmsModels.AssignmentData saved);
+    }
+
+    public interface RefreshCallback {
+        void onFinished(RefreshResult result);
+
+        /** 받는 사이에 연결이 바뀜. 오류가 아니다. */
+        void onCancelled();
+    }
+
     private final HttpUrl baseUrl;
     private final TokenStore tokens;
     private final LmsCacheStore cache;
     private final Executor background;
     private final Executor main;
 
-    // 연결하거나 해제할 때마다 1 오른다. 시작할 때와 다르면 늦게 온 결과이므로 버린다.
-    private final AtomicLong connectionNumber = new AtomicLong();
-    // 해제가 다른 스레드에서 바로 취소할 수 있게 둔다. 토큰을 아는 객체와 이어져 있어 끝나면 비운다.
-    private volatile Call<LmsDtos.User> pendingCheck;
+    private final LongSupplier clock;
+    private final LmsCallGuard guard = new LmsCallGuard();
+    // 만드는 데 시간이 걸려 처음 받을 때 만든다. 배경 스레드에서만 쓴다.
+    private LmsAssignmentLoader assignmentLoader;
 
-    /** @param background 스레드가 하나인 실행기. 둘 이상이면 저장과 삭제가 섞인다. */
+    /**
+     * @param background 스레드가 하나인 실행기. 둘 이상이면 저장과 삭제가 섞인다.
+     * @param clock      1970년부터 센 밀리초를 주는 시계
+     */
     public LmsRepository(HttpUrl baseUrl, TokenStore tokens, LmsCacheStore cache,
-                         Executor background, Executor main) {
+                         Executor background, Executor main, LongSupplier clock) {
         this.baseUrl = baseUrl;
         this.tokens = tokens;
         this.cache = cache;
         this.background = background;
         this.main = main;
+        this.clock = clock;
+    }
+
+    public long now() {
+        return clock.getAsLong();
     }
 
     // ============================ 상태 ============================
@@ -119,7 +145,7 @@ public final class LmsRepository {
             return;
         }
         // 배경 순서를 기다리는 동안 해제될 수도 있어 부른 순간의 번호를 기억한다.
-        long startNumber = connectionNumber.get();
+        long startNumber = guard.currentNumber();
         background.execute(() -> {
             ConnectResult result = checkAndSave(token, startNumber);
             main.execute(() -> result.deliverTo(callback));
@@ -132,14 +158,11 @@ public final class LmsRepository {
             userId = requestUserId(token, startNumber);
         } catch (Exception e) {
             // 해제하면서 요청을 끊어도 통신 오류로 보이므로 번호부터 확인한다.
-            if (connectionNumber.get() != startNumber) return ConnectResult.CANCELLED;
-            return ConnectResult.failed(kindOf(e));
+            if (!guard.isCurrent(startNumber)) return ConnectResult.CANCELLED;
+            return ConnectResult.failed(LmsError.ofException(e));
         }
 
-        // 확인과 번호 올리기를 한 번에 해야 그 사이에 끼어든 해제를 놓치지 않는다.
-        if (!connectionNumber.compareAndSet(startNumber, startNumber + 1)) {
-            return ConnectResult.CANCELLED;
-        }
+        if (!guard.advanceFrom(startNumber)) return ConnectResult.CANCELLED;
         return saveSafely(token, userId)
                 ? ConnectResult.SUCCESS
                 : ConnectResult.failed(LmsError.Kind.SAVE_FAILED);
@@ -150,14 +173,12 @@ public final class LmsRepository {
         LmsClient client = new LmsClient(new LmsUrls(baseUrl), () -> token);
         try {
             Call<LmsDtos.User> call = createApi(client).self();
-            // 취소할 수 있게 먼저 내놓고 번호를 본다. 순서가 바뀌면 그 틈의 해제를 놓친다.
-            pendingCheck = call;
-            if (connectionNumber.get() != startNumber) {
-                throw new IOException("그 사이에 해제되었습니다");
+            LmsDtos.User user = LmsResponses.bodyOf(guard.execute(call, startNumber), true);
+            if (user.id == null) {
+                throw new LmsResponses.RejectedException(LmsError.Kind.BAD_RESPONSE);
             }
-            return readUserId(call.execute());
+            return user.id;
         } finally {
-            pendingCheck = null;
             client.api().connectionPool().evictAll();
         }
     }
@@ -169,33 +190,6 @@ public final class LmsRepository {
                 .addConverterFactory(GsonConverterFactory.create())
                 .build()
                 .create(LmsApiService.class);
-    }
-
-    private static long readUserId(Response<LmsDtos.User> response) throws IOException {
-        LmsError.Kind error = LmsError.ofResponse(response.code(),
-                response.headers().get("WWW-Authenticate"),
-                response.headers().get("Content-Type"),
-                readErrorBody(response), true);
-        if (error != null) throw new RejectedResponseException(error);
-
-        LmsDtos.User user = response.body();
-        if (user == null || user.id == null) {
-            throw new RejectedResponseException(LmsError.Kind.BAD_RESPONSE);
-        }
-        return user.id;
-    }
-
-    // 본문을 읽다 끊겨도 응답 코드는 이미 받았으므로, 코드만으로 분류하게 null을 준다.
-    private static String readErrorBody(Response<?> response) throws IOException {
-        ResponseBody body = response.errorBody();
-        return body == null ? null : body.string();
-    }
-
-    private static LmsError.Kind kindOf(Exception error) {
-        if (error instanceof RejectedResponseException) {
-            return ((RejectedResponseException) error).kind;
-        }
-        return LmsError.ofException(error);
     }
 
     private boolean saveSafely(String token, long userId) {
@@ -240,13 +234,193 @@ public final class LmsRepository {
         if (before != null) cache.saveSettings(before);
     }
 
+    // ============================ 과제 ============================
+
+    /** 연결 상태와 상관없이 휴대폰에 저장된 자료를 준다. */
+    public void loadCachedAssignments(CachedAssignmentsCallback callback) {
+        long startNumber = guard.currentNumber();
+        background.execute(() -> {
+            LmsModels.AssignmentData saved = readSavedSafely();
+            // 읽은 뒤에 해제되었으면 이미 지운 자료이므로 돌려주지 않는다.
+            main.execute(() -> callback.onLoaded(guard.isCurrent(startNumber) ? saved : null));
+        });
+    }
+
+    private LmsModels.AssignmentData readSavedSafely() {
+        try {
+            return cache.readAssignments();
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** 받은 지 30분이 지났는지. 휴대폰 시계를 되돌려 받은 시각이 미래가 된 것도 오래된 것으로 본다. */
+    public boolean isStale(LmsModels.AssignmentData data) {
+        if (data.fetchedAt() == LmsModels.NEVER) return true;
+        long age = now() - data.fetchedAt();
+        return age < 0 || age >= FRESH_MILLIS;
+    }
+
+    /** @param force false이면 받은 지 30분이 지났을 때만 받는다 */
+    public void refreshAssignments(boolean force, RefreshCallback callback) {
+        long startNumber = guard.currentNumber();
+        background.execute(() -> {
+            RefreshResult result = refreshSafely(force, startNumber);
+            main.execute(() -> {
+                // 다 받은 뒤 화면에 전하기 직전에 해제될 수도 있다.
+                if (result == null || !guard.isCurrent(startNumber)) {
+                    callback.onCancelled();
+                } else {
+                    callback.onFinished(result);
+                }
+            });
+        });
+    }
+
+    /** 취소되었으면 null. */
+    private RefreshResult refreshSafely(boolean force, long startNumber) {
+        try {
+            return refresh(force, startNumber);
+        } catch (LmsCallGuard.CancelledException e) {
+            return null;
+        } catch (RuntimeException e) {
+            // 콜백이 오지 않으면 화면이 "받는 중"에 갇히므로 예상 못 한 오류도 결과로 바꾼다.
+            return new RefreshResult(readStatusSafely(), readSavedSafely(),
+                    Collections.emptyList(), LmsError.Kind.BAD_RESPONSE);
+        }
+    }
+
+    private RefreshResult refresh(boolean force, long startNumber)
+            throws LmsCallGuard.CancelledException {
+        guard.check(startNumber);
+        LmsModels.AssignmentData saved = cache.readAssignments();
+        Status status = readStatus();
+        if (status != Status.CONNECTED) {
+            return new RefreshResult(status, saved, Collections.emptyList(), null);
+        }
+        if (!force && saved != null && !isStale(saved)) {
+            return new RefreshResult(status, saved, saved.neverReceivedNames(), null);
+        }
+
+        List<LmsModels.Course> courses;
+        try {
+            courses = assignmentLoader().loadCourses(startNumber);
+        } catch (Exception e) {
+            LmsError.Kind error = courseListError(errorOrCancel(e, startNumber));
+            rejectTokenIfExpired(error, startNumber);
+            return new RefreshResult(statusAfter(error), saved, Collections.emptyList(), error);
+        }
+        return refreshCourses(courses, saved, startNumber);
+    }
+
+    private RefreshResult refreshCourses(List<LmsModels.Course> courses,
+                                         LmsModels.AssignmentData saved, long startNumber)
+            throws LmsCallGuard.CancelledException {
+        // 활성 과목만 새로 담으므로, 빠진 과목의 예전 자료는 여기서 사라진다.
+        List<LmsModels.Course> merged = new ArrayList<>();
+        List<String> failedNames = new ArrayList<>();
+        LmsError.Kind stopError = null;
+
+        for (LmsModels.Course course : courses) {
+            LmsModels.Course received = null;
+            if (stopError == null) {
+                try {
+                    received = receive(course, startNumber);
+                } catch (Exception e) {
+                    LmsError.Kind error = errorOrCancel(e, startNumber);
+                    if (stopsEverything(error)) {
+                        stopError = error;
+                    } else {
+                        failedNames.add(course.name());
+                    }
+                }
+            }
+            merged.add(received != null ? received : savedOrEmpty(saved, course));
+        }
+
+        long lastFinished = saved == null ? LmsModels.NEVER : saved.fetchedAt();
+        // 중간에 멈췄으면 시각을 그대로 두어, 다음에 열 때 나머지를 다시 받게 한다.
+        long fetchedAt = stopError == null ? now() : lastFinished;
+        LmsModels.AssignmentData data = new LmsModels.AssignmentData(fetchedAt, merged);
+
+        guard.check(startNumber);
+        boolean stored = cache.saveAssignments(data);
+        rejectTokenIfExpired(stopError, startNumber);
+        LmsError.Kind error =
+                stopError == null && !stored ? LmsError.Kind.SAVE_FAILED : stopError;
+        return new RefreshResult(statusAfter(error), data, failedNames, error);
+    }
+
+    private LmsModels.Course receive(LmsModels.Course course, long startNumber) throws Exception {
+        List<LmsModels.Assignment> assignments =
+                assignmentLoader().loadAssignments(course.id(), startNumber);
+        return course.withAssignments(now(), assignments);
+    }
+
+    // 예전 자료도 없으면 빈 채로 남겨, "과제 없음"이 아니라 "받지 못함"으로 보이게 한다.
+    private static LmsModels.Course savedOrEmpty(LmsModels.AssignmentData saved,
+                                                 LmsModels.Course course) {
+        LmsModels.Course previous = saved == null ? null : saved.findCourse(course.id());
+        // 학기는 방금 받은 과목 목록에 들어 있으므로 새 값을 쓴다.
+        return previous != null ? previous.withTerm(course.term()) : course;
+    }
+
+    private LmsAssignmentLoader assignmentLoader() {
+        if (assignmentLoader == null) {
+            LmsUrls urls = new LmsUrls(baseUrl);
+            LmsClient client = new LmsClient(urls, tokens::token);
+            assignmentLoader = new LmsAssignmentLoader(createApi(client), urls, guard);
+        }
+        return assignmentLoader;
+    }
+
+    // 해제하면서 끊긴 요청은 통신 오류로 보이므로 번호부터 확인한다.
+    private LmsError.Kind errorOrCancel(Exception e, long startNumber)
+            throws LmsCallGuard.CancelledException {
+        guard.check(startNumber);
+        return LmsError.ofException(e);
+    }
+
+    // "이 과목은 볼 수 없습니다" 같은 문구는 과목 목록에는 맞지 않는다.
+    private static LmsError.Kind courseListError(LmsError.Kind error) {
+        boolean aboutOneCourse = error == LmsError.Kind.NO_PERMISSION
+                || error == LmsError.Kind.NOT_FOUND;
+        return aboutOneCourse ? LmsError.Kind.BAD_RESPONSE : error;
+    }
+
+    /** 다음 과목을 요청해도 똑같이 실패할 오류인지. */
+    private static boolean stopsEverything(LmsError.Kind error) {
+        switch (error) {
+            case TOKEN_EXPIRED:
+            case TOO_MANY:
+            case OFFLINE:
+            case UNSAFE_CONNECTION:
+            case STORAGE:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    // 토큰과 받은 자료는 남긴다. 같은 사용자가 다시 연결하면 이어서 쓴다.
+    private void rejectTokenIfExpired(LmsError.Kind error, long startNumber)
+            throws LmsCallGuard.CancelledException {
+        if (error != LmsError.Kind.TOKEN_EXPIRED) return;
+        guard.check(startNumber);
+        markRejected(cache.readSettings().settings());
+    }
+
+    private static Status statusAfter(LmsError.Kind error) {
+        if (error == LmsError.Kind.TOKEN_EXPIRED) return Status.NEEDS_RECONNECT;
+        if (error == LmsError.Kind.STORAGE) return Status.STORAGE_ERROR;
+        return Status.CONNECTED;
+    }
+
     // ============================ 해제 ============================
 
     public void disconnect(DisconnectCallback callback) {
-        // 배경 스레드가 토큰 확인 응답을 기다리는 중일 수 있어, 번호와 취소는 지금 바로 한다.
-        connectionNumber.incrementAndGet();
-        Call<LmsDtos.User> check = pendingCheck;
-        if (check != null) check.cancel();
+        // 배경 스레드가 LMS 응답을 기다리는 중일 수 있어, 번호와 취소는 지금 바로 한다.
+        guard.cancelAll();
 
         background.execute(() -> {
             boolean tokenGone = clearToken();
@@ -296,13 +470,39 @@ public final class LmsRepository {
         }
     }
 
-    /** 응답은 왔지만 연결할 수 없음. 응답 내용은 담지 않는다. */
-    private static final class RejectedResponseException extends IOException {
-        private final LmsError.Kind kind;
+    /** 과제를 받은 결과. */
+    public static final class RefreshResult {
+        private final Status status;
+        private final LmsModels.AssignmentData data;
+        private final List<String> failedCourseNames;
+        private final LmsError.Kind error;
 
-        RejectedResponseException(LmsError.Kind kind) {
-            super("LMS가 요청을 받아들이지 않았습니다");
-            this.kind = kind;
+        private RefreshResult(Status status, LmsModels.AssignmentData data,
+                              List<String> failedCourseNames, LmsError.Kind error) {
+            this.status = status;
+            this.data = data;
+            this.failedCourseNames = Collections.unmodifiableList(failedCourseNames);
+            this.error = error;
+        }
+
+        /** 받기가 끝난 뒤의 연결 상태. 토큰이 거절되었으면 NEEDS_RECONNECT. */
+        public Status status() {
+            return status;
+        }
+
+        /** 새로 받은 과목과 예전 자료를 합친 것. 보여 줄 자료가 전혀 없으면 null. */
+        public LmsModels.AssignmentData data() {
+            return data;
+        }
+
+        /** 하나씩 따로 실패한 과목. 멈춘 오류 때문에 받지 못한 과목은 넣지 않는다. */
+        public List<String> failedCourseNames() {
+            return failedCourseNames;
+        }
+
+        /** 받기를 멈추게 했거나 저장하지 못한 오류. 없으면 null. */
+        public LmsError.Kind error() {
+            return error;
         }
     }
 }
