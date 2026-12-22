@@ -139,6 +139,16 @@ public final class CalendarBarLayout {
         return Math.max(1, levels);
     }
 
+    /**
+     * 막대 두 층(일정 하나, 마감 하나)이 온전히 들어가는 날짜 칸의 최소 높이(px).
+     * @param bottomGap 마지막 층 아래에 비워 둘 높이. 오늘 테두리가 막대와 겹치지 않게 한다
+     */
+    public static int minCellHeight(float barTop, float barHeight, float barSpacing, float bottomGap) {
+        float height = barTop + (barHeight * 2) + barSpacing + bottomGap;
+        // 버림하면 1px이 모자라 한 층만 들어갈 수 있다.
+        return (int) Math.ceil(height);
+    }
+
     public static int daysInMonth(int year, int month) {
         Calendar calendar = Calendar.getInstance();
         calendar.clear();

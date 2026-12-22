@@ -10,6 +10,7 @@ import android.util.AttributeSet;
 import android.util.TypedValue;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 
 import androidx.core.content.ContextCompat;
 
@@ -28,6 +29,8 @@ import java.util.Map;
 public class CustomCalendarView extends View {
     // 막대 글자는 시스템 글꼴을 키워도 기본 크기의 이 배수까지만 커진다.
     private static final float BAR_TEXT_MAX_SCALE = 1.3f;
+    // 요일 1줄 + 날짜 최대 6줄
+    private static final int ROWS = 7;
 
     private Paint linePaint; // 격자 선
     private Paint textPaint; // 날짜 텍스트
@@ -69,6 +72,12 @@ public class CustomCalendarView extends View {
     private float cellWidth;
     private float cellHeight;
 
+    private final int touchSlop;
+    private float downX;
+    private float downY;
+    // 손을 댄 뒤 아직 움직이지 않아, 떼면 누른 것으로 볼지
+    private boolean tapPending;
+
     // 현재 월과 연도 정보
     private Calendar calendar = Calendar.getInstance();
     // 일정 데이터를 저장할 리스트
@@ -91,6 +100,7 @@ public class CustomCalendarView extends View {
     //=========================== 생성자===========================
     public CustomCalendarView(Context context, AttributeSet attrs){
         super(context,attrs);
+        touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         initPaints();
         loadDimens();
         loadColors();
@@ -223,15 +233,35 @@ public class CustomCalendarView extends View {
         updateDateGeometry();
         updateBarGeometry();
         loadColors();
+        // 막대 높이가 달라지면 필요한 칸 높이도 달라진다.
+        requestLayout();
         invalidate();
     }
 
     //========================= 화면 크기 계산====================
+    // 칸이 너무 낮으면 막대가 다음 주 칸으로 넘치므로, 받은 높이가 모자라면 더 크게 잡고 스크롤에 맡긴다.
+    @Override
+    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec){
+        int width = getDefaultSize(getSuggestedMinimumWidth(), widthMeasureSpec);
+        int height = minHeight();
+        // 스크롤 뷰는 먼저 높이를 정하지 않고 재므로, 그때는 최소 높이를 알려 준다.
+        if (MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.UNSPECIFIED) {
+            height = Math.max(height, MeasureSpec.getSize(heightMeasureSpec));
+        }
+        setMeasuredDimension(width, height);
+    }
+
+    private int minHeight(){
+        // 테두리 선은 좌표 양쪽으로 절반씩 퍼진다.
+        float todayBorderSpace = todayBorderInset + (todayBorderPaint.getStrokeWidth() / 2f);
+        return ROWS * CalendarBarLayout.minCellHeight(barTop, barHeight, barSpacing, todayBorderSpace);
+    }
+
     @Override
     protected void onSizeChanged(int w,int h,int oldw,int oldh){
         super.onSizeChanged(w,h,oldw,oldh);
         cellWidth = w/7f; // 가로 7칸
-        cellHeight = h / 7f; // 세로 7줄: 요일 1줄 + 날짜 최대 6줄
+        cellHeight = h / (float) ROWS;
     }
     //================== 데이터 주입 (프래그먼트에서 호출)=====================
     public void setSchedules(List<Schedule> schedules){
@@ -268,36 +298,60 @@ public class CustomCalendarView extends View {
     //================ 터치 이벤트 처리 (날짜 클릭 감지)==========================
     @Override
     public boolean onTouchEvent(MotionEvent event){
-        if(event.getAction()==MotionEvent.ACTION_DOWN){
-            float x = event.getX();
-            float y = event.getY();
-
-            // 클릭한 행과 열 계산
-            int col = (int) (x / cellWidth);
-            int row = (int) (y / cellHeight);
-
-
-            if (row == 0) return true;
-
-            // 달력에서의 위치 계산
-            calendar.set(Calendar.DAY_OF_MONTH, 1);
-            int offset = calendar.get(Calendar.DAY_OF_WEEK) - 1;
-            int maxDays = calendar.getActualMaximum(Calendar.DAY_OF_MONTH);
-
-            // 누른 칸의 날짜 계산
-            int cellIndex= ((row-1) * 7) + col;
-            int clickedDay = cellIndex - offset + 1;
-            // 유효한 날짜인지 확인
-            if(clickedDay >= 1 && clickedDay <= maxDays){
-                if(dateClickListener != null){
-                    int year = calendar.get(Calendar.YEAR);
-                    int month = calendar.get(Calendar.MONTH) + 1;
-                    dateClickListener.onDateClick(year,month,clickedDay);
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                downX = event.getX();
+                downY = event.getY();
+                tapPending = true;
+                return true;
+            case MotionEvent.ACTION_MOVE:
+                if (movedFromDown(event)) tapPending = false;
+                return true;
+            case MotionEvent.ACTION_UP:
+                boolean tapped = tapPending && !movedFromDown(event);
+                tapPending = false;
+                if (tapped) {
+                    performClick();
+                    openDateAt(downX, downY);
                 }
-            }
-            return true;
+                return true;
+            case MotionEvent.ACTION_POINTER_DOWN: // 두 손가락 동작은 날짜 누르기가 아니다.
+            case MotionEvent.ACTION_CANCEL: // 스크롤 뷰가 동작을 가져갔다.
+                tapPending = false;
+                return true;
+            default:
+                return super.onTouchEvent(event);
         }
-        return super.onTouchEvent(event);
+    }
+
+    private boolean movedFromDown(MotionEvent event){
+        return Math.hypot(event.getX() - downX, event.getY() - downY) >= touchSlop;
+    }
+
+    private void openDateAt(float x, float y){
+        // 음수를 정수로 바꾸면 0이 되어 첫 칸으로 잘못 읽히므로 먼저 거른다.
+        if (x < 0 || y < 0) return;
+        // 클릭한 행과 열 계산
+        int col = (int) (x / cellWidth);
+        int row = (int) (y / cellHeight);
+        if (row == 0 || row >= ROWS || col >= 7) return;
+
+        // 달력에서의 위치 계산
+        calendar.set(Calendar.DAY_OF_MONTH, 1);
+        int offset = calendar.get(Calendar.DAY_OF_WEEK) - 1;
+        int maxDays = calendar.getActualMaximum(Calendar.DAY_OF_MONTH);
+
+        // 누른 칸의 날짜 계산
+        int cellIndex= ((row-1) * 7) + col;
+        int clickedDay = cellIndex - offset + 1;
+        // 유효한 날짜인지 확인
+        if(clickedDay >= 1 && clickedDay <= maxDays){
+            if(dateClickListener != null){
+                int year = calendar.get(Calendar.YEAR);
+                int month = calendar.get(Calendar.MONTH) + 1;
+                dateClickListener.onDateClick(year,month,clickedDay);
+            }
+        }
     }
 
     // ====================그리기 로직==========================================

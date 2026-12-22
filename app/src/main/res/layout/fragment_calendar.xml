@@ -71,12 +71,20 @@
     </LinearLayout>
 
 
-    <!-- 높이 0 + weight: 위 두 줄을 뺀 나머지를 모두 쓴다 -->
-    <com.example.timetable.utils.CustomCalendarView
-        android:id="@+id/custom_calendar"
+    <!-- 높이 0 + weight: 위 두 줄을 뺀 나머지를 모두 쓴다. 달력이 그보다 클 때만 스크롤된다 -->
+    <ScrollView
+        android:id="@+id/scroll_calendar"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1" />
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:fillViewport="true">
+
+        <com.example.timetable.utils.CustomCalendarView
+            android:id="@+id/custom_calendar"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+    </ScrollView>
      </LinearLayout>
 
     <com.google.android.material.floatingactionbutton.FloatingActionButton

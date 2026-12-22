@@ -125,6 +125,10 @@ public class CalendarFragment extends Fragment {
         btnNextMonth.setOnClickListener(v -> moveMonth(scheduleViewModel.getDisplayedMonth().next()));
         view.findViewById(R.id.btn_semester_period).setOnClickListener(v -> openFullScreen(new SemesterPeriodFragment()));
 
+        ScrollView scrollCalendar = view.findViewById(R.id.scroll_calendar);
+        scrollCalendar.addOnLayoutChangeListener((v, left, top, right, bottom,
+                oldLeft, oldTop, oldRight, oldBottom) -> keepLastWeekAboveAddButton(scrollCalendar));
+
         //======================================================================================
         fabAddSchedule = view.findViewById(R.id.fab_add_schedule);
         fabAddSchedule.setOnClickListener(v -> {
@@ -164,6 +168,16 @@ public class CalendarFragment extends Fragment {
 
 
     }
+    // 달력이 스크롤될 때만 아래를 비운다. 늘 비우면 다 보이는 세로 화면에서 달력이 작아진다.
+    private void keepLastWeekAboveAddButton(ScrollView scrollCalendar) {
+        boolean scrolls = customCalendarView.getHeight() > scrollCalendar.getHeight();
+        int space = scrolls
+                ? getResources().getDimensionPixelSize(R.dimen.cal_scroll_bottom_space) : 0;
+        if (scrollCalendar.getPaddingBottom() == space) return;
+        // 배치하는 도중에 여백을 바꾸면 무시될 수 있어 다음 차례로 미룬다.
+        scrollCalendar.post(() -> scrollCalendar.setPadding(0, 0, 0, space));
+    }
+
     // 일정 입력 화면이 열려 있으면 그 화면이 달력을 덮으므로 그 위에 띄우고, 아니면 FAB 바로 위에 띄운다.
     private void showErrorMessage(String message) {
         Fragment fullScreen = requireActivity().getSupportFragmentManager()
