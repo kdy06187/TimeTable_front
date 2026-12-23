@@ -5,6 +5,7 @@ import com.example.timetable.library.LibraryException.Reason;
 import com.example.timetable.library.LibraryNames;
 import com.example.timetable.library.LibraryNode;
 import com.example.timetable.library.LibraryState;
+import com.example.timetable.library.LibraryTree.Sort;
 import com.example.timetable.lms.LmsModels.Attachment;
 
 import java.util.List;
@@ -34,6 +35,17 @@ public final class LibraryText {
     /** "2.4MB · 12월 22일" */
     public static String fileInfo(LibraryNode file, long now) {
         return size(file.size()) + " · " + AssignmentText.date(file.addedAt(), now);
+    }
+
+    public static String sortName(Sort sort) {
+        switch (sort) {
+            case RECENT:
+                return "최근순";
+            case SIZE:
+                return "큰 순";
+            default:
+                return "이름순";
+        }
     }
 
     /** 화면 읽기용. "강의자료, 폴더, 3개" */
@@ -93,9 +105,11 @@ public final class LibraryText {
         }
     }
 
-    public static String deleteQuestion(LibraryNode node, int count) {
-        String inside = count > 1 ? " (안에 든 것까지 모두 " + count + "개)" : "";
-        return node.name() + inside
+    /** @param count 지울 것과 그 안에 든 것까지 모두 몇 개인지 */
+    public static String deleteQuestion(List<LibraryNode> nodes, int count) {
+        String what = nodes.size() == 1 ? nodes.get(0).name() : nodes.size() + "개";
+        String inside = count > nodes.size() ? " (안에 든 것까지 모두 " + count + "개)" : "";
+        return what + inside
                 + "\n\n자료함에서만 지워지고, LMS의 자료는 그대로입니다. 되돌릴 수 없습니다.";
     }
 

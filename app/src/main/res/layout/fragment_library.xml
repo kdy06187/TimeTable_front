@@ -34,6 +34,11 @@
             android:maxLines="2" />
 
         <ImageButton
+            android:id="@+id/btn_library_layout"
+            style="@style/Widget.TimeTable.IconButton"
+            android:visibility="gone" />
+
+        <ImageButton
             android:id="@+id/btn_library_more"
             style="@style/Widget.TimeTable.IconButton"
             android:src="@drawable/ic_more_vert"
@@ -162,6 +167,7 @@
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/layout_library_add"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
@@ -191,6 +197,73 @@
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:text="파일 넣기" />
+        </LinearLayout>
+
+        <!-- 고르는 중에만 위 버튼들 대신 보인다 -->
+        <LinearLayout
+            android:id="@+id/layout_library_pick"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="@dimen/space_l"
+            android:paddingVertical="@dimen/space_s"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/tv_library_pick_notice"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/space_s"
+                android:textSize="@dimen/text_label"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:accessibilityLiveRegion="polite"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:baselineAligned="false">
+
+                <Button
+                    android:id="@+id/btn_library_pick_move"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:minHeight="@dimen/touch_min"
+                    android:layout_marginEnd="@dimen/space_s"
+                    android:paddingHorizontal="@dimen/space_xs"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="옮기기" />
+
+                <Button
+                    android:id="@+id/btn_library_pick_share"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:minHeight="@dimen/touch_min"
+                    android:layout_marginEnd="@dimen/space_s"
+                    android:paddingHorizontal="@dimen/space_xs"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="공유" />
+
+                <Button
+                    android:id="@+id/btn_library_pick_delete"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:minHeight="@dimen/touch_min"
+                    android:paddingHorizontal="@dimen/space_xs"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:textColor="@color/library_delete_text"
+                    android:text="삭제" />
+            </LinearLayout>
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>

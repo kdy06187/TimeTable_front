@@ -48,15 +48,32 @@ public final class LibraryFiles {
         return start(context, intent);
     }
 
-    /** 이 파일 하나를 읽을 권한만 주고, 보낼 앱을 고르는 창을 띄운다. 띄우지 못하면 false. */
-    public static boolean share(Context context, File file, String displayName) {
-        Uri uri = addressOf(context, file, displayName);
-        Intent send = new Intent(Intent.ACTION_SEND)
-                .setType(typeOf(displayName))
-                .putExtra(Intent.EXTRA_STREAM, uri)
+    /**
+     * 이 파일들을 읽을 권한만 주고, 보낼 앱을 고르는 창을 띄운다. 띄우지 못하면 false.
+     *
+     * @param files        하나 이상
+     * @param displayNames files와 같은 순서의 이름
+     */
+    public static boolean share(Context context, List<File> files, List<String> displayNames) {
+        ArrayList<Uri> uris = new ArrayList<>();
+        List<String> types = new ArrayList<>();
+        for (int i = 0; i < files.size(); i++) {
+            uris.add(addressOf(context, files.get(i), displayNames.get(i)));
+            types.add(typeOf(displayNames.get(i)));
+        }
+
+        Intent send = new Intent().setType(MimeTypes.common(types))
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        if (uris.size() == 1) {
+            send.setAction(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris.get(0));
+        } else {
+            send.setAction(Intent.ACTION_SEND_MULTIPLE)
+                    .putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
+        }
         // 읽기 권한은 EXTRA_STREAM이 아니라 ClipData에 든 주소에 붙는다.
-        send.setClipData(ClipData.newRawUri(displayName, uri));
+        ClipData clips = ClipData.newRawUri(displayNames.get(0), uris.get(0));
+        for (Uri uri : uris.subList(1, uris.size())) clips.addItem(new ClipData.Item(uri));
+        send.setClipData(clips);
         ComponentName[] ourselves = {new ComponentName(context, ShareActivity.class)};
         Intent chooser = Intent.createChooser(send, null)
                 .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, ourselves);

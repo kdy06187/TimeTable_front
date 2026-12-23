@@ -24,6 +24,15 @@ import java.util.function.Supplier;
  */
 public final class LibraryTree {
 
+    /** 파일을 보일 순서. 폴더에는 적용하지 않는다. */
+    public enum Sort {
+        NAME,
+        /** 나중에 넣은 것부터 */
+        RECENT,
+        /** 큰 것부터 */
+        SIZE
+    }
+
     /** 과목이나 기타 아래에 만들 수 있는 폴더 단계. */
     static final int MAX_DEPTH = 10;
     static final String ETC_ID = "etc";
@@ -94,6 +103,20 @@ public final class LibraryTree {
         List<LibraryNode> children = childrenByParent.get(folderId);
         return children == null ? Collections.emptyList()
                 : Collections.unmodifiableList(children);
+    }
+
+    /**
+     * 폴더는 늘 같은 순서로 먼저 오고, 파일만 고른 순서로 늘어놓는다.
+     *
+     * @param folderId 첫 화면이면 null
+     */
+    public List<LibraryNode> children(String folderId, Sort sort) {
+        List<LibraryNode> folders = new ArrayList<>();
+        List<LibraryNode> files = new ArrayList<>();
+        for (LibraryNode child : children(folderId)) (child.isFile() ? files : folders).add(child);
+        files.sort((a, b) -> compareFiles(a, b, sort));
+        folders.addAll(files);
+        return folders;
     }
 
     /** 첫 화면 바로 아래 폴더부터 자기 자신까지. 없는 항목이면 비어 있다. */
@@ -498,6 +521,18 @@ public final class LibraryTree {
             default:
                 return 0;
         }
+    }
+
+    private static int compareFiles(LibraryNode a, LibraryNode b, Sort sort) {
+        int bySort = 0;
+        if (sort == Sort.RECENT) bySort = Long.compare(b.addedAt(), a.addedAt());
+        if (sort == Sort.SIZE) bySort = Long.compare(sizeOf(b), sizeOf(a));
+        return bySort != 0 ? bySort : compareFileNames(a.name(), b.name());
+    }
+
+    // 망가진 목록에서 온 파일은 크기가 없을 수 있다.
+    private static long sizeOf(LibraryNode file) {
+        return file.size() == null ? 0 : file.size();
     }
 
     // 확장자까지 한꺼번에 비교하면 "정리 (2).pdf"가 "정리.pdf"보다 앞에 온다.

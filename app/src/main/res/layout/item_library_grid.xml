@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 아이콘 보기의 한 칸 -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/layout_library_open"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_margin="2dp"
+    android:minHeight="@dimen/library_cell_min_height"
+    android:background="@drawable/bg_library_cell"
+    android:foreground="?attr/selectableItemBackground"
+    android:clickable="true"
+    android:focusable="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:gravity="center_horizontal"
+        android:paddingHorizontal="@dimen/space_xs"
+        android:paddingTop="@dimen/space_m"
+        android:paddingBottom="@dimen/space_s">
+
+        <ImageView
+            android:id="@+id/img_library_kind"
+            android:layout_width="@dimen/library_cell_icon"
+            android:layout_height="@dimen/library_cell_icon"
+            android:importantForAccessibility="no"
+            app:tint="?attr/colorOnSurface" />
+
+        <TextView
+            android:id="@+id/tv_library_name"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_xs"
+            android:gravity="center_horizontal"
+            android:maxLines="2"
+            android:ellipsize="end"
+            android:textSize="@dimen/text_label"
+            android:textColor="?attr/colorOnSurface" />
+
+        <TextView
+            android:id="@+id/tv_library_info"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_horizontal"
+            android:textSize="@dimen/text_caption"
+            android:textColor="?attr/colorOnSurfaceVariant" />
+    </LinearLayout>
+
+    <ImageView
+        android:id="@+id/img_library_check"
+        android:layout_width="@dimen/library_check"
+        android:layout_height="@dimen/library_check"
+        android:layout_margin="@dimen/space_xs"
+        android:layout_gravity="top|start"
+        android:padding="@dimen/space_xs"
+        android:background="@drawable/bg_library_check"
+        android:importantForAccessibility="no"
+        android:visibility="gone"
+        app:tint="?attr/colorOnPrimary" />
+</FrameLayout>

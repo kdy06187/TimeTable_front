@@ -41,7 +41,7 @@
             </intent-filter>
         </activity>
 
-        <!-- 사용자가 고른 자료함 파일 하나만 읽기 권한을 붙여 다른 앱에 준다 -->
+        <!-- 사용자가 고른 자료함 파일만 읽기 권한을 붙여 다른 앱에 준다 -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

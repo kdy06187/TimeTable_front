@@ -115,6 +115,11 @@ public final class LibraryRepository {
         return store.fileOf(node);
     }
 
+    /** 파일의 내용이 지금도 온전히 있는지. 디스크를 보므로 많은 파일에는 쓰지 않는다. */
+    public boolean hasWholeContent(LibraryNode node) {
+        return store.hasWholeContent(node);
+    }
+
     // ============================ 바꾸기 ============================
 
     /** 저장에 성공해야 화면의 나무도 바뀐다. */

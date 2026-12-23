@@ -10,6 +10,9 @@ import com.example.timetable.viewmodel.LibraryViewModel;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.function.Consumer;
 
 /** 자료함 파일을 다른 앱으로 열거나 공유하고, 그때 필요한 확인 창을 띄운다. */
@@ -55,16 +58,19 @@ public final class LibraryFileOpener {
                 .setTitle("이 파일을 열 수 있는 앱이 없습니다")
                 .setMessage("다른 앱으로 공유할 수 있습니다.")
                 .setNegativeButton("닫기", null)
-                .setPositiveButton("공유", (d, which) -> share(node))
+                .setPositiveButton("공유", (d, which) -> share(Collections.singletonList(node)))
                 .show();
     }
 
-    public void share(LibraryNode node) {
-        File file = viewModel.fileToOpen(node);
-        if (file == null) return;
-        if (!LibraryFiles.share(context, file, node.name())) {
-            showMessage.accept("공유할 앱을 고르는 창을 열지 못했습니다.");
-        }
+    /** 보낼 앱을 고르는 창을 띄웠으면 true. 하나라도 보낼 수 없으면 모두 보내지 않는다. */
+    public boolean share(List<LibraryNode> nodes) {
+        List<File> files = viewModel.filesToShare(nodes);
+        if (files == null) return false;
+        List<String> names = new ArrayList<>();
+        for (LibraryNode node : nodes) names.add(node.name());
+        boolean opened = LibraryFiles.share(context, files, names);
+        if (!opened) showMessage.accept("공유할 앱을 고르는 창을 열지 못했습니다.");
+        return opened;
     }
 
     public boolean isDialogShowing() {

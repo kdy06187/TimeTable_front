@@ -18,6 +18,7 @@ import com.example.timetable.library.LibraryTree;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.Consumer;
@@ -34,13 +35,19 @@ public final class FolderPicker {
     // 화면이 먼저 사라지면 창이 남지 않도록, 돌려받은 창을 부른 쪽이 닫아야 한다.
     public static AlertDialog showForImport(Context context, LibraryTree tree,
                                             Consumer<String> onPicked) {
-        return show(context, "어디에 넣을까요?", tree, null, onPicked);
+        return show(context, "어디에 넣을까요?", tree, Collections.emptyList(), null,
+                onPicked);
     }
 
-    /** 자기 안으로는 옮길 수 없어 옮기는 폴더와 그 안은 보이지 않는다. */
-    public static AlertDialog showForMove(Context context, LibraryTree tree, LibraryNode moving,
+    /**
+     * 자기 안으로는 옮길 수 없어 옮기는 폴더와 그 안은 보이지 않는다.
+     *
+     * @param currentFolderId 옮길 것이 지금 든 폴더. 보이지만 고를 수 없다
+     */
+    public static AlertDialog showForMove(Context context, LibraryTree tree,
+                                          Collection<String> movingIds, String currentFolderId,
                                           Consumer<String> onPicked) {
-        return show(context, "어디로 옮길까요?", tree, moving, onPicked);
+        return show(context, "어디로 옮길까요?", tree, movingIds, currentFolderId, onPicked);
     }
 
     /** 취소나 뒤로 가기로 닫으면 onCancelled를 부른다. 폴더는 돌려받은 창에 따로 채운다. */
@@ -87,10 +94,9 @@ public final class FolderPicker {
     }
 
     private static AlertDialog show(Context context, String title, LibraryTree tree,
-                                    @Nullable LibraryNode moving, Consumer<String> onPicked) {
-        List<LibraryNode> folders = tree.foldersExcept(moving == null
-                ? Collections.emptyList() : Collections.singleton(moving.id()));
-        String currentFolderId = moving == null ? null : moving.parentId();
+                                    Collection<String> excludedIds,
+                                    @Nullable String currentFolderId, Consumer<String> onPicked) {
+        List<LibraryNode> folders = tree.foldersExcept(excludedIds);
         PlaceAdapter adapter = new PlaceAdapter(context, tree, folders, currentFolderId);
         return new MaterialAlertDialogBuilder(context)
                 .setTitle(title)

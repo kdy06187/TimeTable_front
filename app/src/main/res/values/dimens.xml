@@ -27,6 +27,9 @@
     <dimen name="list_row_height">56dp</dimen>
     <dimen name="top_bar_height">56dp</dimen>
     <dimen name="divider">1dp</dimen>
+    <dimen name="library_cell_min_height">116dp</dimen>
+    <dimen name="library_cell_icon">40dp</dimen>
+    <dimen name="library_check">24dp</dimen>
 
     <!-- 시간 휠: 세 줄이 보이고 가운데 줄이 고른 값이다 (높이 = 줄 높이 x 3) -->
     <dimen name="time_wheel_row_height">48dp</dimen>

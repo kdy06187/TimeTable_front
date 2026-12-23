@@ -157,7 +157,8 @@ public final class LibraryStore {
         return damaged;
     }
 
-    private boolean hasWholeContent(LibraryNode node) {
+    /** 내용이 있고 크기가 목록과 같은지. 지금 디스크를 본다. */
+    boolean hasWholeContent(LibraryNode node) {
         File file = fileOf(node);
         return file != null && node.size() != null
                 && disk.exists(file) && disk.length(file) == node.size();
