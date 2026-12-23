@@ -1,7 +1,6 @@
 package com.example.timetable.ui.fragment;
 
 import android.os.Bundle;
-import android.text.method.LinkMovementMethod;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -9,15 +8,20 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.view.ViewCompat;
+import androidx.lifecycle.ViewModelProvider;
 
 import com.example.timetable.R;
+import com.example.timetable.lms.LmsModels.Attachment;
 import com.example.timetable.lms.LmsModels.CourseNotice;
 import com.example.timetable.lms.LmsModels.Notice;
 import com.example.timetable.lms.NoticeRules;
-import com.example.timetable.ui.NoticeBodyText;
+import com.example.timetable.utils.LibraryText;
 import com.example.timetable.utils.NoticeText;
+import com.example.timetable.viewmodel.AttachmentState;
+import com.example.timetable.viewmodel.AttachmentViewModel;
 import com.example.timetable.viewmodel.NoticesState;
+
+import java.util.List;
 
 /** 공지 하나를 읽는 전체 화면. 새로 받지 않고 이미 받은 자료를 보여 준다. */
 public class NoticeDetailFragment extends LmsDetailFragment {
@@ -26,6 +30,7 @@ public class NoticeDetailFragment extends LmsDetailFragment {
     private static final String ARG_NOTICE_ID = "noticeId";
 
     private Notice shownNotice;
+    private AttachmentViewModel attachmentViewModel;
 
     public static NoticeDetailFragment newInstance(long courseId, long noticeId) {
         Bundle arguments = new Bundle();
@@ -49,10 +54,16 @@ public class NoticeDetailFragment extends LmsDetailFragment {
         view.findViewById(R.id.btn_back_notice_detail).setOnClickListener(v -> close());
         keepAboveNavigationBar(view.findViewById(R.id.scroll_notice_detail));
 
-        TextView body = view.findViewById(R.id.tv_notice_body);
-        body.setMovementMethod(LinkMovementMethod.getInstance());
-        ViewCompat.enableAccessibleClickableSpanSupport(body);
+        enableLinks(view.findViewById(R.id.tv_notice_body));
+
+        // 화면을 돌리거나 나가도 받기가 이어지도록 Activity 범위로 둔다.
+        attachmentViewModel = new ViewModelProvider(requireActivity(),
+                new AttachmentViewModel.Factory(requireContext())).get(AttachmentViewModel.class);
+        view.findViewById(R.id.btn_attachment_cancel)
+                .setOnClickListener(v -> attachmentViewModel.cancel());
         viewModel.getNoticesState().observe(getViewLifecycleOwner(), this::render);
+        attachmentViewModel.getState().observe(getViewLifecycleOwner(),
+                state -> showReceiving(view, state));
     }
 
     private void render(NoticesState state) {
@@ -80,27 +91,85 @@ public class NoticeDetailFragment extends LmsDetailFragment {
         setText(view, R.id.tv_notice_detail_posted,
                 NoticeText.posted(notice.postedAt(), viewModel.now()));
         showBody(view, notice);
+        showAttachments(view, item);
+        showReceiving(view, attachmentViewModel.getState().getValue());
         view.findViewById(R.id.layout_notice_detail_content).setVisibility(View.VISIBLE);
     }
 
     private void showBody(View view, Notice notice) {
-        NoticeRules.CleanedBody body =
-                NoticeRules.clean(notice.messageHtml(), notice.hasAttachment());
+        NoticeRules.CleanedBody body = NoticeRules.clean(
+                notice.messageHtml(), NoticeRules.hasUnlistedAttachment(notice));
         view.findViewById(R.id.layout_notice_lms_guide)
                 .setVisibility(body.needsLms() ? View.VISIBLE : View.GONE);
         View openButton = view.findViewById(R.id.btn_notice_open_lms);
         openButton.setVisibility(notice.htmlUrl() == null ? View.GONE : View.VISIBLE);
         openButton.setOnClickListener(v -> openInBrowser(notice.htmlUrl()));
+        view.findViewById(R.id.btn_attachment_open_lms)
+                .setOnClickListener(v -> openInBrowser(notice.htmlUrl()));
 
-        int bulletGap = getResources().getDimensionPixelSize(R.dimen.space_s);
-        CharSequence text = NoticeBodyText.of(body.html(), bulletGap, this::openInBrowser);
+        CharSequence text = bodyText(body);
         TextView bodyView = view.findViewById(R.id.tv_notice_body);
         bodyView.setText(text.length() == 0 ? "내용이 없습니다" : text);
+    }
+
+    // ============================ 첨부 ============================
+
+    private void showAttachments(View view, CourseNotice item) {
+        List<Attachment> attachments = item.notice().attachments();
+        view.findViewById(R.id.layout_notice_attachments)
+                .setVisibility(attachments.isEmpty() ? View.GONE : View.VISIBLE);
+        ViewGroup rows = view.findViewById(R.id.layout_attachment_rows);
+        rows.removeAllViews();
+        for (Attachment attachment : attachments) {
+            View row = getLayoutInflater().inflate(R.layout.item_attachment, rows, false);
+            String name = LibraryText.attachmentName(attachment);
+            setText(row, R.id.tv_attachment_name, name);
+            Long size = attachment.size();
+            setText(row, R.id.tv_attachment_size, size == null ? null : LibraryText.size(size));
+            row.findViewById(R.id.tv_attachment_size)
+                    .setVisibility(size == null ? View.GONE : View.VISIBLE);
+
+            View button = row.findViewById(R.id.btn_attachment_receive);
+            button.setVisibility(attachment.url() == null ? View.GONE : View.VISIBLE);
+            button.setContentDescription(name + " 받기");
+            button.setOnClickListener(v -> attachmentViewModel.receive(item, attachment));
+            rows.addView(row);
+        }
+    }
+
+    private void showReceiving(View view, AttachmentState state) {
+        if (shownNotice == null) return;
+        ViewGroup rows = view.findViewById(R.id.layout_attachment_rows);
+        for (int i = 0; i < rows.getChildCount(); i++) {
+            rows.getChildAt(i).findViewById(R.id.btn_attachment_receive)
+                    .setEnabled(!state.isReceiving());
+        }
+
+        long noticeId = shownNotice.id();
+        view.findViewById(R.id.layout_attachment_progress)
+                .setVisibility(state.isReceiving() ? View.VISIBLE : View.GONE);
+        setText(view, R.id.tv_attachment_progress, state.progressText(noticeId));
+        view.findViewById(R.id.btn_attachment_cancel).setEnabled(!state.isCancelling());
+
+        String result = state.resultText(noticeId);
+        setText(view, R.id.tv_attachment_result, result);
+        view.findViewById(R.id.layout_attachment_result)
+                .setVisibility(result == null ? View.GONE : View.VISIBLE);
+        boolean canOpenLms = state.isLmsNeeded(noticeId) && shownNotice.htmlUrl() != null;
+        view.findViewById(R.id.btn_attachment_open_lms)
+                .setVisibility(canOpenLms ? View.VISIBLE : View.GONE);
     }
 
     @Override
     public void onDestroyView() {
         shownNotice = null;
         super.onDestroyView();
+    }
+
+    @Override
+    public void onDestroy() {
+        // 화면 회전으로 없어지는 것이면 다시 보여야 하므로 남긴다.
+        if (isRemoving() && attachmentViewModel != null) attachmentViewModel.clearResult();
+        super.onDestroy();
     }
 }

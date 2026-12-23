@@ -1,9 +1,13 @@
 package com.example.timetable.utils;
 
 import com.example.timetable.library.ImportResult;
+import com.example.timetable.library.LibraryException.Reason;
+import com.example.timetable.library.LibraryNames;
 import com.example.timetable.library.LibraryNode;
 import com.example.timetable.library.LibraryState;
+import com.example.timetable.lms.LmsModels.Attachment;
 
+import java.util.List;
 import java.util.Locale;
 
 /** 자료함 화면의 글자. */
@@ -34,8 +38,59 @@ public final class LibraryText {
 
     /** 화면 읽기용. "강의자료, 폴더, 3개" */
     public static String spoken(LibraryNode node, String info) {
+        return spoken(node, info, null);
+    }
+
+    /**
+     * 화면 읽기용. "보고서.docx, 파일, 340KB, 12월 21일, 연결한 과제 연결 리스트 구현"
+     *
+     * @param taskName 연결한 과제의 이름. 없으면 null
+     */
+    public static String spoken(LibraryNode node, String info, String taskName) {
         String kind = node.isFile() ? "파일" : "폴더";
-        return node.name() + ", " + kind + ", " + info.replace(" · ", ", ");
+        String task = taskName == null ? "" : ", 연결한 과제 " + taskName;
+        return node.name() + ", " + kind + ", " + info.replace(" · ", ", ") + task;
+    }
+
+    /** 폴더 이름을 위에서부터 잇는다. "2026년 2학기 › 자료구조 › 과제" */
+    public static String place(List<LibraryNode> folders) {
+        StringBuilder text = new StringBuilder();
+        for (LibraryNode folder : folders) {
+            if (text.length() > 0) text.append(" › ");
+            text.append(folder.name());
+        }
+        return text.toString();
+    }
+
+    /** 공지 첨부의 이름. 저장될 이름과 같게 다듬어, 글자 방향을 바꿔 확장자를 속이지 못하게 한다. */
+    public static String attachmentName(Attachment attachment) {
+        return LibraryNames.cleanIncoming(attachment.name());
+    }
+
+    /** 공지 첨부 하나를 받은 결과. */
+    public static String received(ImportResult result) {
+        if (result.added() > 0) {
+            return result.folderWasGone()
+                    ? "과목 폴더가 없어 자료함의 " + result.folderName() + "에 넣었습니다."
+                    : "자료함의 " + result.folderName() + " 폴더에 넣었습니다.";
+        }
+        if (result.cancelled() || result.failure() == null) return "받기를 그만두었습니다.";
+        String reason = result.failure() == Reason.NOT_READY
+                ? "자료함을 읽지 못해 첨부 파일을 받지 않았습니다." : result.failure().message();
+        return isLmsNeeded(result) ? reason + " LMS에서 열어 받아 주세요." : reason;
+    }
+
+    /** 앱에서는 받을 수 없어 LMS로 안내해야 하는지. 휴대폰 쪽 문제는 LMS에서 열어도 그대로다. */
+    public static boolean isLmsNeeded(ImportResult result) {
+        if (result.cancelled() || result.failure() == null) return false;
+        switch (result.failure()) {
+            case NOT_READY:
+            case SAVE_FAILED:
+            case NO_SPACE:
+                return false;
+            default:
+                return true;
+        }
     }
 
     public static String deleteQuestion(LibraryNode node, int count) {

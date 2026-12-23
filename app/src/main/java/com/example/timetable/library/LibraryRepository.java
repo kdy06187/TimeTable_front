@@ -18,6 +18,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.FutureTask;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.LongSupplier;
 import java.util.function.UnaryOperator;
 
@@ -171,60 +172,117 @@ public final class LibraryRepository {
     public ImportJob importFiles(List<FileSource> sources, String folderId,
                                  ImportListener listener) {
         ImportJob job = new ImportJob();
-        copyThread.execute(() -> {
-            ImportResult result = importAll(sources, folderId, job, listener);
-            main.execute(() -> listener.onFinished(result));
+        copyThread.execute(() ->
+                runImport(sources, current -> current.find(folderId), job, listener));
+        return job;
+    }
+
+    /**
+     * 과목 폴더에 넣는다. 자료함을 아직 읽지 않았으면 먼저 읽고 과목 폴더를 맞춘다.
+     * 그래도 과목 폴더가 없으면 "기타"에 넣고, 자료함을 읽지 못하면 내용을 받지 않고 끝낸다.
+     */
+    public ImportJob importToCourse(FileSource source, long courseId, ImportListener listener) {
+        ImportJob job = new ImportJob();
+        // 과목 자료나 앞선 넣기를 오래 기다릴 수 있어, 그동안의 취소는 바로 끝낸다.
+        job.waitForStart(() -> main.execute(() -> listener.onFinished(
+                new ImportResult(1, 0, true, null, null, false))));
+        Runnable start = () -> copyThread.execute(() -> {
+            if (!job.start()) return;
+            runImport(Collections.singletonList(source),
+                    current -> current.findCourse(courseId), job, listener);
+        });
+        load();
+        listThread.execute(() -> {
+            boolean needsCourse = tree != null && tree.findCourse(courseId) == null;
+            main.execute(() -> {
+                if (needsCourse) {
+                    savedCourses.load(data -> {
+                        syncCourses(data);
+                        start.run();
+                    });
+                } else {
+                    start.run();
+                }
+            });
         });
         return job;
     }
 
-    private ImportResult importAll(List<FileSource> sources, String folderId, ImportJob job,
+    /**
+     * 복사 스레드에서만 부른다.
+     *
+     * @param target 넣을 폴더를 찾는 방법. 넣기 직전에 부르며 null을 주면 "기타"에 넣는다
+     */
+    private void runImport(List<FileSource> sources, Function<LibraryTree, LibraryNode> target,
+                           ImportJob job, ImportListener listener) {
+        ImportResult result = importAll(sources, target, job, listener);
+        main.execute(() -> listener.onFinished(result));
+    }
+
+    private ImportResult importAll(List<FileSource> sources,
+                                   Function<LibraryTree, LibraryNode> target, ImportJob job,
                                    ImportListener listener) {
         int total = sources.size();
         if (!isLoaded()) return new ImportResult(total, 0, false, Reason.NOT_READY, null, false);
 
         int added = 0;
         Reason firstFailure = null;
-        LibraryNode lastFolder = null;
+        boolean stopped = false;
+        AddedPlace lastPlace = null;
         store.saveImportProgress(total, 0);
         for (int i = 0; i < total && !job.isCancelled(); i++) {
             int number = i + 1;
             main.execute(() -> listener.onProgress(number, total));
             try {
-                lastFolder = importOne(sources.get(i), folderId, job);
+                lastPlace = importOne(sources.get(i), target, job);
                 added++;
                 store.saveImportProgress(total, added);
             } catch (LibraryException e) {
-                if (firstFailure == null && e.reason() != Reason.CANCELLED) {
+                if (e.reason() == Reason.CANCELLED) {
+                    stopped = true;
+                } else if (firstFailure == null) {
                     firstFailure = e.reason();
                 }
             }
         }
         store.clearImportProgress();
 
-        boolean folderWasGone = lastFolder != null && !lastFolder.id().equals(folderId);
         // 마지막 파일을 넣은 직후에 누른 취소는 그만둔 것이 없다.
-        return new ImportResult(total, added, job.isCancelled() && added < total, firstFailure,
-                lastFolder == null ? null : lastFolder.name(), folderWasGone);
+        boolean cancelled = (stopped || job.isCancelled()) && added < total;
+        return new ImportResult(total, added, cancelled, firstFailure,
+                lastPlace == null ? null : lastPlace.folderName,
+                lastPlace != null && lastPlace.targetWasGone);
     }
 
-    /** 넣은 폴더를 돌려준다. */
-    private LibraryNode importOne(FileSource source, String folderId, ImportJob job) {
+    private AddedPlace importOne(FileSource source, Function<LibraryTree, LibraryNode> target,
+                                 ImportJob job) {
         NewFile file = importer.copy(source, job);
-        return onListThread(() -> addToList(file, folderId, job));
+        return onListThread(() -> addToList(file, source, target, job));
     }
 
-    private LibraryNode addToList(NewFile file, String folderId, ImportJob job) {
-        LibraryNode chosen = folderId == null ? null : tree.find(folderId);
-        LibraryNode folder = chosen != null && chosen.canHold() ? chosen : tree.etc();
-        Reason failure = job.isCancelled()
+    private AddedPlace addToList(NewFile file, FileSource source,
+                                 Function<LibraryTree, LibraryNode> target, ImportJob job) {
+        LibraryNode chosen = target.apply(tree);
+        boolean targetWasGone = chosen == null || !chosen.canHold();
+        LibraryNode folder = targetWasGone ? tree.etc() : chosen;
+        Reason failure = job.isCancelled() || !source.isStillAllowed()
                 ? Reason.CANCELLED
                 : applyAndSave(current -> current.addFile(folder.id(), file));
         if (failure != null) {
             store.deleteBlobs(Collections.singleton(file.blob()));
             throw new LibraryException(failure);
         }
-        return folder;
+        return new AddedPlace(folder.name(), targetWasGone);
+    }
+
+    private static final class AddedPlace {
+        final String folderName;
+        final boolean targetWasGone;
+
+        AddedPlace(String folderName, boolean targetWasGone) {
+            this.folderName = folderName;
+            this.targetWasGone = targetWasGone;
+        }
     }
 
     private boolean isLoaded() {

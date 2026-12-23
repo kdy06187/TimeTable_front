@@ -13,6 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
@@ -107,6 +108,32 @@ public final class LibraryTree {
         return path;
     }
 
+    /** 자기 자신이나 자기가 든 과목 폴더. 과목 밖에 있거나 없는 항목이면 null. */
+    public LibraryNode courseOf(String nodeId) {
+        for (LibraryNode node : pathOf(nodeId)) {
+            if (node.kind() == Kind.COURSE) return node;
+        }
+        return null;
+    }
+
+    /** LMS 과목 번호로 찾은 과목 폴더. 없으면 null. */
+    public LibraryNode findCourse(long lmsId) {
+        for (LibraryNode node : nodes.values()) {
+            if (node.kind() == Kind.COURSE && node.lmsId() == lmsId) return node;
+        }
+        return null;
+    }
+
+    /** 그 과제에 연결한 파일을 이름순으로. */
+    public List<LibraryNode> filesForTask(long taskId) {
+        List<LibraryNode> files = new ArrayList<>();
+        for (LibraryNode node : nodes.values()) {
+            if (node.isFile() && node.taskId() != null && node.taskId() == taskId) files.add(node);
+        }
+        files.sort(LibraryTree::compareForDisplay);
+        return files;
+    }
+
     /** 모든 폴더를 보이는 순서로, 위 폴더 바로 다음에 그 안의 폴더가 오게 늘어놓는다. */
     public List<LibraryNode> foldersExcept(Collection<String> excludedIds) {
         List<LibraryNode> result = new ArrayList<>();
@@ -175,10 +202,27 @@ public final class LibraryTree {
         return with(node.withName(checked));
     }
 
-    /** 이름이 겹치면 (2)를 붙인다. 하나라도 옮길 수 없으면 아무것도 옮기지 않는다. */
+    /**
+     * 파일을 과제에 연결한다. 과목 폴더 안의 파일만 된다.
+     *
+     * @param taskId 연결을 풀려면 null
+     */
+    public LibraryTree linkTask(String fileId, Long taskId) {
+        LibraryNode file = require(fileId);
+        if (!file.isFile() || (taskId != null && courseOf(fileId) == null)) {
+            throw new LibraryException(Reason.CANNOT_LINK);
+        }
+        return Objects.equals(file.taskId(), taskId) ? this : with(file.withTaskId(taskId));
+    }
+
+    /**
+     * 이름이 겹치면 (2)를 붙인다. 하나라도 옮길 수 없으면 아무것도 옮기지 않는다.
+     * 다른 과목이나 과목 밖으로 옮긴 파일은 과제 연결이 풀린다.
+     */
     public LibraryTree move(Collection<String> nodeIds, String targetId) {
         requireHolder(targetId);
         Set<String> names = namesIn(targetId);
+        LibraryNode targetCourse = courseOf(targetId);
         LibraryTree result = this;
         for (LibraryNode node : outermost(nodeIds)) {
             requireEditable(node.id());
@@ -187,8 +231,29 @@ public final class LibraryTree {
             String name = freeNameOf(node, names);
             names.add(name);
             result = result.with(node.withParent(targetId).withName(name));
+            boolean sameCourse = targetCourse != null
+                    && isInCourse(node.id(), targetCourse.id());
+            if (!sameCourse) result = result.withoutTasksInside(node.id());
         }
         return result;
+    }
+
+    private boolean isInCourse(String nodeId, String courseFolderId) {
+        LibraryNode course = courseOf(nodeId);
+        return course != null && course.id().equals(courseFolderId);
+    }
+
+    // 폴더를 옮기면 안에 든 파일도 다른 과목의 것이 되므로 모두 푼다.
+    private LibraryTree withoutTasksInside(String nodeId) {
+        Map<String, LibraryNode> next = new LinkedHashMap<>(nodes);
+        boolean changed = false;
+        for (String insideId : withInside(Collections.singleton(nodeId))) {
+            LibraryNode node = nodes.get(insideId);
+            if (node.taskId() == null) continue;
+            next.put(insideId, node.withTaskId(null));
+            changed = true;
+        }
+        return changed ? new LibraryTree(next, ids, clock) : this;
     }
 
     private void requireMovable(LibraryNode node, String targetId) {
@@ -239,13 +304,6 @@ public final class LibraryTree {
 
     private LibraryTree withFixedName(LibraryNode folder, String name) {
         return folder.name().equals(name) ? this : with(folder.withName(name));
-    }
-
-    private LibraryNode findCourse(long lmsId) {
-        for (LibraryNode node : nodes.values()) {
-            if (node.kind() == Kind.COURSE && node.lmsId() == lmsId) return node;
-        }
-        return null;
     }
 
     /** @param termId null이면 "학기 미정" */
@@ -334,7 +392,7 @@ public final class LibraryTree {
     private LibraryTree movedToEtc(LibraryNode node) {
         String etcId = etc().id();
         String name = freeNameOf(node, namesIn(etcId));
-        return with(node.withParent(etcId).withName(name));
+        return with(node.withParent(etcId).withName(name)).withoutTasksInside(node.id());
     }
 
     // ============================ 도우미 ============================

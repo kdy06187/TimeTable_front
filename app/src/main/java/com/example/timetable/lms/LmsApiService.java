@@ -22,4 +22,7 @@ interface LmsApiService {
 
     @GET
     Call<List<LmsDtos.Notice>> notices(@Url HttpUrl page);
+
+    @GET
+    Call<List<LmsDtos.Module>> modules(@Url HttpUrl page);
 }

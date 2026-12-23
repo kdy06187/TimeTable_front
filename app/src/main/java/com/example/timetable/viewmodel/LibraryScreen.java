@@ -26,14 +26,20 @@ public final class LibraryScreen {
 
     /** @param folderId 첫 화면이면 null. 없는 폴더이면 첫 화면을 보인다 */
     public static LibraryScreen of(LibraryState state, String folderId, long now) {
+        return of(state, folderId, now, LmsLinks.NONE);
+    }
+
+    /** @param folderId 첫 화면이면 null. 없는 폴더이면 첫 화면을 보인다 */
+    public static LibraryScreen of(LibraryState state, String folderId, long now,
+                                   LmsLinks links) {
         LibraryScreen screen = new LibraryScreen(state.phase());
         if (state.phase() == LibraryState.Phase.READY) {
-            screen.fill(state, state.tree().find(folderId), now);
+            screen.fill(state, state.tree().find(folderId), now, links);
         }
         return screen;
     }
 
-    private void fill(LibraryState state, LibraryNode folder, long now) {
+    private void fill(LibraryState state, LibraryNode folder, long now, LmsLinks links) {
         LibraryTree tree = state.tree();
         String folderId = folder == null ? null : folder.id();
         if (folder != null) {
@@ -41,24 +47,31 @@ public final class LibraryScreen {
             path = tree.pathOf(folderId);
             canAddFolder = folder.canHold();
         }
-        lines = linesOf(state, tree.children(folderId), folder == null, now);
+        lines = linesOf(state, folder, tree.children(folderId), now, links);
     }
 
-    private static List<LibraryLine> linesOf(LibraryState state, List<LibraryNode> children,
-                                             boolean firstScreen, long now) {
+    /** @param folder 첫 화면이면 null */
+    private static List<LibraryLine> linesOf(LibraryState state, LibraryNode folder,
+                                             List<LibraryNode> children, long now,
+                                             LmsLinks links) {
         List<LibraryLine> lines = new ArrayList<>();
         String report = LibraryText.report(state.report());
         if (report != null) lines.add(LibraryLine.text(LibraryLine.Type.REPORT, report));
 
-        if (children.isEmpty()) {
-            lines.add(LibraryLine.text(LibraryLine.Type.EMPTY, "폴더가 비어 있습니다"));
-        } else {
+        if (!children.isEmpty()) {
             lines.add(LibraryLine.text(LibraryLine.Type.COUNT, children.size() + "개"));
         }
-        for (LibraryNode child : children) {
-            lines.add(LibraryLine.node(child, infoOf(state, child, now)));
+        if (folder != null && folder.lmsId() != null && links.hasModules(folder.lmsId())) {
+            lines.add(LibraryLine.text(LibraryLine.Type.MODULES, "바로가기 · LMS에서 엽니다"));
         }
-        if (firstScreen) {
+        for (LibraryNode child : children) {
+            String taskName = child.taskId() == null ? null : links.taskName(child.taskId());
+            lines.add(LibraryLine.node(child, infoOf(state, child, now), taskName));
+        }
+        if (children.isEmpty()) {
+            lines.add(LibraryLine.text(LibraryLine.Type.EMPTY, "폴더가 비어 있습니다"));
+        }
+        if (folder == null) {
             lines.add(LibraryLine.text(LibraryLine.Type.NOTE, LibraryText.ONLY_ON_THIS_PHONE));
         }
         return lines;

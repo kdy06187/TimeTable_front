@@ -2,6 +2,7 @@ package com.example.timetable.library;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.concurrent.atomic.AtomicReference;
 
 /** 진행 중인 넣기 하나. 취소는 화면 스레드에서, 나머지는 복사 스레드에서 부른다. */
 public final class ImportJob {
@@ -9,11 +10,25 @@ public final class ImportJob {
     private volatile boolean cancelled;
     private volatile FileSource source;
     private volatile InputStream stream;
+    // 시작하는 쪽과 취소하는 쪽 가운데 먼저 꺼낸 하나만 결과를 책임진다.
+    private final AtomicReference<Runnable> cancelledWhileWaiting = new AtomicReference<>();
 
     /** 이미 넣은 파일은 그대로 두고 나머지를 그만둔다. */
     public void cancel() {
         cancelled = true;
         stopReading();
+        Runnable report = cancelledWhileWaiting.getAndSet(null);
+        if (report != null) report.run();
+    }
+
+    /** @param onCancelled 시작하기 전에 취소되면 기다리지 않고 바로 할 일 */
+    void waitForStart(Runnable onCancelled) {
+        cancelledWhileWaiting.set(onCancelled);
+    }
+
+    /** waitForStart 뒤에 한 번 부른다. 그 사이에 취소되어 이미 끝났으면 false. */
+    boolean start() {
+        return cancelledWhileWaiting.getAndSet(null) != null;
     }
 
     boolean isCancelled() {

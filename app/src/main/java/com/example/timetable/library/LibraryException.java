@@ -13,6 +13,7 @@ public final class LibraryException extends RuntimeException {
         CANNOT_HOLD("여기에는 넣을 수 없습니다. 과목이나 기타 폴더를 골라 주세요."),
         INTO_ITSELF("폴더를 자기 안으로 옮길 수 없습니다."),
         TOO_DEEP("폴더는 10단계까지만 만들 수 있습니다."),
+        CANNOT_LINK("과목 폴더에 든 파일만 과제에 연결할 수 있습니다."),
         COUNT_CHANGED("그 사이에 안에 든 것이 바뀌었습니다."),
         NOT_READY("자료함을 읽지 못해 처리하지 못했습니다."),
         SAVE_FAILED("저장하지 못했습니다."),
@@ -20,6 +21,8 @@ public final class LibraryException extends RuntimeException {
         TOO_BIG("파일 하나는 500MB까지 넣을 수 있습니다."),
         NO_SPACE("휴대폰에 남은 공간이 부족합니다."),
         READ_FAILED("파일을 읽지 못했습니다."),
+        OFFLINE("인터넷에 연결할 수 없습니다."),
+        DOWNLOAD_FAILED("LMS에서 파일을 받지 못했습니다."),
         CANCELLED("넣기를 그만두었습니다.");
 
         private final String message;

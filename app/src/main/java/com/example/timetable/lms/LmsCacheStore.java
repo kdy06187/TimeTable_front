@@ -10,6 +10,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -34,6 +35,7 @@ public final class LmsCacheStore {
     private final File settingsFile;
     private final File assignmentsFile;
     private final File noticesFile;
+    private final File modulesFile;
     private final Gson gson = new Gson();
 
     public LmsCacheStore(File folder) {
@@ -41,6 +43,7 @@ public final class LmsCacheStore {
         this.settingsFile = new File(folder, "settings.json");
         this.assignmentsFile = new File(folder, "assignments.json");
         this.noticesFile = new File(folder, "notices.json");
+        this.modulesFile = new File(folder, "modules.json");
     }
 
     public SettingsResult readSettings() {
@@ -101,6 +104,36 @@ public final class LmsCacheStore {
     /** 저장하지 못하면 false. */
     public boolean saveNotices(LmsModels.NoticeData data) {
         return saveJson(noticesFile, NoticesJson.of(data));
+    }
+
+    /** 저장된 것이 없거나 읽을 수 없으면 null. */
+    public LmsModels.CourseModules readModules(long courseId) {
+        for (LmsModels.CourseModules course : readAllModules()) {
+            if (course.courseId() == courseId) return course;
+        }
+        return null;
+    }
+
+    /** 다른 과목의 목록은 그대로 둔다. 저장하지 못하면 false. */
+    public boolean saveModules(LmsModels.CourseModules modules) {
+        List<LmsModels.CourseModules> courses = new ArrayList<>();
+        for (LmsModels.CourseModules course : readAllModules()) {
+            if (course.courseId() != modules.courseId()) courses.add(course);
+        }
+        courses.add(modules);
+        return saveJson(modulesFile, ModulesJson.of(courses));
+    }
+
+    private List<LmsModels.CourseModules> readAllModules() {
+        if (!modulesFile.exists()) return Collections.emptyList();
+
+        try {
+            ModulesJson json = gson.fromJson(readText(modulesFile), ModulesJson.class);
+            return json == null || !json.isComplete()
+                    ? Collections.emptyList() : json.toCourses();
+        } catch (IOException | JsonParseException e) {
+            return Collections.emptyList();
+        }
     }
 
     private boolean saveJson(File target, Object json) {
@@ -336,11 +369,13 @@ public final class LmsCacheStore {
         List<String> submissionTypes;
         Boolean late;
         Boolean excused;
-        // 아래 넷은 원래 없을 수 있는 값이라 빠져도 깨진 파일로 보지 않는다.
+        // 아래 다섯은 원래 없을 수 있는 값이라 빠져도 깨진 파일로 보지 않는다.
         Long dueAt;
         String htmlUrl;
         String workflowState;
         Long submittedAt;
+        /** 예전 앱이 저장한 파일에는 없다. */
+        String descriptionHtml;
 
         static AssignmentJson of(LmsModels.Assignment assignment) {
             AssignmentJson json = new AssignmentJson();
@@ -354,6 +389,7 @@ public final class LmsCacheStore {
             json.submittedAt = submission.submittedAt();
             json.late = submission.late();
             json.excused = submission.excused();
+            json.descriptionHtml = assignment.descriptionHtml();
             return json;
         }
 
@@ -365,7 +401,8 @@ public final class LmsCacheStore {
         LmsModels.Assignment toAssignment() {
             LmsModels.Submission submission =
                     new LmsModels.Submission(workflowState, submittedAt, late, excused);
-            return new LmsModels.Assignment(id, name, dueAt, htmlUrl, submissionTypes, submission);
+            return new LmsModels.Assignment(id, name, dueAt, htmlUrl, submissionTypes, submission,
+                    descriptionHtml);
         }
     }
 }

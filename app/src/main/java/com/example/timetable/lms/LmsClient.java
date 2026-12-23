@@ -8,7 +8,7 @@ import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
 
-/** LMS용 통신 객체 두 개. 토큰을 붙이는 것과, 토큰을 모르는 파일 업로드용이다. */
+/** LMS용 통신 객체 두 개. 토큰을 붙이는 것과, 토큰을 모르는 파일 업로드·내려받기용이다. */
 final class LmsClient {
 
     private static final int CONNECT_TIMEOUT_SECONDS = 15;
@@ -30,7 +30,7 @@ final class LmsClient {
         return api;
     }
 
-    /** 업로드 주소는 LMS 밖일 수 있으므로 토큰을 붙이지 않는다. */
+    /** 파일을 올리거나 받는 주소는 LMS 밖일 수 있으므로 토큰을 붙이지 않는다. */
     OkHttpClient upload() {
         return upload;
     }

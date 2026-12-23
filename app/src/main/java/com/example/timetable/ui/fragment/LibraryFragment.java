@@ -33,21 +33,25 @@ import com.example.timetable.library.LibraryException.Reason;
 import com.example.timetable.library.LibraryNames;
 import com.example.timetable.library.LibraryNode;
 import com.example.timetable.library.LibraryTree;
+import com.example.timetable.lms.LmsModels.Assignment;
+import com.example.timetable.lms.LmsModels.CourseAssignment;
 import com.example.timetable.ui.ErrorSnackbar;
 import com.example.timetable.ui.FolderPicker;
+import com.example.timetable.ui.LibraryFileOpener;
 import com.example.timetable.ui.dialog.DeleteConfirmDialog;
 import com.example.timetable.ui.dialog.NameInputDialog;
+import com.example.timetable.utils.AssignmentText;
 import com.example.timetable.utils.LibraryFiles;
 import com.example.timetable.utils.LibraryText;
 import com.example.timetable.viewmodel.Event;
 import com.example.timetable.viewmodel.LibraryScreen;
 import com.example.timetable.viewmodel.LibraryViewModel;
+import com.example.timetable.viewmodel.LmsViewModel;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
-import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -57,12 +61,15 @@ import java.util.Objects;
 public class LibraryFragment extends Fragment implements LibraryAdapter.Listener {
 
     private static final String[] ALL_TYPES = {"*/*"};
+    private static final String ARG_FOLDER_ID = "folderId";
 
     // 앱이 종료됐다가 돌아와도 결과를 받으려면 화면이 시작되기 전에 등록해야 한다.
     private final ActivityResultLauncher<String[]> filePicker =
             registerForActivityResult(new OpenFiles(), this::onFilesPicked);
 
     private LibraryViewModel viewModel;
+    private LmsViewModel lmsViewModel;
+    private LibraryFileOpener fileOpener;
     private LibraryAdapter adapter;
     private OnBackPressedCallback upCallback;
     private Dialog dialog;
@@ -85,14 +92,28 @@ public class LibraryFragment extends Fragment implements LibraryAdapter.Listener
     private Button btnNewFolder;
     private Button btnAddFile;
 
+    /** 첫 화면이 아니라 그 폴더부터 보인다. */
+    public static LibraryFragment newInstance(String folderId) {
+        Bundle arguments = new Bundle();
+        arguments.putString(ARG_FOLDER_ID, folderId);
+        LibraryFragment fragment = new LibraryFragment();
+        fragment.setArguments(arguments);
+        return fragment;
+    }
+
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         // 자료함을 나가도 넣기가 이어지도록 Activity 범위로 둔다.
         viewModel = new ViewModelProvider(requireActivity(),
                 new LibraryViewModel.Factory(requireContext())).get(LibraryViewModel.class);
-        // 화면 회전이 아니라 새로 연 것이면 지난번 폴더가 아니라 첫 화면부터 보인다.
-        if (savedInstanceState == null) viewModel.openFolder(null);
+        lmsViewModel = new ViewModelProvider(requireActivity(),
+                new LmsViewModel.Factory(requireContext())).get(LmsViewModel.class);
+        // 화면 회전이 아니라 새로 연 것이면 지난번 폴더가 아니라 정해진 곳부터 보인다.
+        if (savedInstanceState == null) {
+            Bundle arguments = getArguments();
+            viewModel.openFolder(arguments == null ? null : arguments.getString(ARG_FOLDER_ID));
+        }
     }
 
     @Nullable
@@ -106,6 +127,7 @@ public class LibraryFragment extends Fragment implements LibraryAdapter.Listener
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
         findViews(view);
+        fileOpener = new LibraryFileOpener(requireContext(), viewModel, this::showMessage);
         adapter = new LibraryAdapter(this);
         // 회전 뒤 목록을 다 읽기 전에 스크롤 위치를 되살리면 맨 위로 가 버린다.
         adapter.setStateRestorationPolicy(
@@ -154,6 +176,11 @@ public class LibraryFragment extends Fragment implements LibraryAdapter.Listener
     private void observeViewModel() {
         viewModel.getState().observe(getViewLifecycleOwner(), state -> render());
         viewModel.getFolderId().observe(getViewLifecycleOwner(), folderId -> render());
+        // 과제 이름과 "LMS 학습 목록" 줄은 LMS 쪽 자료에 따라 달라진다.
+        lmsViewModel.getStatus().observe(getViewLifecycleOwner(), status -> render());
+        lmsViewModel.getAssignments().observe(getViewLifecycleOwner(), state -> render());
+        lmsViewModel.getDisconnectIncomplete()
+                .observe(getViewLifecycleOwner(), incomplete -> render());
         viewModel.getImportProgress().observe(getViewLifecycleOwner(), this::showImport);
         viewModel.getMessage().observe(getViewLifecycleOwner(), this::showMessage);
         viewModel.getDeleteAgain().observe(getViewLifecycleOwner(), event -> {
@@ -166,7 +193,7 @@ public class LibraryFragment extends Fragment implements LibraryAdapter.Listener
     // ============================ 그리기 ============================
 
     private void render() {
-        LibraryScreen screen = viewModel.screen();
+        LibraryScreen screen = viewModel.screen(lmsViewModel.libraryLinks());
         upCallback.setEnabled(!screen.path().isEmpty());
         showTitle(screen.title());
         LmsTabFragment.setVisible(btnMore, screen.listVisible());
@@ -273,58 +300,22 @@ public class LibraryFragment extends Fragment implements LibraryAdapter.Listener
     @Override
     public void onOpen(LibraryNode node) {
         if (node.isFile()) {
-            openFile(node);
+            if (!isDialogShowing()) fileOpener.open(node);
         } else {
             viewModel.openFolder(node.id());
         }
     }
 
     @Override
+    public void onOpenModules() {
+        LibraryNode folder = viewModel.find(viewModel.getFolderId().getValue());
+        if (folder == null || folder.lmsId() == null) return;
+        FullScreen.openOver(this, LmsModulesFragment.newInstance(folder.lmsId()));
+    }
+
+    @Override
     public void onReportConfirmed() {
         viewModel.dismissReport();
-    }
-
-    // ============================ 파일 열기 ============================
-
-    private void openFile(LibraryNode node) {
-        File file = viewModel.fileToOpen(node);
-        if (file == null) return;
-        if (!LibraryNames.isRisky(node.name())) {
-            openInOtherApp(node, file);
-            return;
-        }
-        if (isDialogShowing()) return;
-        dialog = new MaterialAlertDialogBuilder(requireContext())
-                .setTitle("이 파일을 열까요?")
-                .setMessage(node.name() + "\n\n받은 곳을 믿을 수 있을 때만 여세요.")
-                .setNegativeButton("취소", null)
-                .setPositiveButton("열기", (d, which) -> openInOtherApp(node, file))
-                .show();
-    }
-
-    private void openInOtherApp(LibraryNode node, File file) {
-        if (!LibraryFiles.open(requireContext(), file, node.name())) {
-            offerShare(node);
-        }
-    }
-
-    private void offerShare(LibraryNode node) {
-        // 열기 전 확인 창의 버튼에서 왔으면 그 창이 아직 떠 있다.
-        if (isDialogShowing()) dialog.dismiss();
-        dialog = new MaterialAlertDialogBuilder(requireContext())
-                .setTitle("이 파일을 열 수 있는 앱이 없습니다")
-                .setMessage("다른 앱으로 공유할 수 있습니다.")
-                .setNegativeButton("닫기", null)
-                .setPositiveButton("공유", (d, which) -> shareFile(node))
-                .show();
-    }
-
-    private void shareFile(LibraryNode node) {
-        File file = viewModel.fileToOpen(node);
-        if (file == null) return;
-        if (!LibraryFiles.share(requireContext(), file, node.name())) {
-            showMessage("공유할 앱을 고르는 창을 열지 못했습니다.");
-        }
     }
 
     // ============================ 파일 넣기 ============================
@@ -385,7 +376,10 @@ public class LibraryFragment extends Fragment implements LibraryAdapter.Listener
         boolean usable = !viewModel.getState().getValue().isDamaged(node);
         setAction(sheet, R.id.btn_library_item_open, usable, () -> onOpen(node));
         setAction(sheet, R.id.btn_library_item_share, usable && node.isFile(),
-                () -> shareFile(node));
+                () -> fileOpener.share(node));
+        List<CourseAssignment> tasks = tasksFor(node);
+        setAction(sheet, R.id.btn_library_item_link,
+                usable && (!tasks.isEmpty() || node.taskId() != null), () -> askTask(node, tasks));
         setAction(sheet, R.id.btn_library_item_rename, usable, () -> askRename(node));
         setAction(sheet, R.id.btn_library_item_move, usable, () -> askMove(node));
         setAction(sheet, R.id.btn_library_item_delete, true, () -> askDelete(node, ""));
@@ -405,6 +399,40 @@ public class LibraryFragment extends Fragment implements LibraryAdapter.Listener
             sheet.dismiss();
             action.run();
         });
+    }
+
+    /** 연결할 수 있는 과제. 파일이 아니거나 과목 폴더 밖에 있으면 비어 있다. */
+    private List<CourseAssignment> tasksFor(LibraryNode node) {
+        LibraryTree tree = viewModel.tree();
+        LibraryNode course = tree == null || !node.isFile() ? null : tree.courseOf(node.id());
+        return course == null ? Collections.emptyList()
+                : lmsViewModel.libraryLinks().tasksOf(course.lmsId());
+    }
+
+    private void askTask(LibraryNode node, List<CourseAssignment> tasks) {
+        if (isDialogShowing()) return;
+        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(requireContext())
+                .setTitle("과제에 연결")
+                .setNegativeButton("취소", null);
+        if (node.taskId() != null) {
+            builder.setNeutralButton("연결 풀기", (d, which) -> viewModel.unlinkTask(node.id()));
+        }
+        if (tasks.isEmpty()) {
+            builder.setMessage("과제 목록이 없어 연결을 풀 수만 있습니다.");
+        } else {
+            String[] names = new String[tasks.size()];
+            int linked = -1;
+            for (int i = 0; i < names.length; i++) {
+                Assignment task = tasks.get(i).assignment();
+                names[i] = AssignmentText.choice(task, lmsViewModel.now());
+                if (node.taskId() != null && node.taskId() == task.id()) linked = i;
+            }
+            builder.setSingleChoiceItems(names, linked, (d, which) -> {
+                viewModel.linkTask(node.id(), tasks.get(which));
+                d.dismiss();
+            });
+        }
+        dialog = builder.show();
     }
 
     private void askRename(LibraryNode node) {
@@ -444,13 +472,15 @@ public class LibraryFragment extends Fragment implements LibraryAdapter.Listener
     }
 
     private boolean isDialogShowing() {
-        return dialog != null && dialog.isShowing();
+        return (dialog != null && dialog.isShowing()) || fileOpener.isDialogShowing();
     }
 
     @Override
     public void onDestroyView() {
-        if (isDialogShowing()) dialog.dismiss();
+        if (dialog != null) dialog.dismiss();
         dialog = null;
+        fileOpener.dismissDialog();
+        fileOpener = null;
         list.setAdapter(null);
         adapter = null;
         upCallback = null;

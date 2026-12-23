@@ -103,7 +103,7 @@ public final class LmsError {
                 || error instanceof ParseException;
     }
 
-    private static boolean isHtml(String contentType) {
+    static boolean isHtml(String contentType) {
         return contentType != null
                 && contentType.trim().toLowerCase(Locale.ROOT).startsWith("text/html");
     }

@@ -4,8 +4,12 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
+import java.util.function.LongFunction;
 import java.util.function.LongSupplier;
 
 import okhttp3.HttpUrl;
@@ -14,7 +18,7 @@ import retrofit2.Retrofit;
 import retrofit2.converter.gson.GsonConverterFactory;
 
 /**
- * LMS 연결·해제·상태 확인과 과제·공지 받기. 파일·키스토어·통신은 모두 배경 스레드 하나에서 차례로 하고,
+ * LMS 연결·해제·상태 확인과 과제·공지·학습 목록 받기. 파일·키스토어·통신은 모두 배경 스레드 하나에서 차례로 하고,
  * 결과는 메인 실행기로 돌려준다.
  */
 public final class LmsRepository {
@@ -87,6 +91,18 @@ public final class LmsRepository {
         void onCancelled();
     }
 
+    public interface CachedModulesCallback {
+        /** @param saved 저장된 자료가 없으면 null */
+        void onLoaded(LmsModels.CourseModules saved);
+    }
+
+    public interface ModulesRefreshCallback {
+        void onFinished(FetchResult<LmsModels.CourseModules> result);
+
+        /** 받는 사이에 연결이 바뀜. 오류가 아니다. */
+        void onCancelled();
+    }
+
     /**
      * 과목마다 받아 저장하는 자료 한 종류. 과제와 공지는 이 부분만 다르고,
      * 받는 순서와 실패했을 때의 규칙은 똑같다.
@@ -107,6 +123,7 @@ public final class LmsRepository {
     }
 
     private final HttpUrl baseUrl;
+    private final LmsUrls urls;
     private final TokenStore tokens;
     private final LmsCacheStore cache;
     private final Executor background;
@@ -114,8 +131,13 @@ public final class LmsRepository {
 
     private final LongSupplier clock;
     private final LmsCallGuard guard = new LmsCallGuard();
-    // 만드는 데 시간이 걸려 처음 받을 때 만든다. 배경 스레드에서만 쓴다.
+    // 만드는 데 시간이 걸려 처음 받을 때 만든다. 첨부를 받는 스레드도 함께 쓴다.
+    private volatile LmsClient client;
+    // 배경 스레드에서만 쓴다.
     private LmsAssignmentLoader assignmentLoader;
+    // 지금 받는 중인 첨부만 들어 있다. 받는 스레드가 넣고 빼며, 해제할 때 모두 취소한다.
+    private final Set<AttachmentDownload> activeDownloads = ConcurrentHashMap.newKeySet();
+    private final List<Runnable> disconnectListeners = new CopyOnWriteArrayList<>();
     private final AssignmentSource assignmentSource = new AssignmentSource();
     private final NoticeSource noticeSource = new NoticeSource();
 
@@ -126,6 +148,7 @@ public final class LmsRepository {
     public LmsRepository(HttpUrl baseUrl, TokenStore tokens, LmsCacheStore cache,
                          Executor background, Executor main, LongSupplier clock) {
         this.baseUrl = baseUrl;
+        this.urls = new LmsUrls(baseUrl);
         this.tokens = tokens;
         this.cache = cache;
         this.background = background;
@@ -204,7 +227,7 @@ public final class LmsRepository {
 
     private long requestUserId(String token, long startNumber) throws IOException {
         // 아직 저장하지 않은 토큰이라, 이 토큰만 아는 통신 객체를 만들어 쓰고 버린다.
-        LmsClient client = new LmsClient(new LmsUrls(baseUrl), () -> token);
+        LmsClient client = new LmsClient(urls, () -> token);
         try {
             Call<LmsDtos.User> call = createApi(client).self();
             LmsDtos.User user = LmsResponses.bodyOf(guard.execute(call, startNumber), true);
@@ -301,8 +324,16 @@ public final class LmsRepository {
 
     /** 받은 지 30분이 지났는지. 휴대폰 시계를 되돌려 받은 시각이 미래가 된 것도 오래된 것으로 본다. */
     public boolean isStale(LmsModels.FetchedCourses<?> data) {
-        if (data.fetchedAt() == LmsModels.NEVER) return true;
-        long age = now() - data.fetchedAt();
+        return isStale(data.fetchedAt());
+    }
+
+    public boolean isStale(LmsModels.CourseModules modules) {
+        return isStale(modules.fetchedAt());
+    }
+
+    private boolean isStale(long fetchedAt) {
+        if (fetchedAt == LmsModels.NEVER) return true;
+        long age = now() - fetchedAt;
         return age < 0 || age >= FRESH_MILLIS;
     }
 
@@ -320,9 +351,16 @@ public final class LmsRepository {
     private <C extends LmsModels.CourseInfo, D extends LmsModels.FetchedCourses<C>>
             void refreshInBackground(CourseSource<C, D> source, boolean force,
                                      Consumer<FetchResult<D>> onFinished, Runnable onCancelled) {
+        runRefresh(startNumber -> refreshSafely(source, force, startNumber),
+                onFinished, onCancelled);
+    }
+
+    /** @param refresh 연결 번호를 받아 배경 스레드에서 받는다. 취소되었으면 null을 준다 */
+    private <D> void runRefresh(LongFunction<FetchResult<D>> refresh,
+                                Consumer<FetchResult<D>> onFinished, Runnable onCancelled) {
         long startNumber = guard.currentNumber();
         background.execute(() -> {
-            FetchResult<D> result = refreshSafely(source, force, startNumber);
+            FetchResult<D> result = refresh.apply(startNumber);
             main.execute(() -> {
                 // 다 받은 뒤 화면에 전하기 직전에 해제될 수도 있다.
                 if (result == null || !guard.isCurrent(startNumber)) {
@@ -487,11 +525,14 @@ public final class LmsRepository {
 
     private LmsAssignmentLoader assignmentLoader() {
         if (assignmentLoader == null) {
-            LmsUrls urls = new LmsUrls(baseUrl);
-            LmsClient client = new LmsClient(urls, tokens::token);
-            assignmentLoader = new LmsAssignmentLoader(createApi(client), urls, guard);
+            assignmentLoader = new LmsAssignmentLoader(createApi(client()), urls, guard);
         }
         return assignmentLoader;
+    }
+
+    private synchronized LmsClient client() {
+        if (client == null) client = new LmsClient(urls, tokens::token);
+        return client;
     }
 
     // 해제하면서 끊긴 요청은 통신 오류로 보이므로 번호부터 확인한다.
@@ -536,11 +577,107 @@ public final class LmsRepository {
         return Status.CONNECTED;
     }
 
+    // ============================ 학습 목록 ============================
+
+    /** 연결 상태와 상관없이 휴대폰에 저장된 자료를 준다. */
+    public void loadCachedModules(long courseId, CachedModulesCallback callback) {
+        long startNumber = guard.currentNumber();
+        background.execute(() -> {
+            LmsModels.CourseModules saved = readModulesSafely(courseId);
+            // 읽은 뒤에 해제되었으면 이미 지운 자료이므로 돌려주지 않는다.
+            main.execute(() -> callback.onLoaded(guard.isCurrent(startNumber) ? saved : null));
+        });
+    }
+
+    private LmsModels.CourseModules readModulesSafely(long courseId) {
+        try {
+            return cache.readModules(courseId);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** @param force false이면 받은 지 30분이 지났을 때만 받는다 */
+    public void refreshModules(long courseId, boolean force, ModulesRefreshCallback callback) {
+        runRefresh(startNumber -> refreshModulesSafely(courseId, force, startNumber),
+                callback::onFinished, callback::onCancelled);
+    }
+
+    /** 취소되었으면 null. */
+    private FetchResult<LmsModels.CourseModules> refreshModulesSafely(
+            long courseId, boolean force, long startNumber) {
+        try {
+            return refreshModules(courseId, force, startNumber);
+        } catch (LmsCallGuard.CancelledException e) {
+            return null;
+        } catch (RuntimeException e) {
+            // 콜백이 오지 않으면 화면이 "받는 중"에 갇히므로 예상 못 한 오류도 결과로 바꾼다.
+            return modulesResult(readStatusSafely(), readModulesSafely(courseId),
+                    LmsError.Kind.BAD_RESPONSE);
+        }
+    }
+
+    private FetchResult<LmsModels.CourseModules> refreshModules(
+            long courseId, boolean force, long startNumber)
+            throws LmsCallGuard.CancelledException {
+        guard.check(startNumber);
+        LmsModels.CourseModules saved = cache.readModules(courseId);
+        Status status = readStatus();
+        boolean fresh = !force && saved != null && !isStale(saved);
+        if (status != Status.CONNECTED || fresh) return modulesResult(status, saved, null);
+
+        LmsModels.CourseModules received;
+        try {
+            received = new LmsModels.CourseModules(courseId, now(),
+                    assignmentLoader().loadModules(courseId, startNumber));
+        } catch (Exception e) {
+            LmsError.Kind error = errorOrCancel(e, startNumber);
+            rejectTokenIfExpired(error, startNumber);
+            return modulesResult(statusAfter(error), saved, error);
+        }
+        guard.check(startNumber);
+        boolean stored = cache.saveModules(received);
+        return modulesResult(Status.CONNECTED, received,
+                stored ? null : LmsError.Kind.SAVE_FAILED);
+    }
+
+    private static FetchResult<LmsModels.CourseModules> modulesResult(
+            Status status, LmsModels.CourseModules modules, LmsError.Kind error) {
+        return new FetchResult<>(status, modules, Collections.emptyList(), error);
+    }
+
+    /** 브라우저로 열 학습 목록 페이지의 주소. */
+    public String modulesPageUrl(long courseId) {
+        return urls.modulesPage(courseId).toString();
+    }
+
+    // ============================ 공지 첨부 ============================
+
+    /** 받을 준비만 한다. 실제 통신은 open()을 부른 스레드에서 한다. */
+    public AttachmentDownload downloadOf(LmsModels.Attachment attachment) {
+        return new AttachmentDownload(
+                attachment, urls, this::client, guard, activeDownloads);
+    }
+
     // ============================ 해제 ============================
+
+    /** 연결을 해제하는 순간, disconnect를 부른 스레드에서 알린다. 더는 필요 없으면 꼭 뺀다. */
+    public void addDisconnectListener(Runnable listener) {
+        disconnectListeners.add(listener);
+    }
+
+    public void removeDisconnectListener(Runnable listener) {
+        disconnectListeners.remove(listener);
+    }
 
     public void disconnect(DisconnectCallback callback) {
         // 배경 스레드가 LMS 응답을 기다리는 중일 수 있어, 번호와 취소는 지금 바로 한다.
         guard.cancelAll();
+        LmsClient current = client;
+        if (current != null) current.cancelAll();
+        // 본문을 받는 중인 요청은 위에서 빠지므로 따로 끊는다.
+        for (AttachmentDownload download : activeDownloads) download.cancel();
+        for (Runnable listener : disconnectListeners) listener.run();
 
         background.execute(() -> {
             boolean tokenGone = clearToken();

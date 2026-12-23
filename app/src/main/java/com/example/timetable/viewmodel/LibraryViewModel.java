@@ -21,6 +21,7 @@ import com.example.timetable.library.LibraryNode;
 import com.example.timetable.library.LibraryRepository;
 import com.example.timetable.library.LibraryState;
 import com.example.timetable.library.LibraryTree;
+import com.example.timetable.lms.LmsModels.CourseAssignment;
 import com.example.timetable.utils.LibraryText;
 
 import java.io.File;
@@ -103,8 +104,12 @@ public class LibraryViewModel extends ViewModel {
     }
 
     public LibraryScreen screen() {
+        return screen(LmsLinks.NONE);
+    }
+
+    public LibraryScreen screen(LmsLinks links) {
         return LibraryScreen.of(repository.state().getValue(), folderId.getValue(),
-                clock.getAsLong());
+                clock.getAsLong(), links);
     }
 
     /** 자료함을 읽지 못했으면 null. */
@@ -172,6 +177,22 @@ public class LibraryViewModel extends ViewModel {
         }
         repository.change(tree -> tree.move(Collections.singleton(nodeId), targetId),
                 new ShowResult(target.name() + " 폴더로 옮겼습니다"));
+    }
+
+    /** 고르는 사이에 파일이 다른 과목으로 옮겨졌으면 연결하지 않는다. */
+    public void linkTask(String fileId, CourseAssignment task) {
+        repository.change(tree -> {
+            LibraryNode course = tree.courseOf(fileId);
+            if (course == null || course.lmsId() != task.courseId()) {
+                throw new LibraryException(Reason.NOT_FOUND);
+            }
+            return tree.linkTask(fileId, task.assignment().id());
+        }, new ShowResult("과제에 연결했습니다"));
+    }
+
+    public void unlinkTask(String fileId) {
+        repository.change(tree -> tree.linkTask(fileId, null),
+                new ShowResult("과제 연결을 풀었습니다"));
     }
 
     /** @param confirmedCount 확인 창에 보인 개수 */

@@ -14,4 +14,9 @@ public interface FileSource {
     /** 다른 스레드가 이름이나 내용을 기다리고 있으면 그만두게 한다. */
     default void cancel() {
     }
+
+    /** 목록에 저장하기 직전에 묻는다. false이면 다 받았어도 넣지 않는다. */
+    default boolean isStillAllowed() {
+        return true;
+    }
 }

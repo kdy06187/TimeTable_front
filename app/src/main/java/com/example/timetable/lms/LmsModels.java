@@ -20,15 +20,24 @@ public final class LmsModels {
         private final String htmlUrl;
         private final List<String> submissionTypes;
         private final Submission submission;
+        private final String descriptionHtml;
 
+        /** 설명을 아직 받지 않은 과제. */
         public Assignment(long id, String name, Long dueAt, String htmlUrl,
                           List<String> submissionTypes, Submission submission) {
+            this(id, name, dueAt, htmlUrl, submissionTypes, submission, null);
+        }
+
+        public Assignment(long id, String name, Long dueAt, String htmlUrl,
+                          List<String> submissionTypes, Submission submission,
+                          String descriptionHtml) {
             this.id = id;
             this.name = name;
             this.dueAt = dueAt;
             this.htmlUrl = htmlUrl;
             this.submissionTypes = copyOf(submissionTypes);
             this.submission = submission;
+            this.descriptionHtml = descriptionHtml;
         }
 
         public long id() {
@@ -55,6 +64,14 @@ public final class LmsModels {
 
         public Submission submission() {
             return submission;
+        }
+
+        /**
+         * LMS가 준 그대로의 HTML. 보이기 전에 NoticeRules.clean을 거친다.
+         * 받았는데 비어 있으면 빈 글자, 예전 앱이 저장해 설명이 있는지 모르면 null.
+         */
+        public String descriptionHtml() {
+            return descriptionHtml;
         }
     }
 
@@ -344,15 +361,24 @@ public final class LmsModels {
         private final String messageHtml;
         private final boolean hasAttachment;
         private final String htmlUrl;
+        private final List<Attachment> attachments;
 
+        /** 첨부 목록을 모르는 공지. */
         public Notice(long id, String title, Long postedAt, String messageHtml,
                       boolean hasAttachment, String htmlUrl) {
+            this(id, title, postedAt, messageHtml, hasAttachment, htmlUrl,
+                    Collections.emptyList());
+        }
+
+        public Notice(long id, String title, Long postedAt, String messageHtml,
+                      boolean hasAttachment, String htmlUrl, List<Attachment> attachments) {
             this.id = id;
             this.title = title;
             this.postedAt = postedAt;
             this.messageHtml = messageHtml;
             this.hasAttachment = hasAttachment;
             this.htmlUrl = htmlUrl;
+            this.attachments = copyOf(attachments);
         }
 
         public long id() {
@@ -380,6 +406,45 @@ public final class LmsModels {
         /** LMS 주소가 아니면 null. */
         public String htmlUrl() {
             return htmlUrl;
+        }
+
+        /** 예전 앱이 저장한 공지는 첨부가 있어도 비어 있을 수 있다. */
+        public List<Attachment> attachments() {
+            return attachments;
+        }
+    }
+
+    /** 공지에 붙은 파일 하나. */
+    public static final class Attachment {
+        private final long id;
+        private final String name;
+        private final Long size;
+        private final String url;
+
+        public Attachment(long id, String name, Long size, String url) {
+            this.id = id;
+            this.name = name;
+            // 음수는 있을 수 없는 크기라 모르는 것으로 본다.
+            this.size = size != null && size < 0 ? null : size;
+            this.url = url;
+        }
+
+        public long id() {
+            return id;
+        }
+
+        public String name() {
+            return name;
+        }
+
+        /** 바이트 수. LMS가 알려 주지 않았으면 null. */
+        public Long size() {
+            return size;
+        }
+
+        /** 앱에서 받을 수 없으면 null. 임시 열쇠가 들어 있을 수 있어 화면이나 로그에 쓰지 않는다. */
+        public String url() {
+            return url;
         }
     }
 
@@ -502,6 +567,52 @@ public final class LmsModels {
 
         public List<CourseNotice> notices() {
             return notices;
+        }
+    }
+
+    // ============================ 학습 목록 ============================
+
+    /** 학습 목록의 묶음 하나. 보통 한 주차다. */
+    public static final class Module {
+        private final long id;
+        private final String name;
+
+        public Module(long id, String name) {
+            this.id = id;
+            this.name = name;
+        }
+
+        public long id() {
+            return id;
+        }
+
+        public String name() {
+            return name;
+        }
+    }
+
+    /** 한 과목에서 받은 학습 목록. LMS에서 보이는 순서 그대로다. */
+    public static final class CourseModules {
+        private final long courseId;
+        private final long fetchedAt;
+        private final List<Module> modules;
+
+        public CourseModules(long courseId, long fetchedAt, List<Module> modules) {
+            this.courseId = courseId;
+            this.fetchedAt = fetchedAt;
+            this.modules = copyOf(modules);
+        }
+
+        public long courseId() {
+            return courseId;
+        }
+
+        public long fetchedAt() {
+            return fetchedAt;
+        }
+
+        public List<Module> modules() {
+            return modules;
         }
     }
 

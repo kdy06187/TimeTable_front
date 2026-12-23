@@ -85,9 +85,11 @@ final class NoticesJson {
         String title;
         String messageHtml;
         Boolean hasAttachment;
-        // 아래 둘은 원래 없을 수 있는 값이라 빠져도 깨진 파일로 보지 않는다.
+        // 아래 셋은 원래 없을 수 있는 값이라 빠져도 깨진 파일로 보지 않는다.
         Long postedAt;
         String htmlUrl;
+        /** 예전 앱이 저장한 파일에는 없다. */
+        List<AttachmentJson> attachments;
 
         static NoticeJson of(LmsModels.Notice notice) {
             NoticeJson json = new NoticeJson();
@@ -97,15 +99,56 @@ final class NoticesJson {
             json.hasAttachment = notice.hasAttachment();
             json.postedAt = notice.postedAt();
             json.htmlUrl = notice.htmlUrl();
+            json.attachments = new ArrayList<>();
+            for (LmsModels.Attachment attachment : notice.attachments()) {
+                json.attachments.add(AttachmentJson.of(attachment));
+            }
             return json;
         }
 
         boolean isComplete() {
-            return id != null && title != null && messageHtml != null && hasAttachment != null;
+            if (id == null || title == null || messageHtml == null || hasAttachment == null) {
+                return false;
+            }
+            if (attachments == null) return true;
+            for (AttachmentJson attachment : attachments) {
+                if (attachment == null || !attachment.isComplete()) return false;
+            }
+            return true;
         }
 
         LmsModels.Notice toNotice() {
-            return new LmsModels.Notice(id, title, postedAt, messageHtml, hasAttachment, htmlUrl);
+            List<LmsModels.Attachment> result = new ArrayList<>();
+            if (attachments != null) {
+                for (AttachmentJson attachment : attachments) result.add(attachment.toAttachment());
+            }
+            return new LmsModels.Notice(
+                    id, title, postedAt, messageHtml, hasAttachment, htmlUrl, result);
+        }
+    }
+
+    static final class AttachmentJson {
+        Long id;
+        String name;
+        // 아래 둘은 원래 없을 수 있는 값이라 빠져도 깨진 파일로 보지 않는다.
+        Long size;
+        String url;
+
+        static AttachmentJson of(LmsModels.Attachment attachment) {
+            AttachmentJson json = new AttachmentJson();
+            json.id = attachment.id();
+            json.name = attachment.name();
+            json.size = attachment.size();
+            json.url = attachment.url();
+            return json;
+        }
+
+        boolean isComplete() {
+            return id != null && name != null;
+        }
+
+        LmsModels.Attachment toAttachment() {
+            return new LmsModels.Attachment(id, name, size, url);
         }
     }
 }

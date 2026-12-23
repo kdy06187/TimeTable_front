@@ -27,6 +27,8 @@ public class LibraryAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
 
         void onMore(LibraryNode node);
 
+        void onOpenModules();
+
         /** 맨 위 안내의 [확인]. */
         void onReportConfirmed();
     }
@@ -55,6 +57,7 @@ public class LibraryAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                 return R.layout.item_assignment_notice;
             case COUNT:
                 return R.layout.item_library_count;
+            case MODULES:
             case NODE:
                 return R.layout.item_library;
             case EMPTY:
@@ -76,7 +79,9 @@ public class LibraryAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
     @Override
     public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
         LibraryLine line = lines.get(position);
-        if (holder instanceof NodeHolder) {
+        if (line.type() == LibraryLine.Type.MODULES) {
+            bindModules((NodeHolder) holder, line.text());
+        } else if (holder instanceof NodeHolder) {
             bindNode((NodeHolder) holder, line);
         } else if (holder instanceof ReportHolder) {
             bindReport((ReportHolder) holder, line.text());
@@ -90,11 +95,29 @@ public class LibraryAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         holder.kind.setImageResource(node.isFile() ? R.drawable.ic_file : R.drawable.ic_folder);
         holder.name.setText(node.name());
         holder.info.setText(line.text());
-        holder.open.setContentDescription(LibraryText.spoken(node, line.text()));
+        showTaskName(holder, line.taskName());
+        holder.open.setContentDescription(
+                LibraryText.spoken(node, line.text(), line.taskName()));
         holder.open.setOnClickListener(v -> listener.onOpen(node));
         holder.more.setVisibility(node.isEditable() ? View.VISIBLE : View.GONE);
         holder.more.setContentDescription(node.name() + " 더보기");
         holder.more.setOnClickListener(v -> listener.onMore(node));
+    }
+
+    private void bindModules(NodeHolder holder, String info) {
+        String name = "LMS 학습 목록";
+        holder.kind.setImageResource(R.drawable.ic_open);
+        holder.name.setText(name);
+        holder.info.setText(info);
+        showTaskName(holder, null);
+        holder.open.setContentDescription(name + ", " + info.replace(" · ", ", "));
+        holder.open.setOnClickListener(v -> listener.onOpenModules());
+        holder.more.setVisibility(View.GONE);
+    }
+
+    private static void showTaskName(NodeHolder holder, String taskName) {
+        holder.task.setText(taskName == null ? null : "↳ " + taskName);
+        holder.task.setVisibility(taskName == null ? View.GONE : View.VISIBLE);
     }
 
     private void bindReport(ReportHolder holder, String text) {
@@ -108,6 +131,7 @@ public class LibraryAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         final ImageView kind;
         final TextView name;
         final TextView info;
+        final TextView task;
         final View more;
 
         NodeHolder(View view) {
@@ -116,6 +140,7 @@ public class LibraryAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             kind = view.findViewById(R.id.img_library_kind);
             name = view.findViewById(R.id.tv_library_name);
             info = view.findViewById(R.id.tv_library_info);
+            task = view.findViewById(R.id.tv_library_task);
             more = view.findViewById(R.id.btn_library_item_more);
         }
     }

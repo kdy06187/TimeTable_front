@@ -119,6 +119,67 @@
                     android:textColor="?attr/colorOnSurface" />
             </LinearLayout>
 
+            <TextView
+                style="@style/Widget.TimeTable.FieldLabel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_xl"
+                android:accessibilityHeading="true"
+                android:text="과제 설명" />
+
+            <!-- 앱에서 다 보이지 못한 내용이 있을 때만 설명 위에 보인다. 여는 버튼은 화면 맨 아래에 있다 -->
+            <TextView
+                android:id="@+id/tv_detail_description_guide"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_s"
+                android:padding="@dimen/space_m"
+                android:background="@drawable/bg_notice_row"
+                android:textSize="@dimen/text_label"
+                android:textColor="?attr/colorOnSurface"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/tv_detail_description"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_s"
+                android:textSize="@dimen/text_body"
+                android:textColor="?attr/colorOnSurface"
+                android:textColorLink="?attr/colorPrimary" />
+
+            <TextView
+                style="@style/Widget.TimeTable.FieldLabel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_xl"
+                android:accessibilityHeading="true"
+                android:text="연결한 파일" />
+
+            <TextView
+                android:id="@+id/tv_detail_files_message"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_s"
+                android:textSize="@dimen/text_body"
+                android:textColor="?attr/colorOnSurfaceVariant" />
+
+            <LinearLayout
+                android:id="@+id/layout_detail_files"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+            <Button
+                android:id="@+id/btn_detail_open_library"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="@dimen/touch_min"
+                android:layout_marginTop="@dimen/space_s"
+                android:text="자료함에서 보기"
+                android:visibility="gone" />
+
             <Button
                 android:id="@+id/btn_detail_open_lms"
                 style="@style/Widget.Material3.Button"

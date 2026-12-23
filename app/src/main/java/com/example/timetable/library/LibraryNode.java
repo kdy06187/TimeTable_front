@@ -73,6 +73,12 @@ public final class LibraryNode {
                 taskId);
     }
 
+    /** @param newTaskId 연결을 풀려면 null */
+    LibraryNode withTaskId(Long newTaskId) {
+        return new LibraryNode(id, parentId, kind, name, lmsId, termId, blob, size, addedAt,
+                newTaskId);
+    }
+
     public String id() {
         return id;
     }

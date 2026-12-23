@@ -55,6 +55,17 @@
                     android:layout_height="wrap_content"
                     android:textSize="@dimen/text_label"
                     android:textColor="?attr/colorOnSurfaceVariant" />
+
+                <!-- 연결한 과제가 있을 때만 보인다 -->
+                <TextView
+                    android:id="@+id/tv_library_task"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:maxLines="2"
+                    android:ellipsize="end"
+                    android:textSize="@dimen/text_label"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    android:visibility="gone" />
             </LinearLayout>
         </LinearLayout>
 

@@ -48,6 +48,21 @@ public final class AssignmentText {
         }
     }
 
+    /** 과제를 고르는 목록의 한 줄. 이름이 같은 과제를 구별하도록 상태와 마감을 붙인다. */
+    public static String choice(Assignment assignment, long now) {
+        return assignment.name() + "\n" + status(assignment, now) + " · "
+                + due(assignment.dueAt(), now);
+    }
+
+    /** 과제 설명 위에 보일 LMS 안내. 필요 없으면 null. */
+    public static String descriptionGuide(Assignment assignment, boolean needsLms) {
+        // 설명이 없는 것과 아직 모르는 것은 다르다.
+        if (assignment.descriptionHtml() == null) {
+            return "과제 설명을 아직 받지 않았습니다. LMS에서 확인해 주세요.";
+        }
+        return needsLms ? "일부 내용은 LMS에서 볼 수 있습니다" : null;
+    }
+
     /** 화면 읽기용. "실습 보고서, 자료구조, 미제출, 12월 24일 목요일 23시 59분 마감" */
     public static String spoken(CourseAssignment item, long now) {
         Assignment assignment = item.assignment();

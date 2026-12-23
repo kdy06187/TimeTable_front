@@ -1,6 +1,8 @@
 package com.example.timetable.lms;
 
+import com.example.timetable.lms.LmsModels.Attachment;
 import com.example.timetable.lms.LmsModels.CourseNotice;
+import com.example.timetable.lms.LmsModels.Notice;
 import com.example.timetable.lms.LmsModels.NoticeSection;
 
 import java.util.ArrayList;
@@ -10,7 +12,7 @@ import java.util.Map;
 
 import okhttp3.HttpUrl;
 
-/** 공지를 보이는 순서와, 본문·링크를 안전하게 보이는 규칙. */
+/** 공지를 보이는 순서와, 공지 본문·과제 설명·링크를 안전하게 보이는 규칙. */
 public final class NoticeRules {
 
     private static final HttpUrl LMS_BASE = HttpUrl.get(LmsUrls.PRODUCTION_BASE);
@@ -60,7 +62,21 @@ public final class NoticeRules {
         return byTime != 0 ? byTime : Long.compare(b.notice().id(), a.notice().id());
     }
 
-    /** 휴대폰 화면에 보일 HTML만 남긴다. */
+    /** 첨부가 있는데 앱에서 받게 해 줄 수 없는 것이 있는지. 그러면 LMS로 안내해야 한다. */
+    public static boolean hasUnlistedAttachment(Notice notice) {
+        if (!notice.hasAttachment()) return false;
+        if (notice.attachments().isEmpty()) return true;
+        for (Attachment attachment : notice.attachments()) {
+            if (attachment.url() == null) return true;
+        }
+        return false;
+    }
+
+    /**
+     * 휴대폰 화면에 보일 HTML만 남긴다.
+     *
+     * @param hasAttachment 앱에서 보여 줄 수 없는 첨부가 있는지
+     */
     public static CleanedBody clean(String html, boolean hasAttachment) {
         NoticeHtmlCleaner cleaner = new NoticeHtmlCleaner(html);
         String cleaned = cleaner.clean();
@@ -80,14 +96,9 @@ public final class NoticeRules {
 
         // resolve는 http·https가 아닌 주소(javascript:, intent: 등)에 null을 준다.
         HttpUrl url = base.resolve(address);
-        if (url == null || hasUserInfo(url)) return null;
+        if (url == null || LmsUrls.hasUserInfo(url)) return null;
         String completed = url.toString();
         return completed.length() <= MAX_LINK_LENGTH ? completed : null;
-    }
-
-    // "https://lms.suwon.ac.kr@evil.com"은 LMS처럼 보이지만 evil.com으로 간다.
-    private static boolean hasUserInfo(HttpUrl url) {
-        return !url.encodedUsername().isEmpty() || !url.encodedPassword().isEmpty();
     }
 
     public static final class CleanedBody {

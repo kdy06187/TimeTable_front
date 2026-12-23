@@ -35,6 +35,8 @@ final class LmsDtos {
     static final class Assignment {
         Long id;
         String name;
+        /** 설명 HTML */
+        String description;
         @SerializedName("due_at")
         String dueAt;
         @SerializedName("html_url")
@@ -56,8 +58,20 @@ final class LmsDtos {
         List<Attachment> attachments;
     }
 
-    /** 있는지만 보므로 값은 읽지 않는다. */
     static final class Attachment {
+        Long id;
+        @SerializedName("display_name")
+        String displayName;
+        String filename;
+        /** 바이트 수 */
+        Long size;
+        String url;
+    }
+
+    /** 학습 목록의 묶음 하나. 보통 한 주차다. */
+    static final class Module {
+        Long id;
+        String name;
     }
 
     static final class Submission {

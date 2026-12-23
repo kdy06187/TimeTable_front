@@ -121,6 +121,97 @@
                 android:textSize="@dimen/text_body"
                 android:textColor="?attr/colorOnSurface"
                 android:textColorLink="?attr/colorPrimary" />
+
+            <LinearLayout
+                android:id="@+id/layout_notice_attachments"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_xl"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    style="@style/Widget.TimeTable.FieldLabel"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:accessibilityHeading="true"
+                    android:text="첨부 파일" />
+
+                <LinearLayout
+                    android:id="@+id/layout_attachment_rows"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+
+                <LinearLayout
+                    android:id="@+id/layout_attachment_progress"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_s"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <com.google.android.material.progressindicator.LinearProgressIndicator
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:importantForAccessibility="no"
+                        android:indeterminate="true" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical">
+
+                        <TextView
+                            android:id="@+id/tv_attachment_progress"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:textSize="@dimen/text_label"
+                            android:textColor="?attr/colorOnSurface"
+                            android:accessibilityLiveRegion="polite" />
+
+                        <Button
+                            android:id="@+id/btn_attachment_cancel"
+                            style="@style/Widget.Material3.Button.TextButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:minHeight="@dimen/touch_min"
+                            android:text="취소" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/layout_attachment_result"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_s"
+                    android:orientation="vertical"
+                    android:padding="@dimen/space_m"
+                    android:background="@drawable/bg_notice_row"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/tv_attachment_result"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textSize="@dimen/text_label"
+                        android:textColor="?attr/colorOnSurface"
+                        android:accessibilityLiveRegion="polite" />
+
+                    <Button
+                        android:id="@+id/btn_attachment_open_lms"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:minHeight="@dimen/touch_min"
+                        android:layout_gravity="end"
+                        android:layout_marginTop="@dimen/space_s"
+                        android:text="LMS에서 열기"
+                        android:visibility="gone" />
+                </LinearLayout>
+            </LinearLayout>
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 </LinearLayout>

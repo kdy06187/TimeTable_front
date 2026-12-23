@@ -19,6 +19,8 @@ final class LmsMapper {
     static final String UNNAMED_COURSE = "이름 없는 과목";
     static final String UNNAMED_ASSIGNMENT = "이름 없는 과제";
     static final String UNTITLED_NOTICE = "제목 없는 공지";
+    static final String UNNAMED_ATTACHMENT = "이름 없는 첨부 파일";
+    static final String UNNAMED_MODULE = "이름 없는 목록";
 
     private final LmsUrls urls;
 
@@ -73,7 +75,8 @@ final class LmsMapper {
                 timeOrNull(dto.dueAt),
                 lmsPageOrNull(dto.htmlUrl),
                 withoutNulls(dto.submissionTypes),
-                toSubmission(dto.submission));
+                toSubmission(dto.submission),
+                dto.description == null ? "" : dto.description);
     }
 
     private static LmsModels.Submission toSubmission(LmsDtos.Submission dto)
@@ -103,7 +106,35 @@ final class LmsMapper {
                 readableTimeOrNull(dto.postedAt),
                 dto.message == null ? "" : dto.message,
                 dto.attachments != null && !dto.attachments.isEmpty(),
-                lmsPageOrNull(dto.htmlUrl));
+                lmsPageOrNull(dto.htmlUrl),
+                toAttachments(dto.attachments));
+    }
+
+    // 첨부 하나가 이상해도 공지는 보여야 한다. 그런 첨부는 빼지 않고 "받을 수 없음"으로 남긴다.
+    private List<LmsModels.Attachment> toAttachments(List<LmsDtos.Attachment> dtos) {
+        if (dtos == null) return Collections.emptyList();
+        List<LmsModels.Attachment> result = new ArrayList<>();
+        for (LmsDtos.Attachment dto : dtos) {
+            if (dto == null || dto.id == null) {
+                result.add(new LmsModels.Attachment(0, UNNAMED_ATTACHMENT, null, null));
+                continue;
+            }
+            String name = nameOr(dto.displayName, nameOr(dto.filename, UNNAMED_ATTACHMENT));
+            result.add(new LmsModels.Attachment(dto.id, name, dto.size, lmsPageOrNull(dto.url)));
+        }
+        return result;
+    }
+
+    static List<LmsModels.Module> toModules(List<LmsDtos.Module> dtos) throws ParseException {
+        Map<Long, LmsModels.Module> byId = new LinkedHashMap<>();
+        for (LmsDtos.Module dto : dtos) {
+            if (dto == null) throw missingValue();
+            long id = requireId(dto.id);
+            if (!byId.containsKey(id)) {
+                byId.put(id, new LmsModels.Module(id, nameOr(dto.name, UNNAMED_MODULE)));
+            }
+        }
+        return new ArrayList<>(byId.values());
     }
 
     private static long requireId(Long id) throws ParseException {
@@ -125,7 +156,8 @@ final class LmsMapper {
 
     private String lmsPageOrNull(String address) {
         HttpUrl url = address == null ? null : HttpUrl.parse(address);
-        return url != null && urls.isLmsHost(url) ? url.toString() : null;
+        boolean allowed = url != null && urls.isLmsHost(url) && !LmsUrls.hasUserInfo(url);
+        return allowed ? url.toString() : null;
     }
 
     private static List<String> withoutNulls(Collection<String> values) {

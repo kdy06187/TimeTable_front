@@ -6,7 +6,7 @@ import java.util.List;
 
 import okhttp3.HttpUrl;
 
-/** 토큰을 보내도 되는 주소인지 판단하고, 목록의 다음 쪽 주소를 찾는다. */
+/** 토큰을 보내거나 파일을 받아도 되는 주소인지 판단하고, 목록의 다음 쪽 주소를 찾는다. */
 final class LmsUrls {
 
     static final String PRODUCTION_BASE = "https://lms.suwon.ac.kr/";
@@ -45,6 +45,44 @@ final class LmsUrls {
     HttpUrl notices(long courseId) {
         return base.resolve(API_PATH + "courses/" + courseId
                 + "/discussion_topics?only_announcements=true&per_page=50");
+    }
+
+    HttpUrl modules(long courseId) {
+        return base.resolve(API_PATH + "courses/" + courseId + "/modules?per_page=50");
+    }
+
+    /** 브라우저로 여는 학습 목록 페이지. */
+    HttpUrl modulesPage(long courseId) {
+        return base.resolve("/courses/" + courseId + "/modules");
+    }
+
+    /** 첨부를 받기 시작할 주소. LMS 주소가 아니면 예외. */
+    HttpUrl downloadStart(String address) throws BlockedAddressException {
+        HttpUrl url = address == null ? null : HttpUrl.parse(address);
+        if (url == null || !isLmsHost(url) || hasUserInfo(url)) {
+            throw new BlockedAddressException();
+        }
+        return url;
+    }
+
+    /**
+     * 첨부를 받다가 옮겨 갈 주소. 파일 저장소는 LMS 밖일 수 있어 호스트는 보지 않는다.
+     *
+     * @param location 응답의 Location. 없으면 null이고, 빈 값도 옮겨 갈 곳이 없는 것으로 본다
+     */
+    HttpUrl downloadMove(HttpUrl current, String location) throws BlockedAddressException {
+        // "//다른사이트" 같은 짧은 주소가 있어서 완성한 뒤의 주소를 검사한다.
+        boolean missing = location == null || location.trim().isEmpty();
+        HttpUrl url = missing ? null : current.resolve(location);
+        if (url == null || !hasBaseScheme(url) || hasUserInfo(url)) {
+            throw new BlockedAddressException();
+        }
+        return url;
+    }
+
+    // "https://lms.suwon.ac.kr@evil.com"은 LMS처럼 보이지만 evil.com으로 간다.
+    static boolean hasUserInfo(HttpUrl url) {
+        return !url.encodedUsername().isEmpty() || !url.encodedPassword().isEmpty();
     }
 
     /**

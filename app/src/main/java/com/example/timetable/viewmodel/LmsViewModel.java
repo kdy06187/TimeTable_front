@@ -22,7 +22,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 
-/** LMS 연결 상태와 과제·공지 자료를 과제 탭, 공지 탭, 상세 화면, 연결 화면이 함께 본다. 토큰은 저장소로 넘기기만 하고 여기에 두지 않는다. */
+/** LMS 연결 상태와 과제·공지·학습 목록 자료를 과제 탭, 공지 탭, 상세 화면, 연결 화면, 자료함이 함께 본다. 토큰은 저장소로 넘기기만 하고 여기에 두지 않는다. */
 public class LmsViewModel extends ViewModel {
 
     public enum Work { NONE, CONNECTING, DISCONNECTING }
@@ -54,12 +54,15 @@ public class LmsViewModel extends ViewModel {
             new MutableLiveData<>(NoticesState.NOT_LOADED);
     private final MutableLiveData<Set<Long>> collapsedNoticeCourseIds =
             new MutableLiveData<>(Collections.emptySet());
+    private final MutableLiveData<ModulesState> modules =
+            new MutableLiveData<>(ModulesState.NOT_OPENED);
     // 연결이나 해제로 자료를 비울 때마다 1 오른다. 그 전에 부른 결과가 늦게 와서 되살리지 않게 한다.
     private int dataVersion;
     // LMS가 요청을 받지 못한다고 답한 시각. 쉬지 않아도 되면 null.
     // 한쪽이 성공해도 다른 쪽의 쉼이 풀리지 않게 따로 기억한다.
     private Long assignmentsPausedAt;
     private Long noticesPausedAt;
+    private Long modulesPausedAt;
 
     public LmsViewModel(LmsRepository repository) {
         this(repository, data -> { });
@@ -78,12 +81,14 @@ public class LmsViewModel extends ViewModel {
         loadCachedAssignments();
         repository.loadStatus(this::onStatusLoaded);
         loadCachedNotices();
+        if (isModulesScreenOpen()) loadCachedModules();
     }
 
     private void onStatusLoaded(LmsRepository.Status newStatus) {
         status.setValue(newStatus);
         refreshIfStale();
         if (isNoticeScreenOpen()) refreshNoticesIfStale();
+        if (isModulesScreenOpen()) refreshModulesIfStale();
     }
 
     public LiveData<LmsRepository.Status> getStatus() {
@@ -139,6 +144,17 @@ public class LmsViewModel extends ViewModel {
     /** 과제 탭에 붙일 숫자. */
     public LiveData<Integer> getUpcomingMissingCount() {
         return upcomingMissingCount;
+    }
+
+    /** 지금 연 과목의 학습 목록. */
+    public LiveData<ModulesState> getModules() {
+        return modules;
+    }
+
+    /** 자료함에 보일 LMS 쪽 정보. 상태나 과제 자료가 바뀌면 다시 구해야 한다. */
+    public LmsLinks libraryLinks() {
+        return LmsLinks.of(status.getValue(), disconnectIncomplete.getValue(),
+                assignments.getValue(), now());
     }
 
     /** 지금 보일 과제의 마감을 한국 날짜별로 묶은 것. 자료가 없으면 비어 있다. */
@@ -243,7 +259,8 @@ public class LmsViewModel extends ViewModel {
     }
 
     private boolean isAutoRefreshPaused() {
-        return isPaused(assignmentsPausedAt) || isPaused(noticesPausedAt);
+        return isPaused(assignmentsPausedAt) || isPaused(noticesPausedAt)
+                || isPaused(modulesPausedAt);
     }
 
     private boolean isPaused(Long pausedAt) {
@@ -326,11 +343,13 @@ public class LmsViewModel extends ViewModel {
         clearPauses();
         setAssignments(assignmentsState);
         notices.setValue(noticesState);
+        modules.setValue(ModulesState.notLoaded(modules.getValue().courseId()));
     }
 
     private void clearPauses() {
         assignmentsPausedAt = null;
         noticesPausedAt = null;
+        modulesPausedAt = null;
     }
 
     private void setAssignments(AssignmentsState state) {
@@ -404,6 +423,89 @@ public class LmsViewModel extends ViewModel {
         repository.loadCachedNotices(cached -> {
             if (startVersion == dataVersion) {
                 notices.setValue(notices.getValue().withCached(cached));
+            }
+        });
+    }
+
+    // ============================ 학습 목록 ============================
+
+    /**
+     * 학습 목록 화면을 열 때 부른다. 저장된 것을 먼저 보이고, 오래되었을 때만 새로 받는다.
+     * 화면을 돌려 다시 부르면 이미 열려 있으므로 아무 일도 하지 않는다.
+     */
+    public void openModules(long courseId) {
+        Long openedId = modules.getValue().courseId();
+        if (openedId != null && openedId == courseId) return;
+        modules.setValue(ModulesState.notLoaded(courseId));
+        loadCachedModules();
+    }
+
+    /** 화면을 아주 닫을 때 부른다. 다음에 열면 다시 받을지 새로 정한다. */
+    public void closeModules() {
+        modules.setValue(ModulesState.NOT_OPENED);
+    }
+
+    /** [다시 시도]. 쉬는 중에도 받는다. */
+    public void refreshModules() {
+        if (canRefreshModules()) startModulesRefresh(true);
+    }
+
+    /** 브라우저로 열 학습 목록 페이지의 주소. */
+    public String modulesPageUrl(long courseId) {
+        return repository.modulesPageUrl(courseId);
+    }
+
+    private void loadCachedModules() {
+        int startVersion = dataVersion;
+        Long courseId = modules.getValue().courseId();
+        if (courseId == null) return;
+        repository.loadCachedModules(courseId, cached -> {
+            if (!isSameModules(startVersion, courseId)) return;
+            modules.setValue(modules.getValue().withCached(cached));
+            refreshModulesIfStale();
+        });
+    }
+
+    private void refreshModulesIfStale() {
+        if (isAutoRefreshPaused() || !canRefreshModules()) return;
+        LmsModels.CourseModules data = modules.getValue().data();
+        if (data == null || repository.isStale(data)) startModulesRefresh(false);
+    }
+
+    private boolean canRefreshModules() {
+        ModulesState current = modules.getValue();
+        return canRequest() && current.loaded() && !current.refreshing();
+    }
+
+    private boolean isModulesScreenOpen() {
+        return modules.getValue().courseId() != null;
+    }
+
+    // 기다리는 사이에 연결이 바뀌거나 다른 과목을 열었으면 그 결과는 버린다.
+    private boolean isSameModules(int startVersion, Long courseId) {
+        return startVersion == dataVersion && courseId.equals(modules.getValue().courseId());
+    }
+
+    private void startModulesRefresh(boolean force) {
+        int startVersion = dataVersion;
+        Long courseId = modules.getValue().courseId();
+        modules.setValue(modules.getValue().startRefresh());
+        repository.refreshModules(courseId, force, new LmsRepository.ModulesRefreshCallback() {
+            @Override
+            public void onFinished(LmsRepository.FetchResult<LmsModels.CourseModules> result) {
+                if (startVersion != dataVersion) return;
+                // 연결 상태와 쉬어야 하는지는 과목과 상관없이 알아야 한다.
+                if (status.getValue() != result.status()) status.setValue(result.status());
+                modulesPausedAt = needsPause(result.error()) ? (Long) now() : null;
+                if (isSameModules(startVersion, courseId)) {
+                    modules.setValue(modules.getValue()
+                            .finished(result.data(), messageOf(result.error())));
+                }
+            }
+
+            @Override
+            public void onCancelled() {
+                reloadAfterCancel(startVersion);
             }
         });
     }

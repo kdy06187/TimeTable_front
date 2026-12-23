@@ -11,7 +11,7 @@ import okhttp3.HttpUrl;
 import retrofit2.Call;
 import retrofit2.Response;
 
-/** 여러 쪽으로 나뉘어 오는 과목, 과제, 공지를 끝까지 받는다. 한 쪽이라도 실패하면 전체가 실패다. */
+/** 여러 쪽으로 나뉘어 오는 과목, 과제, 공지, 학습 목록을 끝까지 받는다. 한 쪽이라도 실패하면 전체가 실패다. */
 final class LmsAssignmentLoader {
 
     private static final int MAX_PAGES = 20;
@@ -46,6 +46,12 @@ final class LmsAssignmentLoader {
             throws IOException, ParseException {
         return mapper.toNotices(
                 loadAllPages(urls.notices(courseId), api::notices, startNumber));
+    }
+
+    List<LmsModels.Module> loadModules(long courseId, long startNumber)
+            throws IOException, ParseException {
+        return LmsMapper.toModules(
+                loadAllPages(urls.modules(courseId), api::modules, startNumber));
     }
 
     private <T> List<T> loadAllPages(HttpUrl firstPage, PageRequest<T> request, long startNumber)
